@@ -1,5 +1,6 @@
 import { DashboardEntry } from '@/components/dashboard-entry';
 import { Login } from '@/components/login';
+import { OfflineAccountBoundary } from '@/components/offline-account-boundary';
 import { getConfiguration } from '@/lib/server/auth';
 import { classroomContext } from '@/lib/server/classroom';
 import { demoUserId } from '@/lib/server/classroom-demo';
@@ -28,7 +29,8 @@ export default async function Home() {
       context = await classroomContext({readOnly:true});
     }
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return <Login />;
+    if (error instanceof ApiError && error.status === 401) return <><OfflineAccountBoundary/><Login /></>;
+    if (error instanceof ApiError && error.code === 'AUTH_UNAVAILABLE') return <DashboardEntry/>;
     throw error;
   }
   if (!context) return <DashboardEntry />;

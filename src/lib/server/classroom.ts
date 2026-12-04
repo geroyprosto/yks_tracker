@@ -5,15 +5,25 @@ import { ApiError } from './http';
 import { databaseError } from './service';
 import type { AccountIdentity } from './classroom-application';
 import { pausedTeacherState } from './classroom-availability';
+import { discardOtherOfflineOwner } from './offline-owner';
 export type { AccountIdentity } from './classroom-application';
 export async function classroomContext({readOnly=false}:{readOnly?:boolean}={}) {
   const demoId = await demoUserId();
   const client = demoId ? demoClient(demoId) : await authClient({readOnly});
   const {data,error} = await client.auth.getUser();
-  if (error || !data.user) throw new ApiError(401,'SIGN_IN_REQUIRED','Devam etmek için giriş yapın.');
+  if (error || !data.user) {
+    // A temporary Auth outage says nothing about this device's saved account.
+    if (error && (error.name === 'AuthRetryableFetchError' || error.status === 0 || (error.status ?? 0) >= 500)) {
+      throw new ApiError(503,'AUTH_UNAVAILABLE','Hesabın şu anda doğrulanamıyor. Bağlantı kurulunca yeniden dene.');
+    }
+    if (!readOnly) await discardOtherOfflineOwner(null);
+    throw new ApiError(401,'SIGN_IN_REQUIRED','Devam etmek için giriş yapın.');
+  }
   const identity = await client.rpc('classroom_identity');
   if (identity.error) databaseError(identity.error);
-  return {client, user:data.user, account:identity.data as AccountIdentity|null, demo:Boolean(demoId)};
+  const account = identity.data as AccountIdentity|null;
+  if (!readOnly) await discardOtherOfflineOwner(account?.role === 'student' && account.status === 'approved' ? data.user.id : null);
+  return {client, user:data.user, account, demo:Boolean(demoId)};
 }
 export async function classroomState(client:SupabaseClient, account?:AccountIdentity|null) {
   if(account===undefined){

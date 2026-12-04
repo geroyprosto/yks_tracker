@@ -1,5 +1,5 @@
 // No private API, authenticated page or personal record is cached.
-const CACHE = 'yksim-shell-v2';
+const CACHE = 'yksim-shell-v3';
 const RETRY_DELAYS = [300, 1000];
 
 self.addEventListener('install', event => {
@@ -14,6 +14,10 @@ self.addEventListener('activate', event => {
       .filter(key => key.startsWith('yksim-shell-') && key !== CACHE)
       .map(key => caches.delete(key))))
     .then(() => self.clients.claim()));
+});
+
+self.addEventListener('message', event => {
+  if (event.data === 'yksim-offline-ready-v1') event.ports[0]?.postMessage(CACHE);
 });
 
 async function navigate(request) {

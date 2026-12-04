@@ -74,6 +74,8 @@ export type DayMark = {
   id: string; mark_date: string; kind: "rest" | "zero";
   revision: number; created_at: string; updated_at: string;
 };export type AppState = {
+  /** Account verified for this dashboard read. Omitted from previews and command receipts. */
+  offlineOwner?: string;
   education?: EducationState; configured: boolean; authenticated: boolean; server_now: string; settings: Settings | null;
   tasks: Task[]; topics: Topic[]; sessions: StudySession[]; intervals: StudyInterval[];
   manual_study_entries?: ManualStudyEntry[];

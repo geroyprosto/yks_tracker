@@ -8,6 +8,8 @@ import { Today } from './today';
 import { Tasks } from './tasks';
 import { Topics } from './topics';
 import { Preferences } from './preferences';
+import {OfflineSummaryLink} from './offline-study-settings';
+import {discardUnboundOfflineStudy, enableOfflineStudy, offlineShellReady, offlineStudySavedAt, storeConfirmedOfflineStudy} from '@/lib/offline-study';
 import { ProfileAvatar } from './profile-avatar';
 import { TimerPanel } from './timer';
 import type { FocusOrigin } from './timer-focus-view';
@@ -78,6 +80,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
  const lastRecoveryActivity=useRef(-Infinity);
  const [canRetryView,setCanRetryView]=useState(false);
  const [online,setOnline]=useState(true);
+ const [offlineOwner,setOfflineOwner]=useState<string|null>(null);
  const [mobileMenu,setMobileMenu]=useState(false);
  const [theme,setTheme]=useState('ocean');
  const [appearance,setAppearance]=useState('dark');
@@ -156,6 +159,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
    reconciliationTimer.current=null;
  },[]);
  const expireSession=useCallback(()=>{
+   discardUnboundOfflineStudy();setOfflineOwner(null);
    commandQueue.current?.dispose();commandQueue.current=null;pendingForms.current.clear();
    cancelQueuedReconciliation();cancelStateRetry();cancelStateRead();mutationEpoch.current++;
    pending.current=false;dirtyRefresh.current=false;queueError.current=false;
@@ -181,6 +185,9 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
  const installState=useCallback((incoming:AppState)=>{
    cancelStateRetry();stateRetryDelay.current=15_000;
    const s={...emptyState(incoming.configured),...incoming};
+   discardUnboundOfflineStudy();
+   setOfflineOwner(s.offlineOwner??null);
+   if(s.offlineOwner)void storeConfirmedOfflineStudy(s);
    if(s.education?.needs_onboarding)setOnboardingActive(true);
    setOffset(new Date(s.server_now).getTime()-Date.now());
    setState(commandQueue.current?commandQueue.current.install(s):s);
@@ -236,7 +243,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
          retryable=response.ok||response.status>=500||response.status===408||response.status===429;
          const body=await response.json();
          if(!current())return null;
-         if(body.redirect){window.location.assign(body.redirect);return null;}
+         if(body.redirect){discardUnboundOfflineStudy();window.location.assign(body.redirect);return null;}
          if(!response.ok&&response.status!==401)throw new Error(body.error?.message??'Veriler yüklenemedi.');
          return complete(body);
        }catch(e){
@@ -281,6 +288,13 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
    void promise.finally(()=>{if(stateRead.current?.promise===promise)stateRead.current=null;});
    return promise;
  },[installState,cancelStateRetry,cancelStateRead]);
+ const enableOffline=async()=>{
+   if(!navigator.onLine)throw new Error('İlk kopyayı hazırlamak için internete bağlan.');
+   if(!await offlineShellReady(true))throw new Error('Çevrimdışı sayfa hazırlanamadı. Bağlantını kontrol edip yeniden dene.');
+   const latest=await refresh();
+   if(!offlineOwner||latest?.offlineOwner!==offlineOwner)throw new Error('Öğrenci hesabın doğrulanamadı. Sayfayı yenileyip yeniden dene.');
+   await enableOfflineStudy(latest);
+ };
  const retryStartup=()=>{
    cancelStateRead();
    void refresh();
@@ -412,7 +426,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
          try{const response=await fetch('/api/state',{cache:'no-store',signal:AbortSignal.timeout(15_000)});
            if(response.status===401){expireSession();return null;}
            const latest=await response.json();
-           if(latest.redirect){window.location.assign(latest.redirect);return null;}
+           if(latest.redirect){discardUnboundOfflineStudy();window.location.assign(latest.redirect);return null;}
            return response.ok?{...emptyState(true),...latest}:null;
          }catch{return null;}
        },
@@ -425,7 +439,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
        },
        settled:(measurement,needsRefresh)=>{
          mutationEpoch.current++;
-         if(needsRefresh||dirtyRefresh.current){dirtyRefresh.current=false;reconcileSaved(measurement);}
+         if(needsRefresh||dirtyRefresh.current||offlineStudySavedAt(offlineOwner)){dirtyRefresh.current=false;reconcileSaved(measurement);}
          else setReconciling(false);
        },
      });
@@ -503,11 +517,12 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
        {state&&!state.configured&&(page==='today'||page==='stats'||page==='exams')&&<div className="preview-banner" role="status"><ChartNoAxesCombined size={21}/><div><strong>{previewEnabled?'Örnek grafik önizlemesi açık.':'Örnek grafik önizlemesi kapalı.'}</strong><p>{previewEnabled?'Örnek görevler ve grafikler yalnızca önizleme içindir; gerçek kayıtların değişmez.':'Gerçek boş görünümü izliyorsun. İstersen örnek grafikleri aç.'}</p></div><button className="button secondary" aria-pressed={previewEnabled} onClick={()=>{const next=!previewEnabled;setPreviewChoice(next);localStorage.setItem('yksim-chart-preview',String(next))}}>{previewEnabled?'Gerçek boş görünümü göster':'Örnekleri göster'}</button></div>}
        {error&&<div role="alert" className="notice error"><AlertCircle size={18}/><span>{error}</span>{queuePaused&&<button className="button secondary" onClick={retryQueue}>Bekleyen kayıtları yeniden dene</button>}{!queuePaused&&<button className="icon-button" aria-label="Uyarıyı kapat" onClick={()=>setError('')}><X size={16}/></button>}</div>}
        {viewNotice}
+       {(!online||networkRecovery)&&!queuedJobs&&!busy&&<OfflineSummaryLink owner={offlineOwner}/>}
        {page==='today'&&(!profile||welcome)&&<div className="setup-banner"><GraduationCap size={22}/><div><strong>{welcome?'Çalışma alanın hazır.':'Okul ve üniversite derslerine de yer aç.'}</strong><p>{welcome?'İlk görevini oluşturabilir, dersini seçip sayacı başlatabilir veya sınav sonuçlarını girebilirsin.':'YKS geçmişini koruyarak öğrenci profilini ve derslerini kişiselleştir.'}</p></div><button className="text-button" onClick={()=>{setPersonalizing(true);go('settings');}}>Öğrenci profilim<ChevronRight size={16}/></button>{welcome&&<button className="icon-button" aria-label="Karşılama bilgisini kapat" onClick={()=>setWelcome(false)}><X size={16}/></button>}</div>}
        {todayState&&page==='today'&&<Today state={todayState} preview={previewEnabled} command={command} busy={instantBusy} offset={offset} go={go} openTimer={openTimer} expandTimer={openFocusTimer} addTask={()=>{go('tasks');setNewTask(true)}} openExamDateSettings={openExamDateSettings} openPractice={openPractice}/>}
        {state&&page==='tasks'&&<Tasks state={state} command={command} busy={instantBusy} requestNew={newTask} onNewHandled={()=>setNewTask(false)}/>}
        {state&&page==='topics'&&(profile?.education_level==='university'?<StudentTopics yksEnabled={yksEnabled} legacy={<Topics state={state} command={command} busy={instantBusy}/>}/>:<Topics state={state} command={command} busy={instantBusy}/>)}
-       {state&&page==='settings'&&<><div className="settings-tabs"><button aria-pressed={personalizing} className={personalizing?'active':''} onClick={()=>setPersonalizing(true)}>Öğrenci alanım</button><button aria-pressed={!personalizing} className={!personalizing?'active':''} onClick={()=>setPersonalizing(false)}>Genel ayarlar</button></div>{personalizing?<EducationSettings state={state} command={educationCommand} busy={instantBusy||queuedEducation} onSaved={()=>{setMedicineRefreshRevision(value=>value+1);setWelcome(true);go('today');}}/>:<Preferences key={settingsVisit} state={state} command={command} busy={instantBusy} initialTab={settingsInitialTab} theme={theme} appearance={appearance} reduced={reduced} simple={simple} setTheme={v=>{preferenceDirty.current=true;setTheme(v);localStorage.setItem('yksim-theme',v)}} setAppearance={v=>{setAppearance(v);localStorage.setItem('yksim-appearance',v)}} setReduced={v=>{preferenceDirty.current=true;setReduced(v);localStorage.setItem('yksim-reduced',String(v))}} setSimple={v=>{preferenceDirty.current=true;setSimple(v);localStorage.setItem('yksim-simple',String(v))}}/>}</>}
+       {state&&page==='settings'&&<><div className="settings-tabs"><button aria-pressed={personalizing} className={personalizing?'active':''} onClick={()=>setPersonalizing(true)}>Öğrenci alanım</button><button aria-pressed={!personalizing} className={!personalizing?'active':''} onClick={()=>setPersonalizing(false)}>Genel ayarlar</button></div>{personalizing?<EducationSettings state={state} command={educationCommand} busy={instantBusy||queuedEducation} onSaved={()=>{setMedicineRefreshRevision(value=>value+1);setWelcome(true);go('today');}}/>:<Preferences key={settingsVisit} state={state} offlineOwner={offlineOwner} enableOffline={enableOffline} command={command} busy={instantBusy} initialTab={settingsInitialTab} theme={theme} appearance={appearance} reduced={reduced} simple={simple} setTheme={v=>{preferenceDirty.current=true;setTheme(v);localStorage.setItem('yksim-theme',v)}} setAppearance={v=>{setAppearance(v);localStorage.setItem('yksim-appearance',v)}} setReduced={v=>{preferenceDirty.current=true;setReduced(v);localStorage.setItem('yksim-reduced',String(v))}} setSimple={v=>{preferenceDirty.current=true;setSimple(v);localStorage.setItem('yksim-simple',String(v))}}/>}</>}
        {state&&page==='exams'&&<>{schoolEnabled&&yksEnabled&&<div className="settings-tabs"><button className={resultView==='school'?'active':''} onClick={()=>setResultView('school')}>Ders Sınavları</button><button className={resultView==='yks'?'active':''} onClick={()=>setResultView('yks')}>YKS Denemeleri</button></div>}{state.education&&schoolEnabled&&(!yksEnabled||resultView==='school')?(profile?.education_level==='university'?<MedicineSchoolResults education={state.education} command={educationCommand} busy={instantBusy||queuedEducation}/>:<SchoolResults education={state.education} command={educationCommand} busy={instantBusy||queuedEducation}/>):<Exams key={linkedDate??'all'} initialDate={linkedDate??undefined} state={previewEnabled&&todayState?todayState:state} command={command} busy={instantBusy} preview={previewEnabled}/>}</>}
        {state&&page==='journal'&&<Journal key={linkedDate??'today'} initialDate={linkedDate??undefined} state={state} command={command} busy={instantBusy}/>}
        {state&&page==='analysis'&&<Analysis onOpenDay={date=>goFromReport('stats',date)} onOpenTasks={()=>go('tasks')} onOpenJournal={()=>go('journal')} journalAnalysisEnabled={state.settings?.journal_analysis_enabled===true}/>}

@@ -9,6 +9,8 @@ const offlineHtml = '<h1>Connection unavailable</h1>';
 
 type WorkerEvent = {
   request?: Request;
+  data?: unknown;
+  ports?: Array<{postMessage: (message: unknown) => void}>;
   respondWith?: (response: Promise<Response>) => void;
   waitUntil?: (work: Promise<unknown>) => void;
 };
@@ -16,7 +18,7 @@ type WorkerEvent = {
 function worker(replies: Array<Response | Error>, online = true) {
   const listeners = new Map<string, (event: WorkerEvent) => void>();
   const requests: Array<{ request: Request; init?: RequestInit }> = [];
-  const cacheNames = new Set(['yksim-shell-v0', 'yksim-shell-v1', 'another-app-cache']);
+  const cacheNames = new Set(['yksim-shell-v2', 'another-app-cache']);
   const cachedAssets: string[] = [];
   const cacheReads: string[] = [];
   let claimed = false;
@@ -57,6 +59,11 @@ function worker(replies: Array<Response | Error>, online = true) {
   return {
     requests, cacheNames, cachedAssets, cacheReads,
     get claimed() { return claimed; },
+    message(data: unknown) {
+      let reply: unknown;
+      listeners.get('message')!({data, ports: [{postMessage: value => { reply = value; }}]});
+      return reply;
+    },
     navigate(path = '/?page=friends', method = 'GET', mode = 'navigate'): Promise<Response> | undefined {
       const request = new Request(new URL(path, origin), { method });
       Object.defineProperty(request, 'mode', { value: mode });
@@ -96,6 +103,12 @@ test('repeated connection failures stop retrying and return the offline page', a
   assert.equal(await response?.text(), offlineHtml);
   assert.equal(subject.requests.length, 3);
   assert.deepEqual(subject.cacheReads, ['/offline.html']);
+});
+
+test('only the offline readiness probe receives the installed shell version', () => {
+  const subject = worker([]);
+  assert.equal(subject.message('yksim-offline-ready-v1'), 'yksim-shell-v3');
+  assert.equal(subject.message('unrelated'), undefined);
 });
 
 test('a browser known to be offline receives the fallback without repeated network attempts', async () => {
@@ -139,8 +152,8 @@ test('activation removes obsolete YKSim shells while preserving unrelated caches
   await subject.lifecycle('activate');
 
   assert.ok(subject.cacheNames.has('another-app-cache'));
-  assert.ok(!subject.cacheNames.has('yksim-shell-v0'));
-  assert.ok(!subject.cacheNames.has('yksim-shell-v1'));
+  assert.ok(!subject.cacheNames.has('yksim-shell-v2'));
+  assert.ok(subject.cacheNames.has('yksim-shell-v3'));
   assert.equal([...subject.cacheNames].filter(name => name.startsWith('yksim-shell-')).length, 1);
   assert.ok(subject.cachedAssets.includes('/offline.html'));
   assert.ok(subject.cachedAssets.every(path => path === '/offline.html' || /^\/icon-\d+\.png$/.test(path)));

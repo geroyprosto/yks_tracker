@@ -3,9 +3,11 @@ import {useState,type CSSProperties} from 'react';
 import {Check,Monitor,Moon,Sun,ShieldCheck,LogOut} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
 import {themes,type CommandFn} from '@/lib/ui';
+import {discardUnboundOfflineStudy} from '@/lib/offline-study';
 import {Card} from './primitives';
 import {GoogleCalendarSettings} from './google-calendar-settings';
-export function Preferences({state,command,busy,theme,appearance,reduced,simple,setTheme,setAppearance,setReduced,setSimple,initialTab='appearance'}:{state:AppState;initialTab?:'appearance'|'plan'|'connections'|'account';command:CommandFn;busy:boolean;theme:string;appearance:string;reduced:boolean;simple:boolean;setTheme:(v:string)=>void;setAppearance:(v:string)=>void;setReduced:(v:boolean)=>void;setSimple:(v:boolean)=>void}){
+import {OfflineStudySettings} from './offline-study-settings';
+export function Preferences({state,command,busy,theme,appearance,reduced,simple,setTheme,setAppearance,setReduced,setSimple,initialTab='appearance',offlineOwner,enableOffline}:{state:AppState;initialTab?:'appearance'|'plan'|'connections'|'account';command:CommandFn;busy:boolean;theme:string;appearance:string;reduced:boolean;simple:boolean;setTheme:(v:string)=>void;setAppearance:(v:string)=>void;setReduced:(v:boolean)=>void;setSimple:(v:boolean)=>void;offlineOwner:string|null;enableOffline:()=>Promise<void>}){
  const [tab,setTab]=useState<'appearance'|'plan'|'connections'|'account'>(initialTab);
  const [notice,setNotice]=useState('');
  const settings=state.settings;
@@ -25,12 +27,13 @@ export function Preferences({state,command,busy,theme,appearance,reduced,simple,
  <div className="form-actions span-2"><button className="button primary" disabled={busy||!state.authenticated}>Hedefleri kaydet</button></div></form></Card>}
  {tab==='connections'&&<div className="integration-grid"><GoogleCalendarSettings authenticated={state.authenticated}/></div>}
  {tab==='account'&&<>
+  <OfflineStudySettings owner={offlineOwner} enable={enableOffline}/>
   <Card title="Günlük ve analiz" action={<ShieldCheck size={22}/>}>
    <label className="setting-row"><div><h3>Günlük kayıtlarını AI analizlerinde kullan</h3><p>Açıkken eski ve yeni günlüklerinin metni ve doldurduğun alanlar sonraki analizlere dahil edilir. Kapattığında günlük içeriği sonraki analizlere ve YKSim analiz aracına verilmez.</p></div><input type="checkbox" checked={journalAnalysisEnabled} disabled={busy||!state.authenticated||!settings} onChange={async event=>{const enabled=event.target.checked;setJournalAnalysisPending(enabled);setNotice('');if(await command('settings.journal_analysis.set',{expected_revision:settings?.revision??0,enabled}))setNotice(enabled?'Günlük analizi açıldı.':'Günlük analizi kapatıldı.');setJournalAnalysisPending(null)}}/></label>
    <p className="footnote">Çok uzun kayıtlar için analiz sırasında daha kısa bir dönem seçmen istenebilir. Önceden oluşturulmuş raporlar hesap geçmişinde kalır.</p>
   </Card>
-  <Card title="Kişisel hesap"><p className="soft-copy">{state.authenticated?'Hesabınla giriş yaptın. Planların, çalışma kayıtların ve denemelerin bu hesaba bağlı saklanır. Öğretmenin olmasa da çalışma alanını kullanabilirsin.':'Çalışmalarını hesabına kaydetmek için giriş yap veya bireysel öğrenci hesabı oluştur.'}</p><p className="footnote"><a href="/classroom">Hesap ve sınıf durumunu gör</a> · <a href="/forgot-password">Şifremi unuttum</a></p>{state.authenticated&&<button className="button secondary" onClick={async()=>{try{const response=await fetch('/api/logout',{method:'POST'});if(!response.ok){const data=await response.json();setNotice(data.error?.message??'Çıkış yapılamadı.');return}location.reload()}catch{setNotice('Bağlantı kurulamadı; çıkış tamamlanmadı.')}}}><LogOut size={17}/>Çıkış yap</button>}</Card>
-  <Card title="Cihazına kur"><p className="soft-copy">Tarayıcının menüsündeki “Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğiyle YKSim’e daha hızlı ulaşabilirsin.</p><p className="footnote">Kayıtlarını görüntülemek ve kaydetmek için internet bağlantısı gerekir.</p></Card>
+  <Card title="Kişisel hesap"><p className="soft-copy">{state.authenticated?'Hesabınla giriş yaptın. Planların, çalışma kayıtların ve denemelerin bu hesaba bağlı saklanır. Öğretmenin olmasa da çalışma alanını kullanabilirsin.':'Çalışmalarını hesabına kaydetmek için giriş yap veya bireysel öğrenci hesabı oluştur.'}</p><p className="footnote"><a href="/classroom">Hesap ve sınıf durumunu gör</a> · <a href="/forgot-password">Şifremi unuttum</a></p>{state.authenticated&&<button className="button secondary" onClick={async()=>{try{const response=await fetch('/api/logout',{method:'POST'});if(!response.ok){const data=await response.json();setNotice(data.error?.message??'Çıkış yapılamadı.');return}await discardUnboundOfflineStudy();location.reload()}catch{setNotice('Bağlantı kurulamadı; çıkış tamamlanmadı.')}}}><LogOut size={17}/>Çıkış yap</button>}</Card>
+  <Card title="Cihazına kur"><p className="soft-copy">Tarayıcının menüsündeki “Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğiyle YKSim’e daha hızlı ulaşabilirsin.</p><p className="footnote">Yeni kayıt eklemek ve düzenlemek için internet bağlantısı gerekir.</p></Card>
  </>}
  </>;
 }

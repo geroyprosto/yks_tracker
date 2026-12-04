@@ -76,7 +76,7 @@ export function databaseError(error:{message:string;code?:string;status?:number}
  throw new ApiError(503,apiCode,message);
 }
 export async function getState(client:SupabaseClient,verifiedUserId?:string):Promise<AppState>{
- return readStateWithCache(client,async()=>{
+ const state=await readStateWithCache(client,async()=>{
   // The dashboard needs the current plan for each day; the legacy RPC keeps
   // every historical snapshot for audit callers. Only a missing migration may
   // use that older projection during a rolling deployment.
@@ -89,6 +89,7 @@ export async function getState(client:SupabaseClient,verifiedUserId?:string):Pro
   if(error)databaseError(error,operation);
   return {...emptyState(true),...data,configured:true,authenticated:true} as AppState;
  },{verifiedUserId,defer:work=>{try{after(work);}catch{void work();}}});
+ return verifiedUserId ? {...state,offlineOwner:verifiedUserId} : state;
 }
 export async function authorizeStudyCommand(client:SupabaseClient):Promise<SupabaseClient>{
  const {data,error}=await client.rpc('classroom_identity');

@@ -3,15 +3,12 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,BookOpen,Check,ChevronDown,Search} from 'lucide-react';
 import type {AppState,Topic} from '@/lib/domain/types';
 import {masteryLabels,type CommandFn,duration} from '@/lib/ui';
+import {isExcludedTytSubject} from '@/lib/topic-visibility';
 import {Card,Empty,AddButton} from './primitives';
 import {Modal} from './modal';
 import styles from './topics.module.css';
 
 const shortMasteryLabels=['Başlanmadı','Öğreniyorum','Anlatım bitti','Soru çözüyorum','Hâkimim'];
-const isExcludedTytSubject=(subject:string)=>{
- const normalized=subject.trim().toLocaleLowerCase('tr');
- return normalized==='felsefe'||normalized==='tarih'||normalized==='din'||normalized.startsWith('din kültürü');
-};
 
 export function Topics({state,command,busy}:{state:AppState;command:CommandFn;busy:boolean}){
  const [query,setQuery]=useState('');

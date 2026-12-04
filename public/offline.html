@@ -3,16 +3,198 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>YKSim · Bağlantı bekleniyor</title>
-  <style>body{font:17px/1.7 system-ui;background:#101b2c;color:#e4edf6;max-width:540px;margin:18vh auto;padding:24px}h1{font-size:32px}a{color:#8ecaf1}</style>
+  <meta name="theme-color" content="#101b2c">
+  <title>YKSim · Çevrimdışı çalışma alanı</title>
+  <style>
+    :root { color-scheme: dark; --muted: #b7c5d3; --line: #394a5f; --accent: #a9d7eb }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body { margin: 0; background: #101b2c; color: #f1f5f8; font: 1rem/1.55 system-ui, sans-serif }
+    main { max-width: 44rem; margin: auto; padding: 1.2rem clamp(1rem, 4vw, 2.5rem) 3.5rem }
+    header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line) }
+    .brand { font-size: 1.3rem; font-weight: 750; letter-spacing: -.04em }
+    #retry { display: inline-flex; align-items: center; min-height: 48px; color: var(--accent) }
+    h1 { margin: 2rem 0 .35rem; font-size: clamp(1.6rem, 6vw, 2.2rem); line-height: 1.2 }
+    p { margin: .4rem 0 1rem; color: var(--muted) }
+    #workspace { margin-top: 2rem }
+    h2 { margin-bottom: .2rem; font-size: 1.35rem }
+    #stamp { font-weight: 650; color: #edf3fa }
+    #sections { display: flex; gap: .35rem; margin: 1rem 0; flex-wrap: wrap }
+    button { min-height: 44px; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: .65rem; background: transparent; color: inherit; font: inherit; cursor: pointer }
+    button[aria-pressed="true"] { background: #bce2ef; border-color: #bce2ef; color: #142636; font-weight: 650 }
+    #topic-filter { display: grid; gap: .3rem; color: var(--muted) }
+    #topic-query { min-width: 0; min-height: 44px; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .65rem; background: #19283b; color: inherit; font: inherit }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+    h3 { margin: 1.4rem 0 .4rem; color: var(--accent); font-size: .95rem }
+    ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: .8rem; background: #19283b; overflow: hidden }
+    li { display: grid; gap: .15rem; padding: .7rem .95rem; overflow-wrap: anywhere }
+    li + li { border-top: 1px solid var(--line) }
+    li span { font-size: .9rem; color: var(--muted) }
+  </style>
 </head>
 <body>
-  <h1 id="heading">Siteye şu an ulaşılamıyor.</h1>
-  <p id="status" role="status">Bağlantı yeniden deneniyor. Bağlantı kurulduğunda sayfa otomatik açılacak.</p>
-  <p>Sunucuya kaydedilen çalışmaların korunur. Çalışan sayaç, tekrar bağlandığında zaman damgalarından hesaplanır.</p>
-  <a id="retry" href="/">Yeniden dene</a>
+  <main>
+    <header><span class="brand">YKSim.</span><a id="retry" href="/">Yeniden dene</a></header>
+    <h1 id="heading">Siteye şu an ulaşılamıyor.</h1>
+    <p id="status" role="status">Bağlantı yeniden deneniyor. Bağlantı kurulduğunda sayfa otomatik açılacak.</p>
+    <p id="setup" hidden>Bu cihazda bir çevrimdışı kopya hazırlamak için internete bağlandığında Ayarlar → Genel ayarlar → Hesap bölümünden çevrimdışı erişimi aç.</p>
+    <p id="home-link" hidden><a href="/">Çevrimdışı çalışma alanına git</a></p>
+    <section id="workspace" aria-labelledby="workspace-heading" hidden>
+      <h2 id="workspace-heading">Çevrimdışı çalışma alanım</h2>
+      <p>Son güncelleme <time id="stamp"></time>. Kayıtlarını görüntüleyebilirsin. Değişiklik yapmak için internete bağlan.</p>
+      <div id="sections" role="group" aria-label="Çevrimdışı kayıtlar">
+        <button type="button" data-section="tasks" aria-controls="records">Görevler</button>
+        <button type="button" data-section="topics" aria-controls="records">Konular</button>
+        <button type="button" data-section="exams" aria-controls="records">Denemeler</button>
+      </div>
+      <label id="topic-filter" hidden>Ders veya konu ara<input id="topic-query" type="search" autocomplete="off" aria-controls="records"></label>
+      <div id="records" role="region" aria-label="Görevler"></div>
+    </section>
+  </main>
   <script>
     (() => {
+      const snapshotKey = 'yksim-offline-study-v1';
+      const cookieName = 'yksim-offline-owner';
+      const canShowRecords = location.pathname === '/' || location.pathname === '/offline.html';
+      document.getElementById('home-link').hidden = canShowRecords;
+      const workspace = document.getElementById('workspace');
+      const setup = document.getElementById('setup');
+      const stamp = document.getElementById('stamp');
+      const records = document.getElementById('records');
+      const topicFilter = document.getElementById('topic-filter');
+      const topicQuery = document.getElementById('topic-query');
+      const sections = Array.from(document.querySelectorAll('[data-section]'));
+      const requestedSection = new URLSearchParams(location.search).get('page');
+      let section = sections.some(button => button.dataset.section === requestedSection) ? requestedSection : 'tasks';
+      let snapshot = null;
+      const dayFormat = new Intl.DateTimeFormat('tr-TR', {dateStyle: 'long', timeZone: 'UTC'});
+      const syncFormat = new Intl.DateTimeFormat('tr-TR', {dateStyle: 'long', timeStyle: 'short'});
+      const netFormat = new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 2});
+      const mastery = ['Başlanmadı', 'Öğreniliyor', 'Konu anlatımı tamamlandı', 'Bağımsız soru çözülebiliyor', 'Konuya hâkimim'];
+
+      function ownerCookie() {
+        const prefix = cookieName + '=';
+        const entry = document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith(prefix));
+        return entry ? decodeURIComponent(entry.slice(prefix.length)) : '';
+      }
+
+      function element(tag, text) {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        return node;
+      }
+
+      function orderedTasks(tasks) {
+        const openDates = new Set(tasks.filter(task => task.progress < 1).map(task => task.date));
+        return [...tasks].sort((a, b) => {
+          const aOpen = openDates.has(a.date);
+          const bOpen = openDates.has(b.date);
+          if (aOpen !== bOpen) return aOpen ? -1 : 1;
+          if (a.date !== b.date) return aOpen ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+          return Number(a.progress === 1) - Number(b.progress === 1);
+        });
+      }
+
+      function renderRecords() {
+        const selected = sections.find(button => button.dataset.section === section);
+        for (const button of sections) button.setAttribute('aria-pressed', String(button === selected));
+        records.setAttribute('aria-label', selected.textContent);
+        topicFilter.hidden = section !== 'topics' || !snapshot.topics.length;
+        const query = section === 'topics' ? topicQuery.value.trim().toLocaleLowerCase('tr-TR') : '';
+        const groups = new Map();
+        const items = section === 'tasks' ? orderedTasks(snapshot.tasks) : snapshot[section];
+        for (const item of items) {
+          if (query && ![item.subject, item.name].join(' ').toLocaleLowerCase('tr-TR').includes(query)) continue;
+          const group = section === 'topics' ? item.subject || 'Diğer konular' : dayFormat.format(new Date(item.date + 'T00:00:00Z'));
+          if (!groups.has(group)) groups.set(group, []);
+          const title = section === 'tasks' ? item.title : item.name;
+          let detail;
+          if (section === 'tasks') {
+            const progress = item.progress === 1 ? 'Tamamlandı' : item.progress === 0 ? 'Başlanmadı' : '%' + Math.round(item.progress * 100) + ' tamamlandı';
+            detail = [item.subject, progress].filter(Boolean).join(' · ');
+          } else if (section === 'topics') {
+            detail = mastery[item.mastery];
+          } else {
+            detail = item.net === null ? 'Net girilmedi' : netFormat.format(item.net) + ' net';
+          }
+          const row = document.createElement('li');
+          row.append(element('strong', title), element('span', detail));
+          groups.get(group).push(row);
+        }
+        const content = document.createDocumentFragment();
+        for (const [label, rows] of groups) {
+          const list = document.createElement('ul');
+          for (const row of rows) list.append(row);
+          content.append(element('h3', label), list);
+        }
+        if (!groups.size) content.append(element('p', query ? 'Aramanla eşleşen konu bulunamadı.' : 'Bu bölümde çevrimdışı görüntülenecek kayıt yok.'));
+        records.replaceChildren(content);
+      }
+
+      function clearWorkspace() {
+        snapshot = null;
+        workspace.hidden = true;
+        topicQuery.value = '';
+        records.replaceChildren();
+        stamp.textContent = '';
+        stamp.removeAttribute('datetime');
+        setup.hidden = !canShowRecords;
+      }
+
+      const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        Number.isFinite(Date.parse(value + 'T00:00:00Z'));
+      const validSubject = value => value === null || typeof value === 'string';
+      function validSnapshot(saved, owner) {
+        return saved && saved.version === 1 && saved.owner === owner && typeof saved.savedAt === 'string' &&
+          Number.isFinite(Date.parse(saved.savedAt)) &&
+          Array.isArray(saved.tasks) && saved.tasks.every(task => task && typeof task.title === 'string' &&
+            validDay(task.date) && validSubject(task.subject) && Number.isFinite(task.progress) && task.progress >= 0 && task.progress <= 1) &&
+          Array.isArray(saved.topics) && saved.topics.every(topic => topic && typeof topic.name === 'string' &&
+            validSubject(topic.subject) && Number.isInteger(topic.mastery) && topic.mastery >= 0 && topic.mastery < mastery.length) &&
+          Array.isArray(saved.exams) && saved.exams.every(exam => exam && typeof exam.name === 'string' &&
+            validDay(exam.date) && (exam.net === null || Number.isFinite(exam.net)));
+      }
+
+      function refreshWorkspace() {
+        if (!canShowRecords || document.visibilityState === 'hidden') return;
+        try {
+          const owner = ownerCookie();
+          const saved = owner && JSON.parse(localStorage.getItem(snapshotKey));
+          if (!validSnapshot(saved, owner)) {
+            clearWorkspace();
+            return;
+          }
+          stamp.textContent = syncFormat.format(new Date(saved.savedAt));
+          stamp.dateTime = saved.savedAt;
+          snapshot = saved;
+          renderRecords();
+          workspace.hidden = false;
+          setup.hidden = true;
+        } catch {
+          clearWorkspace();
+        }
+      }
+
+      for (const button of sections) button.addEventListener('click', () => {
+        section = button.dataset.section;
+        refreshWorkspace();
+      });
+      topicQuery.addEventListener('input', refreshWorkspace);
+      window.addEventListener('storage', event => {
+        if (event.key === snapshotKey || event.key === null) refreshWorkspace();
+      });
+      window.addEventListener('pageshow', refreshWorkspace);
+      window.addEventListener('pagehide', clearWorkspace);
+      window.cookieStore?.addEventListener('change', refreshWorkspace);
+      // Some browsers omit cookie events for a replacement with the same name.
+      // Only consult the marker while this page is displaying personal records.
+      setInterval(() => {
+        if (!snapshot || document.visibilityState === 'hidden') return;
+        try { if (ownerCookie() !== snapshot.owner) clearWorkspace(); }
+        catch { clearWorkspace(); }
+      }, 1000);
+      refreshWorkspace();
+
       // The fallback is served at the attempted URL; preserve its path and query.
       const target = location.pathname === '/offline.html' ? '/' : location.href;
       const heading = document.getElementById('heading');
@@ -66,7 +248,12 @@
       window.addEventListener('online', () => {delay = 1000; void reconnect();});
       window.addEventListener('offline', showConnection);
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') void reconnect();
+        if (document.visibilityState === 'visible') {
+          refreshWorkspace();
+          void reconnect();
+        } else {
+          clearWorkspace();
+        }
       });
       showConnection();
       timer = setTimeout(reconnect, delay);

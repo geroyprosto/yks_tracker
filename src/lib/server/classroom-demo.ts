@@ -8,6 +8,7 @@ import { cookies } from 'next/headers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ApiError } from './http';
 import { databaseError } from './service';
+import { endOfflineSession } from './offline-owner';
 
 /** Development simulator only. It never creates a Supabase session or touches live data. */
 export function demoEnabled() { return process.env.NODE_ENV !== 'production' && process.env.CLASSROOM_DEMO_ENABLED === 'true'; }
@@ -94,11 +95,13 @@ export async function createDemoSession(userId:string) {
     await db.query('insert into public.demo_sessions values($1,$2,now()+interval \'12 hours\')', [createHash('sha256').update(token).digest('hex'), userId]);
   });
   (await cookies()).set(demoCookie, token, { httpOnly:true, sameSite:'lax', secure:false, path:'/', maxAge:43200 });
+  await endOfflineSession();
 }
 export async function clearDemoSession() {
   const jar = await cookies(); const token = jar.get(demoCookie)?.value;
   if (demoEnabled() && token) await demoQuery(db => db.query('delete from public.demo_sessions where token_hash=$1', [createHash('sha256').update(token).digest('hex')]));
   jar.delete(demoCookie);
+  await endOfflineSession();
 }
 
 /** Exercise the same deletion preparation and Auth trigger in the isolated simulator. */

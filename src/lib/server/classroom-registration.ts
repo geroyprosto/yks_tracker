@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getConfiguration } from './auth';
 import { ApiError } from './http';
 import { authAttemptDigests } from './auth-rate-limit';
+import { endOfflineSession } from './offline-owner';
 
 type ClassroomRegistration = {
   email: string;
@@ -44,6 +45,7 @@ export async function registerWithoutEmail(client: SupabaseClient, request: Requ
     throw new ApiError(503, 'APPLICATION_FAILED', 'Hesap oluşturuldu; giriş yaparak başvurunu tamamla.');
   }
 
+  await endOfflineSession();
   const application = await client.rpc('classroom_apply', {
     display_name: input.name,
     requested_role: input.role,

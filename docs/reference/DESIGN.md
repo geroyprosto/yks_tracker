@@ -22,15 +22,6 @@ Parlak üst alan dekoratiftir; başlık, işlem düğmeleri ve metinler koyu gö
 
 Günlük ilerleme ve ders dağılımı kartlarının zemini nötr kalır. Kalın halkalar, sayısal açıklamalar ve seçili menü tamamlayıcı vurgu renklerini kullanır. Sade görünüm geçişli kartları düz koyu tona indirir, dekoratif üst geçişi kapatır.
 
-## Ajan Evi raporları
-
-Ajan Evi tek bir pixel art sahnesidir. Oda isimleri resmin içindeki küçük ahşap tabelalarda görünür; ayrı oda menüsü, rapor sütunu veya evin altında ikinci bir panel yoktur. Odaya ya da maskota dokunmak, ev arkada görünürken ahşap çerçeveli kâğıt bir not defteri açar. Karakter portresi, kısa başlık ve bir seferde tek öneri gösterilir. Uzun değerlendirme metni yalnız önerisi olmayan raporlar için kullanılır. Notlar oklarla dolaşılır; özgün öneriler kesilmez veya yeniden yazılmaz. Veri tabloları, kaynak listeleri, teknik durum bilgileri ve rapor metaverileri ana deneyimde gösterilmez.
-
-Günlük rehber doğrudan programa açılır. Gün seçimi ve çalışma başlığı/süresi öndedir; bir çalışma seçilince uygulama ayrıntısı açılır. Program, saatli `schedule` kayıtlarından veya tam olarak `Gün / Sıra / Çalışma / Süre / Nasıl yapacaksın?` sütunlarına sahip rapor tablosundan okunur. Tahmini saat, süre veya başarı puanı üretilmez. Rapor geçmişi, örnek akış, içe aktarma ve önceki analizler üç nokta menüsündedir; örnek içerik her zaman kişisel kayıttan ayrılır.
-
-Ev ve altı ayrı karakterin görselleri `public/agent-house/` altında saklanır. Maskotlar odalarında dolaşır, çalışma köşelerinde durur ve komşu odaları ziyaret edip geri döner. Hareket yalnız dekoratif canlandırmadır. Ziyaretteki maskota tıklamak bulunduğu odanın değil, karakterin kendi notunu açar. Küçük durdur/başlat kontrolü hareketi bulunduğu yerde duraklatır. Ev görünmediğinde, sekme gizlendiğinde ve not defteri açıldığında zamanlayıcı durur. İşletim sistemi ve uygulamanın azaltılmış hareket tercihleri desteklenir.
-
-Not defteri yerel `dialog` kullanır; klavye odağı içeride kalır, Escape ve kapatma düğmesi açan karaktere veya odaya döner. Dar ekranlarda not defteri ekrana sığar, uzun içerik içinde kayar. Oda, not ve gün seçimi yalnız görüntüyü değiştirir; raporlara veya çalışma görevlerine yazma yapmaz.
 ## Eski tercihler
 
 Kaldırılan temalar güvenli biçimde eşlenir: Çelik Mavisi → Okyanus, Grafit / Orman → Siyah, Aurora → Beyaz, Bordo → Gül. Sunucu eski tema kimliklerini kayıt uyumluluğu için kabul etmeye devam eder. Sayfa açılırken otomatik API yazma isteği gönderilmez.

@@ -1,12 +1,13 @@
 import type {AppState} from './domain/types';
-import {educationCourseLabel} from './study-course-filter';
+import {offlineTaskProjection} from './offline-task-projection';
+import {offlineJobKeys} from './offline-task-client';
 import {isRetainedTask} from './task-lifetime';
 import {isExcludedTytSubject} from './topic-visibility';
 import {localDate} from './ui';
 
 export const offlineStudyKey = 'yksim-offline-study-v1';
 const ownerCookie = 'yksim-offline-owner=';
-const shellCache = 'yksim-shell-v3';
+const shellCache = 'yksim-shell-v4';
 
 function deviceOwner() {
   return document.cookie.split(';').map(part => part.trim())
@@ -58,13 +59,10 @@ export function projectOfflineStudy(state: AppState, owner: string) {
   const education = state.education;
   const profile = education?.profile;
   const yks = profile?.yks_goal ?? true;
-  const courses = new Map(education?.courses.map(course => [course.id, educationCourseLabel(course, education)]));
+  const tasksEnabled = profile?.modules.tasks !== false;
   return {
-    version: 1, owner, savedAt,
-    tasks: (profile?.modules.tasks === false ? [] : state.tasks).filter(task => isRetainedTask(task, today)).map(task => ({
-      title: task.title, date: task.plan_date, progress: task.progress,
-      subject: (task.course_id && courses.get(task.course_id)) || [task.exam, task.subject].filter(Boolean).join(' · '),
-    })),
+    version: 1, owner, savedAt, tasksEnabled,
+    tasks: (tasksEnabled ? state.tasks : []).filter(task => isRetainedTask(task, today)).map(offlineTaskProjection(education)),
     topics: (yks ? state.topics : []).filter(topic => topic.exam !== 'TYT' || !isExcludedTytSubject(topic.subject))
       .map(topic => ({name: topic.name, subject: [topic.exam, topic.subject].filter(Boolean).join(' · '), mastery: topic.mastery})),
     exams: (yks && profile?.modules.results !== false ? state.exams : [])
@@ -141,10 +139,13 @@ export async function enableOfflineStudy(state: AppState) {
   }
 }
 
-export async function removeOfflineStudy(owner: string): Promise<boolean> {
+export async function removeOfflineStudy(owner: string, confirmPending?: () => boolean): Promise<boolean> {
   try {
     return await withCopyLock(() => {
       if (owner !== deviceOwner()) return false;
+      const jobs = offlineJobKeys(owner);
+      if (jobs.length && !confirmPending?.()) return false;
+      for (const key of jobs) localStorage.removeItem(key);
       localStorage.removeItem(offlineStudyKey);
       setDeviceOwner('', 0);
       window.dispatchEvent(new Event(offlineStudyKey));

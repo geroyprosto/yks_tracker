@@ -6,7 +6,7 @@ import {discardUnboundOfflineStudy, enableOfflineStudy, offlineStudyKey, offline
 const owner = 'student-a';
 const state: AppState = {
   ...emptyState(true), authenticated: true, offlineOwner: owner, server_now: '2026-12-04T12:00:00Z',
-  tasks: [{title:'Problemler', plan_date:'2026-12-04', subject:'Matematik', exam:'TYT', progress:0.5, notes:'özel not'} as Task],
+  tasks: [{id:'task-a', revision:3, title:'Problemler', plan_date:'2026-12-04', subject:'Matematik', exam:'TYT', progress:0.5, notes:'özel not'} as Task],
   topics: [{name:'Kümeler', subject:'Matematik', exam:'TYT', mastery:2, notes:'özel konu notu'} as Topic,
     {name:'Eski başlık', subject:'Tarih', exam:'TYT', mastery:0} as Topic],
   exams: [{name:'Deneme 1', exam_date:'2026-12-03', total_net:0, notes:'özel puan notu'} as ExamRecord],
@@ -14,8 +14,8 @@ const state: AppState = {
 
 test('offline study data mirrors visible YKS fields and preserves zero scores and progress units', () => {
   assert.deepEqual(projectOfflineStudy(state, owner), {
-    version:1, owner, savedAt:'2026-12-04T12:00:00.000Z',
-    tasks:[{title:'Problemler', date:'2026-12-04', subject:'TYT · Matematik', progress:0.5}],
+    version:1, owner, savedAt:'2026-12-04T12:00:00.000Z', tasksEnabled:true,
+    tasks:[{id:'task-a', revision:3, title:'Problemler', date:'2026-12-04', subject:'TYT · Matematik', progress:0.5}],
     topics:[{name:'Kümeler', subject:'TYT · Matematik', mastery:2}],
     exams:[{name:'Deneme 1', date:'2026-12-03', net:0}],
   });

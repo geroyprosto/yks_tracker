@@ -23,7 +23,17 @@
     button { min-height: 44px; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: .65rem; background: transparent; color: inherit; font: inherit; cursor: pointer }
     button[aria-pressed="true"] { background: #bce2ef; border-color: #bce2ef; color: #142636; font-weight: 650 }
     #topic-filter { display: grid; gap: .3rem; color: var(--muted) }
-    #topic-query { min-width: 0; min-height: 44px; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .65rem; background: #19283b; color: inherit; font: inherit }
+    input { min-width: 0; width: 100%; min-height: 44px; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: .65rem; background: #19283b; color: inherit; font: inherit }
+    #task-editor { margin-bottom: 1rem; padding: .65rem .95rem; border: 1px solid var(--line); border-radius: .8rem }
+    summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 650; color: var(--accent) }
+    #task-form, #task-form label { display: grid; gap: .35rem }
+    #task-form { gap: .8rem; margin: .4rem 0 }
+    #task-form button { justify-self: start; background: #bce2ef; color: #142636 }
+    li button, #sync-now { justify-self: start; min-height: 44px; margin-top: .3rem }
+    button:disabled { opacity: .65; cursor: wait }
+    #queue-status, #task-notice { color: #c5e1ef }
+    #queue-status:empty, #task-notice:empty { display: none }
+    #sync-errors { margin-bottom: 1rem }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
     h3 { margin: 1.4rem 0 .4rem; color: var(--accent); font-size: .95rem }
     ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: .8rem; background: #19283b; overflow: hidden }
@@ -41,16 +51,30 @@
     <p id="home-link" hidden><a href="/">Çevrimdışı çalışma alanına git</a></p>
     <section id="workspace" aria-labelledby="workspace-heading" hidden>
       <h2 id="workspace-heading">Çevrimdışı çalışma alanım</h2>
-      <p>Son güncelleme <time id="stamp"></time>. Kayıtlarını görüntüleyebilirsin. Değişiklik yapmak için internete bağlan.</p>
+      <p>Son güncelleme <time id="stamp"></time>.</p>
+      <p id="queue-status" role="status"></p>
+      <button type="button" id="sync-now" hidden>Şimdi eşitle</button>
+      <ul id="sync-errors" aria-label="Eşitlenemeyen işlemler" hidden></ul>
       <div id="sections" role="group" aria-label="Çevrimdışı kayıtlar">
         <button type="button" data-section="tasks" aria-controls="records">Görevler</button>
         <button type="button" data-section="topics" aria-controls="records">Konular</button>
         <button type="button" data-section="exams" aria-controls="records">Denemeler</button>
       </div>
+      <details id="task-editor" hidden>
+        <summary>Görev ekle</summary>
+        <form id="task-form">
+          <label>Görev adı<input id="task-title" type="text" required maxlength="240" autocomplete="off"></label>
+          <label>Plan tarihi<input id="task-date" type="date" required></label>
+          <button type="submit">Cihaza kaydet</button>
+        </form>
+      </details>
+      <p id="legacy-copy" hidden>Görev eklemek ve tamamlamak için çalışma alanını internet bağlantın varken bir kez aç.</p>
+      <p id="task-notice" role="status"></p>
       <label id="topic-filter" hidden>Ders veya konu ara<input id="topic-query" type="search" autocomplete="off" aria-controls="records"></label>
       <div id="records" role="region" aria-label="Görevler"></div>
     </section>
   </main>
+  <script src="/offline-tasks.js"></script>
   <script>
     (() => {
       const snapshotKey = 'yksim-offline-study-v1';
@@ -63,10 +87,23 @@
       const records = document.getElementById('records');
       const topicFilter = document.getElementById('topic-filter');
       const topicQuery = document.getElementById('topic-query');
+      const taskQueue = window.yksimOfflineTasks;
+      const taskEditor = document.getElementById('task-editor');
+      const taskForm = document.getElementById('task-form');
+      const taskTitle = document.getElementById('task-title');
+      const taskDate = document.getElementById('task-date');
+      const taskNotice = document.getElementById('task-notice');
+      const queueStatus = document.getElementById('queue-status');
+      const syncNow = document.getElementById('sync-now');
+      const syncErrors = document.getElementById('sync-errors');
       const sections = Array.from(document.querySelectorAll('[data-section]'));
       const requestedSection = new URLSearchParams(location.search).get('page');
       let section = sections.some(button => button.dataset.section === requestedSection) ? requestedSection : 'tasks';
       let snapshot = null;
+      let draftOwner = null;
+      let queueView = null;
+      let editing = false;
+      let syncing = false;
       const dayFormat = new Intl.DateTimeFormat('tr-TR', {dateStyle: 'long', timeZone: 'UTC'});
       const syncFormat = new Intl.DateTimeFormat('tr-TR', {dateStyle: 'long', timeStyle: 'short'});
       const netFormat = new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 2});
@@ -95,14 +132,75 @@
         });
       }
 
+      function taskButton(label, action) {
+        const button = element('button', label);
+        button.type = 'button';
+        button.disabled = editing;
+        button.addEventListener('click', action);
+        return button;
+      }
+
+      async function changeTask(action, success) {
+        const owner = snapshot?.owner;
+        if (!owner || editing) return false;
+        editing = true;
+        taskNotice.textContent = '';
+        refreshWorkspace();
+        try {
+          await action(owner);
+          if (ownerCookie() !== owner) return false;
+          taskNotice.textContent = success;
+          return true;
+        } catch (error) {
+          if (snapshot?.owner === owner) taskNotice.textContent = error.message || 'İşlem kaydedilemedi. Yeniden dene.';
+          return false;
+        } finally {
+          editing = false;
+          refreshWorkspace();
+        }
+      }
+
+      function renderQueue() {
+        const pending = queueView?.pending || 0;
+        const failed = queueView?.failed || [];
+        const messages = [];
+        if (pending) messages.push(pending + (syncing ? ' işlem eşitleniyor.' : ' işlem bu cihazda bekliyor.'));
+        if (failed.length) messages.push(failed.length + ' işlem eşitlenemedi.');
+        queueStatus.textContent = messages.join(' ');
+        syncNow.hidden = !pending || !navigator.onLine;
+        syncNow.disabled = syncing;
+        syncErrors.hidden = !failed.length;
+        const list = document.createDocumentFragment();
+        for (const error of failed) {
+          const row = document.createElement('li');
+          row.append(element('strong', error.title), element('span', error.message));
+          if (error.retryableConflict) {
+            const current = snapshot.tasks.find(task => task.id === error.taskId);
+            if (current) row.append(element('span', 'Güncel görev · ' + current.title + ' · ' +
+              dayFormat.format(new Date(current.date + 'T00:00:00Z')) + ' · %' + Math.round(current.progress * 100)));
+            row.append(taskButton('Güncel sürüme uygula', () =>
+              changeTask(owner => taskQueue.reapply(owner, error.requestId), 'İşlem eşitleme sırasına alındı.')));
+          }
+          row.append(taskButton('Bekleyen işlemi kaldır', () =>
+            changeTask(owner => taskQueue.dismiss(owner, error.requestId), 'İşlem cihazdaki sıradan kaldırıldı.')));
+          list.append(row);
+        }
+        syncErrors.replaceChildren(list);
+      }
+
       function renderRecords() {
         const selected = sections.find(button => button.dataset.section === section);
         for (const button of sections) button.setAttribute('aria-pressed', String(button === selected));
         records.setAttribute('aria-label', selected.textContent);
+        const canEdit = section === 'tasks' && queueView && snapshot.tasksEnabled === true;
+        taskEditor.hidden = !canEdit;
+        document.getElementById('legacy-copy').hidden = section !== 'tasks' || snapshot.tasksEnabled !== undefined;
+        taskForm.querySelector('button').disabled = editing;
         topicFilter.hidden = section !== 'topics' || !snapshot.topics.length;
         const query = section === 'topics' ? topicQuery.value.trim().toLocaleLowerCase('tr-TR') : '';
         const groups = new Map();
-        const items = section === 'tasks' ? orderedTasks(snapshot.tasks) : snapshot[section];
+        const items = section === 'tasks' ? orderedTasks(queueView?.tasks || snapshot.tasks) : snapshot[section];
+        const failedTasks = new Set(queueView?.failed.map(error => error.taskId));
         for (const item of items) {
           if (query && ![item.subject, item.name].join(' ').toLocaleLowerCase('tr-TR').includes(query)) continue;
           const group = section === 'topics' ? item.subject || 'Diğer konular' : dayFormat.format(new Date(item.date + 'T00:00:00Z'));
@@ -111,7 +209,8 @@
           let detail;
           if (section === 'tasks') {
             const progress = item.progress === 1 ? 'Tamamlandı' : item.progress === 0 ? 'Başlanmadı' : '%' + Math.round(item.progress * 100) + ' tamamlandı';
-            detail = [item.subject, progress].filter(Boolean).join(' · ');
+            const sync = failedTasks.has(item.id) ? 'Eşitlenemedi' : item.queued ? 'Cihazda · Eşitleme bekliyor' : '';
+            detail = [item.subject, progress, sync].filter(Boolean).join(' · ');
           } else if (section === 'topics') {
             detail = mastery[item.mastery];
           } else {
@@ -119,6 +218,13 @@
           }
           const row = document.createElement('li');
           row.append(element('strong', title), element('span', detail));
+          if (canEdit && item.progress < 1 && item.id && (item.queued || Number.isInteger(item.revision)) &&
+              !failedTasks.has(item.id)) {
+            const complete = taskButton('Tamamla', () =>
+              changeTask(owner => taskQueue.complete(owner, item.id), 'Tamamlama işlemi bu cihazda kaydedildi.'));
+            complete.setAttribute('aria-label', title + ' görevini tamamla');
+            row.append(complete);
+          }
           groups.get(group).push(row);
         }
         const content = document.createDocumentFragment();
@@ -131,11 +237,20 @@
         records.replaceChildren(content);
       }
 
-      function clearWorkspace() {
+      function clearWorkspace(preserveDraft = false) {
         snapshot = null;
+        queueView = null;
         workspace.hidden = true;
-        topicQuery.value = '';
         records.replaceChildren();
+        renderQueue();
+        taskNotice.textContent = '';
+        if (!preserveDraft) {
+          draftOwner = null;
+          topicQuery.value = '';
+          taskTitle.value = '';
+          taskDate.value = '';
+          taskEditor.open = false;
+        }
         stamp.textContent = '';
         stamp.removeAttribute('datetime');
         setup.hidden = !canShowRecords;
@@ -164,9 +279,21 @@
             clearWorkspace();
             return;
           }
+          if (draftOwner && draftOwner !== owner) clearWorkspace();
+          draftOwner = owner;
           stamp.textContent = syncFormat.format(new Date(saved.savedAt));
           stamp.dateTime = saved.savedAt;
           snapshot = saved;
+          try { queueView = taskQueue ? taskQueue.view(owner, saved.tasks) : null; }
+          catch {
+            queueView = null;
+            taskNotice.textContent = 'Cihazdaki bekleyen işlemler okunamadı. Son güncellemedeki kayıtlarını görüntüleyebilirsin.';
+          }
+          if (!taskDate.value) {
+            const today = new Date();
+            taskDate.value = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+          }
+          renderQueue();
           renderRecords();
           workspace.hidden = false;
           setup.hidden = true;
@@ -180,11 +307,27 @@
         refreshWorkspace();
       });
       topicQuery.addEventListener('input', refreshWorkspace);
+      taskForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const title = taskTitle.value.trim();
+        const date = taskDate.value;
+        if (!title) { taskTitle.focus(); return; }
+        const saved = await changeTask(owner => taskQueue.create(owner, {title, date}), 'Görev bu cihazda kaydedildi.');
+        if (saved) {
+          taskTitle.value = '';
+          taskEditor.open = false;
+        }
+      });
+      window.addEventListener('yksim-offline-tasks-changed', () => { refreshWorkspace(); showConnection(); });
+      window.addEventListener('yksim-offline-tasks-synced', event => {
+        refreshWorkspace();
+        if (snapshot && snapshot.owner === event.detail?.owner && document.visibilityState === 'visible') taskNotice.textContent = 'Eşitlenen görev işlemleri hesabına kaydedildi.';
+      });
       window.addEventListener('storage', event => {
         if (event.key === snapshotKey || event.key === null) refreshWorkspace();
       });
       window.addEventListener('pageshow', refreshWorkspace);
-      window.addEventListener('pagehide', clearWorkspace);
+      window.addEventListener('pagehide', () => clearWorkspace());
       window.cookieStore?.addEventListener('change', refreshWorkspace);
       // Some browsers omit cookie events for a replacement with the same name.
       // Only consult the marker while this page is displaying personal records.
@@ -213,9 +356,28 @@
 
       function showConnection() {
         heading.textContent = navigator.onLine ? 'Siteye şu an ulaşılamıyor.' : 'Şu an çevrimdışısın.';
+        if (queueView?.pending || queueView?.failed.length) {
+          status.textContent = navigator.onLine ? 'Cihazdaki görev işlemlerinin eşitleme durumunu aşağıda görebilirsin.'
+            : 'Görev işlemlerin bu cihazda saklanır. İnternet geri geldiğinde eşitleme denenir.';
+          return;
+        }
         status.textContent = navigator.onLine
           ? 'Bağlantı yeniden deneniyor. Bağlantı kurulduğunda sayfa otomatik açılacak.'
           : 'İnternet bağlantın geri geldiğinde sayfa otomatik açılacak.';
+      }
+
+      async function syncTasks() {
+        const owner = snapshot?.owner;
+        if (!owner || !queueView?.pending || !navigator.onLine) return;
+        syncing = true;
+        renderQueue();
+        try { await taskQueue.sync(owner); }
+        catch (error) {
+          if (snapshot?.owner === owner) taskNotice.textContent = error.message || 'Eşitleme tamamlanamadı.';
+        } finally {
+          syncing = false;
+          refreshWorkspace();
+        }
       }
 
       async function reconnect() {
@@ -232,8 +394,14 @@
           const available = response.ok && response.headers.get('content-type')?.includes('text/html');
           await response.body?.cancel();
           if (available) {
-            openPage();
-            return;
+            refreshWorkspace();
+            await syncTasks();
+            if (!editing && !taskEditor.open && !queueView?.pending && !queueView?.failed.length) {
+              openPage();
+              return;
+            }
+            if (queueView?.failed.length) status.textContent = 'Bağlantı kuruldu. Eşitlenemeyen işlemleri aşağıda inceleyebilirsin.';
+            else if (taskEditor.open) status.textContent = 'Bağlantı kuruldu. Görevini kaydedebilir veya görev formunu kapatabilirsin.';
           }
         } catch {
           // Stay on this document until the server can be reached again.
@@ -245,17 +413,19 @@
         timer = setTimeout(reconnect, delay);
       }
 
-      window.addEventListener('online', () => {delay = 1000; void reconnect();});
-      window.addEventListener('offline', showConnection);
+      syncNow.addEventListener('click', () => { delay = 1000; void reconnect(); });
+      window.addEventListener('online', () => {delay = 1000; renderQueue(); void reconnect();});
+      window.addEventListener('offline', () => { showConnection(); renderQueue(); });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           refreshWorkspace();
           void reconnect();
         } else {
-          clearWorkspace();
+          clearWorkspace(true);
         }
       });
       showConnection();
+      if (canShowRecords) taskQueue?.start();
       timer = setTimeout(reconnect, delay);
     })();
   </script>

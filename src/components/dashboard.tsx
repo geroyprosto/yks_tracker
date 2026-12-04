@@ -9,6 +9,9 @@ import { Tasks } from './tasks';
 import { Topics } from './topics';
 import { Preferences } from './preferences';
 import {OfflineSummaryLink} from './offline-study-settings';
+import {useOfflineTasks} from './use-offline-tasks';
+import {loadOfflineTaskEngine} from '@/lib/offline-task-client';
+import {optimisticCommand} from '@/lib/optimistic-command';
 import {discardUnboundOfflineStudy, enableOfflineStudy, offlineShellReady, offlineStudySavedAt, storeConfirmedOfflineStudy} from '@/lib/offline-study';
 import { ProfileAvatar } from './profile-avatar';
 import { TimerPanel } from './timer';
@@ -370,6 +373,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
      window.removeEventListener('keydown',recoverOnActivity);
    };
  },[networkRecovery,requestStateRefresh]);
+ const offlineTaskNotice=useOfflineTasks(offlineOwner,requestStateRefresh);
  const realtime=useStudyRealtime({enabled:Boolean(state?.authenticated&&state?.configured),onDirty:requestStateRefresh,onReconnect:requestStateRefresh});
  useEffect(()=>{
    queueMicrotask(()=>setToday(localDate()));
@@ -396,7 +400,40 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
  const command:CommandFn=async(type,payload,options)=>{
    const enteredAt=performance.now();
    if(!state?.authenticated){setError('Kayıt oluşturmak için önce hesap kurulumunu tamamlayıp giriş yapmalısın.');return false}
-   if(!navigator.onLine){setError('Şu anda çevrimdışısın. Değişiklik henüz kaydedilmedi; tekrar bağlanınca yeniden dene.');return false}
+   if(!navigator.onLine || networkRecovery || offlineTaskNotice) {
+     const creating = type === 'task.create';
+     const completing = type === 'task.update' && payload.progress === 1 &&
+       Object.keys(payload).every(key => ['id','expected_revision','progress','steps'].includes(key));
+     if ((creating || completing) && offlineOwner && offlineStudySavedAt(offlineOwner)) {
+       const formKey = 'offline:' + JSON.stringify([type,payload]);
+       const active = pendingForms.current.get(formKey);
+       if (active) return active;
+       const save = (async () => {
+         try {
+           const engine = await loadOfflineTaskEngine();
+           let id = String(payload.id);
+           if (creating) {
+             const {title, plan_date, ...details} = payload;
+             id = await engine.create(offlineOwner, {title:String(title), date:String(plan_date), details});
+           } else {
+             await engine.complete(offlineOwner, id);
+           }
+           cancelStateRead();
+           mutationEpoch.current++;
+           setState(previous => previous ? optimisticCommand(previous,type,payload,id,new Date().toISOString()) ?? previous : previous);
+           options?.onAccepted?.();
+           setError('');
+           return true;
+         } catch (reason) {
+           setError(reason instanceof Error ? reason.message : 'Görev bu cihaza kaydedilemedi.');
+           return false;
+         }
+       })();
+       pendingForms.current.set(formKey,save);
+       try {return await save;} finally {pendingForms.current.delete(formKey);}
+     }
+     if(!navigator.onLine){setError('Bu işlem için internet bağlantısı gerekiyor.');return false;}
+   }
    const durableForm=type.endsWith('.create')||['exam.update','practice.update','journal.update','settings.update','plan.update',
      'education.profile.save','education.draft.save','education.results.batch'].includes(type)||(type==='task.update'&&'title' in payload);
    const submittingForm=document.activeElement instanceof HTMLElement?document.activeElement.closest('form'):null;
@@ -509,7 +546,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
    </aside>
    {mobileMenu&&<button className="menu-scrim" aria-label="Menüyü kapat" onClick={()=>setMobileMenu(false)}/>}
    <div className="main-shell">
-     <header className="topbar"><div className="breadcrumbs"><button className="mobile-only icon-button" aria-label="Menüyü aç" onClick={()=>setMobileMenu(true)}><Menu size={22}/></button><span>Çalışma alanım</span><ChevronRight size={14}/><strong>{navigation.find(n=>n.id===page)?.label}</strong></div><div className="topbar-right"><span className={'sync-status '+(!online||networkRecovery?'warning':'')} aria-live="polite" data-pending-commands={queuedJobs}>{!online||networkRecovery?<WifiOff size={15}/>:<CloudCheck size={15}/>}<span>{!online?'Çevrimdışı':queuePaused?'Kayıtlar bekliyor':reconciling?'Görünüm güncelleniyor…':busy?queuedJobs?`Kaydediliyor… ${queuedJobs} işlem`:'Kaydediliyor…':networkRecovery?'Bağlantı bekleniyor…':viewError?'Görünüm güncel değil':state?.authenticated?'Hesabın güncel':'Kurulum bekliyor'}</span></span><ProfileAvatar initials={initials} small/></div></header>
+     <header className="topbar"><div className="breadcrumbs"><button className="mobile-only icon-button" aria-label="Menüyü aç" onClick={()=>setMobileMenu(true)}><Menu size={22}/></button><span>Çalışma alanım</span><ChevronRight size={14}/><strong>{navigation.find(n=>n.id===page)?.label}</strong></div><div className="topbar-right"><span className={'sync-status '+(!online||networkRecovery?'warning':'')} aria-live="polite" data-pending-commands={queuedJobs}>{!online||networkRecovery?<WifiOff size={15}/>:<CloudCheck size={15}/>}<span>{!online?'Çevrimdışı':offlineTaskNotice?'Görev eşitlemesi bekleniyor':queuePaused?'Kayıtlar bekliyor':reconciling?'Görünüm güncelleniyor…':busy?queuedJobs?`Kaydediliyor… ${queuedJobs} işlem`:'Kaydediliyor…':networkRecovery?'Bağlantı bekleniyor…':viewError?'Görünüm güncel değil':state?.authenticated?'Hesabın güncel':'Kurulum bekliyor'}</span></span><ProfileAvatar initials={initials} small/></div></header>
      <main id="main" data-page={page}>
        {state?.authenticated&&<StudentClassroom state={state}/>}
        <div className="page-heading"><div><p className="eyebrow">{page==='today'?(today?formatDay(today):'Bugün'):'YKSim / '+navigation.find(n=>n.id===page)?.label}</p><h1>{title}</h1><p>{descriptions[page]}</p></div>{page==='today'&&(profile?.modules.tasks??true)&&<button className="button secondary" onClick={()=>{setPage('tasks');setNewTask(true)}}><ListTodo size={17}/>Günü planla<ArrowUpRight size={16}/></button>}</div>
@@ -517,7 +554,8 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
        {state&&!state.configured&&(page==='today'||page==='stats'||page==='exams')&&<div className="preview-banner" role="status"><ChartNoAxesCombined size={21}/><div><strong>{previewEnabled?'Örnek grafik önizlemesi açık.':'Örnek grafik önizlemesi kapalı.'}</strong><p>{previewEnabled?'Örnek görevler ve grafikler yalnızca önizleme içindir; gerçek kayıtların değişmez.':'Gerçek boş görünümü izliyorsun. İstersen örnek grafikleri aç.'}</p></div><button className="button secondary" aria-pressed={previewEnabled} onClick={()=>{const next=!previewEnabled;setPreviewChoice(next);localStorage.setItem('yksim-chart-preview',String(next))}}>{previewEnabled?'Gerçek boş görünümü göster':'Örnekleri göster'}</button></div>}
        {error&&<div role="alert" className="notice error"><AlertCircle size={18}/><span>{error}</span>{queuePaused&&<button className="button secondary" onClick={retryQueue}>Bekleyen kayıtları yeniden dene</button>}{!queuePaused&&<button className="icon-button" aria-label="Uyarıyı kapat" onClick={()=>setError('')}><X size={16}/></button>}</div>}
        {viewNotice}
-       {(!online||networkRecovery)&&!queuedJobs&&!busy&&<OfflineSummaryLink owner={offlineOwner}/>}
+       {offlineTaskNotice&&<div className="notice" role="status">{offlineTaskNotice} <a className="text-button" href="/offline.html?page=tasks">Görev eşitlemesini gör</a></div>}
+       {(!online||networkRecovery)&&!offlineTaskNotice&&!queuedJobs&&!busy&&<OfflineSummaryLink owner={offlineOwner}/>}
        {page==='today'&&(!profile||welcome)&&<div className="setup-banner"><GraduationCap size={22}/><div><strong>{welcome?'Çalışma alanın hazır.':'Okul ve üniversite derslerine de yer aç.'}</strong><p>{welcome?'İlk görevini oluşturabilir, dersini seçip sayacı başlatabilir veya sınav sonuçlarını girebilirsin.':'YKS geçmişini koruyarak öğrenci profilini ve derslerini kişiselleştir.'}</p></div><button className="text-button" onClick={()=>{setPersonalizing(true);go('settings');}}>Öğrenci profilim<ChevronRight size={16}/></button>{welcome&&<button className="icon-button" aria-label="Karşılama bilgisini kapat" onClick={()=>setWelcome(false)}><X size={16}/></button>}</div>}
        {todayState&&page==='today'&&<Today state={todayState} preview={previewEnabled} command={command} busy={instantBusy} offset={offset} go={go} openTimer={openTimer} expandTimer={openFocusTimer} addTask={()=>{go('tasks');setNewTask(true)}} openExamDateSettings={openExamDateSettings} openPractice={openPractice}/>}
        {state&&page==='tasks'&&<Tasks state={state} command={command} busy={instantBusy} requestNew={newTask} onNewHandled={()=>setNewTask(false)}/>}

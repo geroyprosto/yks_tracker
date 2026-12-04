@@ -18,7 +18,7 @@ type WorkerEvent = {
 function worker(replies: Array<Response | Error>, online = true) {
   const listeners = new Map<string, (event: WorkerEvent) => void>();
   const requests: Array<{ request: Request; init?: RequestInit }> = [];
-  const cacheNames = new Set(['yksim-shell-v2', 'another-app-cache']);
+  const cacheNames = new Set(['yksim-shell-v3', 'another-app-cache']);
   const cachedAssets: string[] = [];
   const cacheReads: string[] = [];
   let claimed = false;
@@ -26,6 +26,7 @@ function worker(replies: Array<Response | Error>, online = true) {
     addAll: async (assets: string[]) => { cachedAssets.push(...assets); },
     match: async (path: string) => {
       cacheReads.push(path);
+      if (path === '/offline-tasks.js') return new Response('/* task operations */');
       return path === '/offline.html' ? new Response(offlineHtml) : undefined;
     },
     put: async () => { assert.fail('Navigation and private responses must not be cached'); },
@@ -107,7 +108,7 @@ test('repeated connection failures stop retrying and return the offline page', a
 
 test('only the offline readiness probe receives the installed shell version', () => {
   const subject = worker([]);
-  assert.equal(subject.message('yksim-offline-ready-v1'), 'yksim-shell-v3');
+  assert.equal(subject.message('yksim-offline-ready-v1'), 'yksim-shell-v4');
   assert.equal(subject.message('unrelated'), undefined);
 });
 
@@ -133,6 +134,9 @@ test('an HTTP server error stays a server error and is neither retried nor calle
 for (const request of [
   { name: 'POST navigation', path: '/', method: 'POST', mode: 'navigate' },
   { name: 'ordinary fetch', path: '/', method: 'GET', mode: 'cors' },
+  { name: 'script request with a query', path: '/offline-tasks.js?other', method: 'GET', mode: 'cors' },
+  { name: 'script write', path: '/offline-tasks.js', method: 'POST', mode: 'cors' },
+  { name: 'external script request', path: 'https://another.example/offline-tasks.js', method: 'GET', mode: 'cors' },
   { name: 'API navigation', path: '/api/state', method: 'GET', mode: 'navigate' },
   { name: 'authentication navigation', path: '/auth/callback?code=one-time-code', method: 'GET', mode: 'navigate' },
   { name: 'another origin', path: 'https://another.example/', method: 'GET', mode: 'navigate' },
@@ -146,16 +150,23 @@ for (const request of [
   });
 }
 
+test('an offline script load receives the installed public task engine', async () => {
+  const subject = worker([], false);
+  const response = await subject.navigate('/offline-tasks.js', 'GET', 'no-cors');
+  assert.equal(await response?.text(), '/* task operations */');
+  assert.deepEqual(subject.cacheReads, ['/offline-tasks.js']);
+  assert.deepEqual(subject.requests, []);
+});
+
 test('activation removes obsolete YKSim shells while preserving unrelated caches', async () => {
   const subject = worker([]);
   await subject.lifecycle('install');
   await subject.lifecycle('activate');
 
   assert.ok(subject.cacheNames.has('another-app-cache'));
-  assert.ok(!subject.cacheNames.has('yksim-shell-v2'));
-  assert.ok(subject.cacheNames.has('yksim-shell-v3'));
+  assert.ok(!subject.cacheNames.has('yksim-shell-v3'));
+  assert.ok(subject.cacheNames.has('yksim-shell-v4'));
   assert.equal([...subject.cacheNames].filter(name => name.startsWith('yksim-shell-')).length, 1);
-  assert.ok(subject.cachedAssets.includes('/offline.html'));
-  assert.ok(subject.cachedAssets.every(path => path === '/offline.html' || /^\/icon-\d+\.png$/.test(path)));
+  assert.deepEqual(subject.cachedAssets, ['/offline.html', '/offline-tasks.js', '/icon-192.png', '/icon-512.png']);
   assert.equal(subject.claimed, true);
 });

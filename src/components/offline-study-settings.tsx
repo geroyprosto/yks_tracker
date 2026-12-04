@@ -49,7 +49,8 @@ export function OfflineStudySettings({owner, enable}: Props) {
     setNotice('');
     try {
       if (hasCopy) {
-        if (!await removeOfflineStudy(owner)) throw new Error('Kopya silinemedi. Hesabını kontrol edip yeniden dene.');
+        const removed = await removeOfflineStudy(owner, () => window.confirm('Henüz eşitlenmemiş görev değişikliklerin de bu cihazdan silinecek. Kopyayı silmek istiyor musun?'));
+        if (!removed) {setNotice('Çevrimdışı kopya silinmedi.'); return;}
         setNotice('Çevrimdışı kopya bu cihazdan silindi.');
       } else {
         await enable();
@@ -61,7 +62,7 @@ export function OfflineStudySettings({owner, enable}: Props) {
   };
 
   return <Card title="Çevrimdışı erişim">
-    <p className="soft-copy">Görevlerini, YKS konu ilerlemeni ve deneme netlerini internet olmadan okuyabilirsin. Etkinleştirdiğinde bu tarayıcıyı kullananlar cihazdaki özeti görebilir.</p>
+    <p className="soft-copy">İnternetsizken görev ekleyebilir, görevlerini tamamlayabilir, YKS konu ilerlemeni ve deneme netlerini görebilirsin. Bağlantı geldiğinde açık uygulama görevlerini eşitler. Cihazdaki kayıtlara bu tarayıcıdan erişilir.</p>
     <p className="footnote" role="status">{notice || (busy ? 'Çevrimdışı erişim ayarlanıyor…' : savedAt
       ? (ready ? 'Çevrimdışı kullanıma hazır.' : 'Özet kaydedildi. Çevrimdışı sayfa hazırlanıyor.') + ' Son güncelleme ' + new Date(savedAt).toLocaleString('tr-TR', {dateStyle: 'medium', timeStyle: 'short'}) + '.'
       : owner ? 'İlk kopyayı internet bağlantın varken hazırla.' : 'Etkinleştirmek için öğrenci hesabınla giriş yap.')}</p>

@@ -8,7 +8,7 @@ const studyType = z.enum(["Konu anlatımı", "Soru çözümü", "Tekrar", "Hızl
 const exam = z.enum(["TYT", "AYT"]);
 const factors = z.object({easy:z.number().min(0.1).max(10),medium:z.number().min(0.1).max(10),hard:z.number().min(0.1).max(10)}).strict();
 const step = z.object({id, title:text(240).min(1),completed:z.boolean()}).strict();
-const taskFields = z.object({
+export const taskFields = z.object({
  course_id:id.nullable().optional(),title:text(240).min(1),plan_date:date,exam:exam.nullable().optional(),subject:text(120).nullable().optional(),topic_id:id.nullable().optional(),
  resource:text(500).optional(),completion_criteria:text(500).optional(),planned_minutes:z.number().int().min(0).max(1440).optional(),
  difficulty:z.enum(["easy","medium","hard"]).optional(),progress:z.number().min(0).max(1).optional(),

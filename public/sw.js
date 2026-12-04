@@ -1,10 +1,11 @@
 // No private API, authenticated page or personal record is cached.
-const CACHE = 'yksim-shell-v3';
+const CACHE = 'yksim-shell-v4';
+const TASK_SCRIPT = '/offline-tasks.js';
 const RETRY_DELAYS = [300, 1000];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE)
-    .then(cache => cache.addAll(['/offline.html', '/icon-192.png', '/icon-512.png']))
+    .then(cache => cache.addAll(['/offline.html', TASK_SCRIPT, '/icon-192.png', '/icon-512.png']))
     .then(() => self.skipWaiting()));
 });
 
@@ -41,9 +42,13 @@ async function navigate(request) {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.mode !== 'navigate' && url.pathname === TASK_SCRIPT && !url.search) {
+    event.respondWith(caches.open(CACHE).then(async cache => await cache.match(TASK_SCRIPT) || fetch(request)));
+    return;
+  }
   // Never replay writes or one-time authentication callbacks.
-  if (request.mode !== 'navigate' || request.method !== 'GET' ||
-      url.origin !== self.location.origin || /^\/(api|auth)(\/|$)/.test(url.pathname)) return;
+  if (request.mode !== 'navigate' || /^\/(api|auth)(\/|$)/.test(url.pathname)) return;
   event.respondWith(navigate(request));
 });
 

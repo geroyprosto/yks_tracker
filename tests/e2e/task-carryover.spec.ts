@@ -29,7 +29,7 @@ async function openTasks(page: Page, state: AppState) {
   await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Görevlerim', exact: true}).click();
 }
 
-for (const view of ['Bekleyenler', 'Tamamlananlar']) {
+for (const view of ['Tamamlananlar']) {
 test(`creating from ${view} uses today and preserves fields removed from the edit form`, async ({page}) => {
   await page.clock.setFixedTime(new Date('2026-09-29T09:00:00.000Z'));
   const state = {...emptyState(true), authenticated: true};
@@ -159,77 +159,46 @@ test('task can be deleted from its edit dialog after confirmation', async ({page
   expect(commands).toMatchObject([{type: 'task.delete', payload: {id: 'delete-me', expected_revision: 1}}]);
 });
 
-test('day, pending and completed views separate plan dates from completion status', async ({page}) => {
-  await page.clock.setFixedTime(new Date('2026-09-29T09:00:00.000Z'));
+test('only recent high-priority tasks carry into today and retain their original expiry', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.clock.setFixedTime(new Date('2026-09-29T09:00:00Z'));
   const state = {...emptyState(true), authenticated: true};
   state.tasks = [
-    task('monday-open', 'Pazartesiden kalan', monday, 0),
-    task('monday-partial', 'Pazartesi yarım', monday, 0.5, 1),
-    task('monday-done', 'Pazartesi biten', monday, 1, 2),
-    task('tuesday-open', 'Salı görevi', tuesday, 0),
-    task('tuesday-done', 'Salı biten', tuesday, 1, 1),
-    task('sunday-open', 'Pazar görevi', sunday, 0),
-    task('wednesday-open', 'Çarşamba görevi', wednesday, 0),
+    task('normal-old', 'Eski normal görev', monday, 0),
+    {...task('review-old', 'Otomatik tekrar', monday, 0), priority: 'low'},
+    {...task('high-one', 'Öncelikli bir günlük', monday, 0.5), priority: 'high'},
+    {...task('high-two', 'Öncelikli iki günlük', sunday, 0), priority: 'high'},
+    {...task('high-expired', 'Süresi dolmuş öncelikli', '2026-09-26', 0), priority: 'high'},
+    task('completed-old', 'Geçmiş tamamlanan', sunday, 1),
+    task('today', 'Bugünün görevi', tuesday, 0),
+    task('future', 'Gelecekteki görev', wednesday, 0),
   ];
+  const commands: TaskCommand[] = [];
   await page.route('**/api/command', route => {
-    const command = route.request().postDataJSON();
-    if (command.type === 'task.update') {
-      state.tasks = state.tasks.map(item => item.id === command.payload.id
-        ? {...item, progress: command.payload.progress, revision: item.revision + 1} : item);
-    }
+    const command: TaskCommand = route.request().postDataJSON();
+    commands.push(command);
+    if (command.type === 'task.update') state.tasks = state.tasks.map(item => item.id === command.payload.id
+      ? {...item, ...command.payload, revision: item.revision + 1} : item);
     return route.fulfill({json: commandReceipt(command, state)});
   });
   await openTasks(page, state);
-  const dayTab = page.getByRole('tab', {name: 'Bugün'});
-  const pendingTab = page.getByRole('tab', {name: 'Bekleyenler'});
-  const completedTab = page.getByRole('tab', {name: 'Tamamlananlar'});
-  await expect(dayTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.task-item h3')).toHaveText(['Salı görevi', 'Salı biten']);
-  await expect(page.getByText('Pazartesiden kalan', {exact: true})).toHaveCount(0);
-  await expect(page.getByText('Çarşamba görevi', {exact: true})).toHaveCount(0);
-  await page.getByRole('combobox', {name: 'Görev durumu'}).selectOption('done');
-  await expect(page.locator('.task-item h3')).toHaveText(['Salı biten']);
-  await page.getByRole('combobox', {name: 'Görev durumu'}).selectOption('open');
-  await expect(page.locator('.task-item h3')).toHaveText(['Salı görevi']);
-  await page.getByRole('combobox', {name: 'Görev durumu'}).selectOption('all');
-  await expect(page.getByRole('button', {name: 'Salı görevi yukarı taşı'})).toBeDisabled();
-
-  await pendingTab.click();
-  await expect(pendingTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.task-item h3')).toHaveText(['Pazar görevi', 'Pazartesiden kalan', 'Pazartesi yarım']);
-  await expect(page.getByText('Salı görevi', {exact: true})).toHaveCount(0);
-  await expect(page.getByText('Pazartesi biten', {exact: true})).toHaveCount(0);
-  await expect(page.getByText('Çarşamba görevi', {exact: true})).toHaveCount(0);
-  await expect(page.getByRole('combobox', {name: 'Görev durumu'})).toHaveCount(0);
-  for (const title of ['Pazartesiden kalan', 'Pazartesi yarım']) {
-    await expect(page.locator('.task-item').filter({hasText: title})).toContainText('28 Eyl');
-  }
-  await expect(page.locator('.task-item').filter({hasText: 'Pazar görevi'})).toContainText('27 Eyl');
-  await expect(page.getByRole('button', {name: 'Pazartesiden kalan yukarı taşı'})).toHaveCount(0);
-  await expect(page.getByRole('button', {name: 'Pazartesiden kalan aşağı taşı'})).toHaveCount(0);
-  await expect(page.locator('.task-item').filter({hasText: 'Pazartesiden kalan'}).getByRole('button', {name: 'Çalışmaya başla'})).toBeEnabled();
-
-  await completedTab.click();
-  await expect(completedTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('combobox', {name: 'Görev durumu'})).toHaveCount(0);
-  await expect(page.getByTestId('completed-task')).toHaveCount(0);
-  const course = page.getByTestId('completed-course');
-  await expect(course.locator(':scope > summary')).toContainText('Ders belirtilmemiş');
-  await expect(course.locator(':scope > summary')).toContainText('2');
-  await course.locator(':scope > summary').click();
+  await expect(page.getByRole('tab')).toHaveText(['Bugün', 'Tamamlananlar']);
+  await expect(page.locator('.task-item h3')).toHaveText(['Bugünün görevi', 'Öncelikli bir günlük', 'Öncelikli iki günlük']);
+  await expect(page.locator('[data-task-id="high-one"]')).toContainText('1 Eki tarihinde silinir');
+  await expect(page.locator('[data-task-id="high-two"]')).toContainText('30 Eyl tarihinde silinir');
+  await expect(page.locator('[data-task-id="high-two"]').getByRole('button', {name: /taşı/})).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  await page.getByRole('button', {name: 'Öncelikli bir günlük görevini tamamla', exact: true}).click();
+  await expect(page.locator('[data-task-id="high-one"]')).toHaveCount(0);
+  expect(commands[0].payload).not.toHaveProperty('plan_date');
+  await page.getByRole('tab', {name: 'Tamamlananlar'}).click();
+  await page.getByTestId('completed-course').locator(':scope > summary').click();
   await expect(page.getByTestId('completed-task')).toHaveCount(2);
-  await expect(page.getByText('Salı biten', {exact: true})).toBeVisible();
-  await expect(page.getByText('Pazartesi biten', {exact: true})).toBeVisible();
-  for (const title of ['Pazartesiden kalan', 'Salı görevi', 'Çarşamba görevi']) {
-    await expect(page.getByText(title, {exact: true})).toHaveCount(0);
-  }
-
-  await dayTab.click();
+  await page.getByRole('tab', {name: 'Bugün'}).click();
   await page.getByLabel('Plan tarihi').fill(monday);
-  await expect(page.locator('.task-item h3')).toHaveText(['Pazartesiden kalan', 'Pazartesi yarım', 'Pazartesi biten']);
-  await expect(page.getByText('Pazar görevi', {exact: true})).toHaveCount(0);
-  await page.getByLabel('Plan tarihi').fill(tuesday);
-  await expect(page.locator('.task-item h3')).toHaveText(['Salı görevi', 'Salı biten']);
+  await expect(page.locator('.task-item h3')).toHaveText(['Öncelikli bir günlük']);
+  await page.getByLabel('Plan tarihi').fill(wednesday);
+  await expect(page.locator('.task-item h3')).toHaveText(['Gelecekteki görev']);
 });
 
 test('completed course and task details start closed and expose only useful archive actions', async ({page}) => {
@@ -269,7 +238,7 @@ test('completed course and task details start closed and expose only useful arch
   await expect(page.getByTestId('completed-task')).toHaveCount(0);
 });
 
-test('completed and pending groups keep TYT, AYT and course identities separate, including archived courses', async ({page}) => {
+test('completed groups keep TYT, AYT and course identities separate, including archived courses', async ({page}) => {
   await page.clock.setFixedTime(new Date('2026-09-29T09:00:00.000Z'));
   const state = {...emptyState(true), authenticated: true};
   const education = emptyEducation();
@@ -320,27 +289,13 @@ test('completed and pending groups keep TYT, AYT and course identities separate,
   await withoutCourse.locator(':scope > summary').click();
   await expect(withoutCourse.getByText('Derssiz tamamlanan görev', {exact: true})).toBeVisible();
 
-  state.tasks = state.tasks.map(item => ({...item, progress: 0, plan_date: monday}));
-  state.tasks = state.tasks.map(item => item.id === 'current-course-task' ? {...item, subject: 'Eski ders etiketi'} : item);
-  await page.reload();
-  await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Görevlerim', exact: true}).click();
-  await page.getByRole('tab', {name: 'Bekleyenler'}).click();
-  const pendingGroups = page.getByTestId('pending-course');
-  await expect(pendingGroups).toHaveCount(5);
-  await expect(page.getByRole('region', {name: 'TYT Biyoloji', exact: true}).locator('.task-item h3')).toHaveText(['TYT hücre tekrarı', 'TYT ekoloji tekrarı']);
-  await expect(page.getByRole('region', {name: 'AYT Biyoloji', exact: true}).locator('.task-item h3')).toHaveText(['AYT sistemler tekrarı']);
-  const pendingMathematics = page.getByRole('region', {name: 'Matematik', exact: true});
-  await expect(pendingMathematics).toHaveCount(2);
-  await expect(pendingMathematics.filter({hasText: '2026–2027 · Güz'}).locator('.task-item h3')).toHaveText(['Güz matematik görevi']);
-  await expect(pendingMathematics.filter({hasText: '2025–2026 · Bahar'}).locator('.task-item h3')).toHaveText(['Bahar matematik görevi']);
-  await expect(pendingGroups.getByRole('heading', {level: 2, name: 'Eski ders etiketi'})).toHaveCount(0);
-  await expect(page.getByRole('region', {name: 'Ders belirtilmemiş', exact: true}).locator('.task-item h3')).toHaveText(['Derssiz tamamlanan görev']);
+
 });
 
-test('undoing a completed older task returns it to pending and resets its completed steps', async ({page}) => {
+test('undoing a recent high-priority task returns it to today and resets its completed steps', async ({page}) => {
   await page.clock.setFixedTime(new Date('2026-09-29T09:00:00.000Z'));
   const state = {...emptyState(true), authenticated: true};
-  state.tasks = [{...task('undo-task', 'Eski biyoloji görevi', monday, 1), exam: 'TYT', subject: 'Biyoloji',
+  state.tasks = [{...task('undo-task', 'Eski biyoloji görevi', monday, 1), exam: 'TYT', subject: 'Biyoloji', priority: 'high',
     steps: [{id: 'first-step', title: 'İlk testi çöz', completed: true}, {id: 'second-step', title: 'Yanlışları incele', completed: true}]}];
   const commands: TaskCommand[] = [];
   await page.route('**/api/command', route => {
@@ -362,14 +317,13 @@ test('undoing a completed older task returns it to pending and resets its comple
   expect(commands[0]).toMatchObject({type: 'task.update', payload: {id: 'undo-task', expected_revision: 1,
     progress: 0, steps: [{id: 'first-step', completed: false}, {id: 'second-step', completed: false}]}});
 
-  await page.getByRole('tab', {name: 'Bekleyenler'}).click();
+  await page.getByRole('tab', {name: 'Bugün'}).click();
   await expect(page.locator('.task-item h3')).toHaveText(['Eski biyoloji görevi']);
   await expect(page.getByRole('checkbox', {name: 'İlk testi çöz'})).not.toBeChecked();
   await expect(page.getByRole('checkbox', {name: 'Yanlışları incele'})).not.toBeChecked();
   await expect(page.getByRole('button', {name: 'Eski biyoloji görevi düzenle'})).toBeEnabled();
   await expect(page.getByRole('button', {name: 'Çalışmaya başla'})).toBeEnabled();
-  await page.getByRole('tab', {name: 'Bugün'}).click();
-  await expect(page.getByText('Eski biyoloji görevi', {exact: true})).toHaveCount(0);
+  expect(commands[0].payload).not.toHaveProperty('plan_date');
 });
 
 test('task tabs support arrow wrapping, Home, End and accessible panel links', async ({page}) => {
@@ -377,14 +331,10 @@ test('task tabs support arrow wrapping, Home, End and accessible panel links', a
   await openTasks(page, {...emptyState(true), authenticated: true});
   const tabs = page.getByRole('tablist', {name: 'Görev görünümü'});
   const day = tabs.getByRole('tab', {name: 'Bugün'});
-  const pending = tabs.getByRole('tab', {name: 'Bekleyenler'});
   const completed = tabs.getByRole('tab', {name: 'Tamamlananlar'});
   await expect(day).toHaveAttribute('aria-selected', 'true');
   await day.focus();
   await day.press('ArrowRight');
-  await expect(pending).toBeFocused();
-  await expect(pending).toHaveAttribute('aria-selected', 'true');
-  await pending.press('ArrowRight');
   await expect(completed).toBeFocused();
   await completed.press('ArrowRight');
   await expect(day).toBeFocused();
@@ -397,125 +347,12 @@ test('task tabs support arrow wrapping, Home, End and accessible panel links', a
   await expect(completed).toHaveAttribute('aria-selected', 'true');
   await expect(completed).toHaveAttribute('tabindex', '0');
   await expect(day).toHaveAttribute('tabindex', '-1');
-  await expect(pending).toHaveAttribute('tabindex', '-1');
-  for (const tab of [day, pending, completed]) {
+  for (const tab of [day, completed]) {
     const panel = page.locator('#' + await tab.getAttribute('aria-controls'));
     await expect(panel).toHaveAttribute('role', 'tabpanel');
     await expect(panel).toHaveAttribute('aria-labelledby', await tab.getAttribute('id') ?? '');
   }
   await expect(page.getByRole('tabpanel')).toHaveCount(1);
-});
-
-test('pending tasks group by course and priority, then oldest date, position and id', async ({page}) => {
-  await page.clock.setFixedTime(new Date('2026-09-29T09:00:00.000Z'));
-  const state = {...emptyState(true), authenticated: true};
-  state.tasks = [
-    {...task('math-low', 'Düşük matematik görevi', sunday, 0), exam: 'AYT', subject: 'Matematik', priority: 'low'},
-    {...task('math-high-new', 'Yeni yüksek matematik görevi', monday, 0), exam: 'AYT', subject: 'Matematik', priority: 'high'},
-    {...task('math-high-b', 'Aynı konum ikinci görev', sunday, 0), exam: 'AYT', subject: 'Matematik', priority: 'high'},
-    {...task('math-normal', 'Normal matematik görevi', sunday, 0.5), exam: 'AYT', subject: 'Matematik'},
-    {...task('math-high-position', 'Eski yüksek sonraki konum', sunday, 0, 9), exam: 'AYT', subject: 'Matematik', priority: 'high'},
-    {...task('math-high-a', 'Aynı konum ilk görev', sunday, 0), exam: 'AYT', subject: 'Matematik', priority: 'high'},
-    {...task('turkish-course', 'Çalışma becerileri görevi', monday, 0), exam: 'TYT', subject: 'Çalışma Becerileri', priority: 'high'},
-    {...task('geography', 'Harita tekrarı', monday, 0), exam: 'TYT', subject: 'Coğrafya', priority: 'high'},
-    {...task('normal-biology', 'Normal biyoloji görevi', monday, 0), exam: 'TYT', subject: 'Biyoloji'},
-    {...task('low-biology', 'Düşük biyoloji görevi', sunday, 0), exam: 'AYT', subject: 'Biyoloji', priority: 'low'},
-    {...task('without-course', 'Derssiz bekleyen görev', sunday, 0), priority: 'low'},
-    {...task('completed', 'Tamamlanan matematik görevi', sunday, 1), exam: 'AYT', subject: 'Matematik', priority: 'high'},
-    {...task('today', 'Bugünün matematik görevi', tuesday, 0), exam: 'AYT', subject: 'Matematik', priority: 'high'},
-    {...task('future', 'Gelecek matematik görevi', wednesday, 0), exam: 'AYT', subject: 'Matematik', priority: 'high'},
-  ];
-  await openTasks(page, state);
-  await page.getByRole('tab', {name: 'Bekleyenler'}).click();
-
-  const groups = page.getByTestId('pending-course');
-  await expect(groups).toHaveCount(6);
-  await expect(groups.getByRole('heading', {level: 2})).toHaveText([
-    'AYT Matematik', 'TYT Coğrafya', 'TYT Çalışma Becerileri', 'TYT Biyoloji', 'AYT Biyoloji', 'Ders belirtilmemiş',
-  ]);
-  const mathematics = page.getByRole('region', {name: 'AYT Matematik', exact: true});
-  await expect(mathematics.locator('[data-priority]')).toHaveCount(3);
-  await expect(mathematics.locator('[data-priority="high"]')).toContainText('Yüksek öncelik');
-  await expect(mathematics.locator('[data-priority="normal"]')).toContainText('Normal öncelik');
-  await expect(mathematics.locator('[data-priority="low"]')).toContainText('Düşük öncelik');
-  await expect(mathematics.locator('.task-item h3')).toHaveText([
-    'Aynı konum ilk görev', 'Aynı konum ikinci görev', 'Eski yüksek sonraki konum',
-    'Yeni yüksek matematik görevi', 'Normal matematik görevi', 'Düşük matematik görevi',
-  ]);
-  await expect(mathematics.locator('[data-priority="high"] .task-item h3')).toHaveText([
-    'Aynı konum ilk görev', 'Aynı konum ikinci görev', 'Eski yüksek sonraki konum', 'Yeni yüksek matematik görevi',
-  ]);
-  await expect(page.getByRole('region', {name: 'TYT Biyoloji', exact: true}).locator('[data-priority="high"]')).toHaveCount(0);
-  for (const title of ['Tamamlanan matematik görevi', 'Bugünün matematik görevi', 'Gelecek matematik görevi']) {
-    await expect(page.getByText(title, {exact: true})).toHaveCount(0);
-  }
-});
-
-test('editing priority and completing pending tasks updates their visible course groups', async ({page}) => {
-  await page.clock.setFixedTime(new Date('2026-09-29T09:00:00.000Z'));
-  const state = {...emptyState(true), authenticated: true};
-  state.tasks = [
-    {...task('biology', 'Biyoloji öğrenimi', monday, 0), subject: 'Biyoloji', priority: 'high'},
-    {...task('mathematics', 'Matematik tekrarı', sunday, 0), subject: 'Matematik',
-      steps: [{id: 'math-step', title: 'İki testi çöz', completed: false}]},
-  ];
-  const commands: TaskCommand[] = [];
-  await page.route('**/api/command', route => {
-    const command: TaskCommand = route.request().postDataJSON();
-    commands.push(command);
-    if (command.type === 'task.update') {
-      state.tasks = state.tasks.map(item => item.id === command.payload.id
-        ? {...item, ...command.payload, revision: item.revision + 1} : item);
-    }
-    return route.fulfill({json: commandReceipt(command, state)});
-  });
-  await openTasks(page, state);
-  await page.getByRole('tab', {name: 'Bekleyenler'}).click();
-  const groups = page.getByTestId('pending-course');
-  await expect(groups.getByRole('heading', {level: 2})).toHaveText(['Biyoloji', 'Matematik']);
-
-  await page.getByRole('button', {name: 'Biyoloji öğrenimi düzenle'}).click();
-  const dialog = page.getByRole('dialog', {name: 'Görevi düzenle'});
-  await dialog.getByRole('combobox', {name: 'Öncelik', exact: true}).selectOption('low');
-  await dialog.getByRole('button', {name: 'Görevi kaydet'}).click();
-  await expect.poll(() => commands.length).toBe(1);
-  expect(commands[0]).toMatchObject({type: 'task.update', payload: {id: 'biology', expected_revision: 1, priority: 'low'}});
-  await expect(groups.getByRole('heading', {level: 2})).toHaveText(['Matematik', 'Biyoloji']);
-  const biology = page.getByRole('region', {name: 'Biyoloji', exact: true});
-  await expect(biology.locator('[data-priority="low"] .task-item h3')).toHaveText(['Biyoloji öğrenimi']);
-  await expect(biology.locator('[data-priority="high"]')).toHaveCount(0);
-
-  await page.getByRole('button', {name: 'Matematik tekrarı görevini tamamla'}).click();
-  await expect.poll(() => commands.length).toBe(2);
-  expect(commands[1]).toMatchObject({type: 'task.update', payload: {id: 'mathematics', expected_revision: 1, progress: 1,
-    steps: [{id: 'math-step', completed: true}]}});
-  await expect(groups).toHaveCount(1);
-  await expect(groups.getByRole('heading', {level: 2})).toHaveText(['Biyoloji']);
-  await expect(page.getByText('Matematik tekrarı', {exact: true})).toHaveCount(0);
-  await page.getByRole('button', {name: 'Biyoloji öğrenimi görevini tamamla'}).click();
-  await expect(groups).toHaveCount(0);
-  await expect(page.getByText('Bekleyen görev yok', {exact: true})).toBeVisible();
-});
-
-test('pending course headings and task details fit a 320px viewport', async ({page}) => {
-  await page.setViewportSize({width: 320, height: 844});
-  await page.clock.setFixedTime(new Date('2026-09-29T09:00:00.000Z'));
-  const state = {...emptyState(true), authenticated: true};
-  const longTitle = 'UzunBirBiyolojiGörevBaşlığı'.repeat(7);
-  state.tasks = [{...task('pending-mobile', longTitle, monday, 0), exam: 'TYT', subject: 'UzunDersAdı'.repeat(9),
-    priority: 'high', resource: 'KaynakSayfası'.repeat(25),
-    steps: [{id: 'pending-mobile-step', title: 'UzunAltAdımBaşlığı'.repeat(10), completed: false}]}];
-  await openTasks(page, state);
-  await page.getByRole('tab', {name: 'Bekleyenler'}).click();
-  const course = page.getByTestId('pending-course');
-  await expect(course.getByRole('heading', {level: 2})).toBeVisible();
-  await expect(course.getByRole('heading', {level: 3, name: longTitle, exact: true})).toBeVisible();
-  await expect(course.getByRole('checkbox', {name: 'UzunAltAdımBaşlığı'.repeat(10)})).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
-  await expect.poll(() => course.locator('h2, .task-item h3').evaluateAll(elements => Math.max(...elements.map(element => {
-    const box = element.getBoundingClientRect();
-    return Math.max(-box.left, box.right - window.innerWidth);
-  })))).toBeLessThanOrEqual(1);
 });
 
 test('task tabs and expanded completed details fit a narrow mobile viewport', async ({page}) => {
@@ -531,8 +368,6 @@ test('task tabs and expanded completed details fit a narrow mobile viewport', as
   const expectNoHorizontalOverflow = async () => {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   };
-  await expectNoHorizontalOverflow();
-  await page.getByRole('tab', {name: 'Bekleyenler'}).click();
   await expectNoHorizontalOverflow();
   await page.getByRole('tab', {name: 'Tamamlananlar'}).click();
   await expectNoHorizontalOverflow();

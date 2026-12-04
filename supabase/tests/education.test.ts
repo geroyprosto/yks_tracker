@@ -29,7 +29,8 @@ before(async()=>{
    const explicit=await study('timer.start',{title:'Açık YKS bağlamı',subject:'TYT Matematik'});await study('timer.finish',{id:explicit.id,expected_revision:1});
    await study('manual_study.create',{confirmed_by_user:true,study_date:'2026-09-26',subject:'TYT Matematik',minutes:30});
    await study('manual_study.create',{confirmed_by_user:true,study_date:'2026-09-26',subject:'Matematik',minutes:15});
-   await study('task.create',{title:'Korunacak görev',plan_date:'2026-09-27',exam:'TYT',subject:'Matematik'});
+   const retainedTask=await study('task.create',{title:'Korunacak görev',plan_date:'2026-09-27',exam:'TYT',subject:'Matematik'});
+   await study('task.update',{id:retainedTask.id,expected_revision:1,progress:1});
    const topic=(await app()).topics[0];await study('topic.update',{id:topic.id,expected_revision:topic.revision,mastery:3});
    await study('exam.create',{name:'Korunacak deneme',exam_date:'2026-09-27',format_code:'BRANCH',branch_subject:'Matematik',branch_question_count:20,results:[{section_key:'branch',correct:16,wrong:4,blank:0}]});
    legacyBefore=await snapshot();await db.exec('reset role');

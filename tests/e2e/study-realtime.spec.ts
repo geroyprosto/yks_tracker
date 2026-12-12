@@ -2,20 +2,23 @@ import {expect,test,type Page} from '@playwright/test';
 import {emptyState,type AppState,type Task} from '../../src/lib/domain/types';
 import {localDate} from '../../src/lib/ui';
 
+// Advancing the polling clock must keep the fixture on the same Istanbul study day.
+const fixtureTime='2026-10-14T09:00:00.000Z';
+
 function task():Task{
-  return {id:'22222222-2222-4222-8222-222222222222',title:'Canlı görev',plan_date:localDate(),
+  return {id:'22222222-2222-4222-8222-222222222222',title:'Canlı görev',plan_date:localDate(Date.parse(fixtureTime)),
     exam:null,subject:null,topic_id:null,resource:'',completion_criteria:'',planned_minutes:30,
     difficulty:'medium',progress:0,weight_override:null,priority:'normal',position:0,notes:'',study_type:'Tekrar',
-    steps:[],revision:1,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+    steps:[],revision:1,created_at:fixtureTime,updated_at:fixtureTime};
 }
-function initialState():AppState{return {...emptyState(true),authenticated:true,tasks:[task()]};}
+function initialState():AppState{return {...emptyState(true),server_now:fixtureTime,authenticated:true,tasks:[task()]};}
 async function openTasks(page:Page){
   await page.goto('/');
   await page.getByRole('navigation',{name:'Ana gezinme'}).getByRole('button',{name:'Görevlerim',exact:true}).click();
 }
 async function versionFixture(page:Page,state=initialState()){
   let reads=0;let checks=0;let version='initial';
-  await page.clock.install();
+  await page.clock.install({time:new Date(fixtureTime)});
   await page.route('**/api/state',route=>{reads++;return route.fulfill({json:state});});
   await page.route('**/api/realtime?*',route=>{
     expect(new URL(route.request().url()).searchParams.get('session')).toBe('1');
@@ -115,7 +118,7 @@ test('a changed version during a held save preserves the optimistic task until t
 for(const unavailable of ['disabled','error'] as const){
   test(`version check ${unavailable} uses slower visible-only fallback reads`,async({page})=>{
     const state=initialState();let reads=0;
-    await page.clock.install();
+    await page.clock.install({time:new Date(fixtureTime)});
     await page.route('**/api/state',route=>{reads++;return route.fulfill({json:state});});
     await page.route('**/api/realtime?*',route=>route.fulfill(unavailable==='disabled'?{json:{enabled:false}}:
       {status:503,json:{error:{code:'REALTIME_UNAVAILABLE'}}}));

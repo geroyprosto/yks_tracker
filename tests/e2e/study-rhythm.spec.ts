@@ -80,3 +80,32 @@ test('an empty week with no target keeps a usable scale without a goal line', as
   expect(Math.max(...levels)).toBeGreaterThan(0);
   expect(writes()).toBe(0);
 });
+
+test('an empty mobile week shows all seven days and the goal without horizontal scrolling', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const writes = await openRhythm(page, rhythmState(360, false));
+  const chart = page.locator('.today-rhythm-card .rhythm-scroll');
+  const days = chart.locator('.day-bar');
+  await expect(days).toHaveCount(7);
+  await expect(chart.locator('.rhythm-goal-line')).toBeVisible();
+  expect(await chart.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const tracks = await chart.locator('.bar-track').evaluateAll(nodes => nodes.map(node => {
+    const {left, right, height} = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return {left, right, height, color: style.backgroundColor, image: style.backgroundImage};
+  }));
+  expect(tracks).toHaveLength(7);
+  for (const track of tracks) {
+    expect(track.left >= 0 && track.right > track.left && track.right <= 390).toBe(true);
+    expect(track.height).toBeGreaterThan(0);
+    expect(track.height).toBeLessThan(240);
+    expect(track.color).toBe('rgba(0, 0, 0, 0)');
+    expect(track.image).toBe('none');
+  }
+  await days.first().focus();
+  for (let i = 1; i < 7; i++) await page.keyboard.press('Tab');
+  await expect(days.last()).toBeFocused();
+  await expect(page.getByRole('tooltip')).toContainText('Kayıt yok');
+  expect(await chart.evaluate(el => el.scrollLeft)).toBe(0);
+  expect(writes()).toBe(0);
+});

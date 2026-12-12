@@ -1,0 +1,10 @@
+.link {
+  display:flex; align-items:center; gap:9px; justify-content:flex-start;
+  width:100%; padding:12px 14px; margin-top:16px; border:1px solid var(--border); border-radius:12px;
+  color:var(--foreground); background:color-mix(in srgb,var(--primary) 6%,var(--surface));
+  text-align:left; font-size:12px; line-height:1.45;
+}
+.link:hover {border-color:var(--primary)}
+.link strong {display:flex; align-items:center; gap:3px; margin-left:auto; font-size:12px}
+.link strong,.link>svg {color:var(--primary)}
+@media(max-width:420px) {.link {padding:10px; font-size:11px}.link>svg{display:none}}

@@ -1,9 +1,11 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GraduationCap, LayoutDashboard, ListTodo, BookOpen, ChartNoAxesCombined, BarChart3, UsersRound, NotebookPen, Sparkles, Settings2, ChevronRight, Menu, X, ArrowUpRight, CloudCheck, WifiOff, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Compass, GraduationCap, LayoutDashboard, ListTodo, BookOpen, ChartNoAxesCombined, BarChart3, UsersRound, NotebookPen, Sparkles, Settings2, ChevronRight, Menu, X, ArrowUpRight, CloudCheck, WifiOff, AlertCircle, ShieldCheck } from 'lucide-react';
 import {emptyState,type AppState} from '@/lib/domain/types';
 import { normalizeTheme,localDate,formatDay,type CommandFn } from '@/lib/ui';
 import { createChartPreviewState } from '@/lib/chart-preview';
+import type {CheckIn} from '@/lib/coach-plan';
+import type {CoachFocus} from '@/lib/coach-focus';
 import { Today } from './today';
 import { Tasks } from './tasks';
 import { Topics } from './topics';
@@ -40,10 +42,12 @@ const StatisticsWorkspace=dynamic(()=>import('./statistics-workspace').then(modu
 const FriendsWorkspace=dynamic(()=>import('./friends-workspace').then(module=>module.FriendsWorkspace),{loading:sectionLoading});
 const Exams=dynamic(()=>import('./exams').then(module=>module.Exams),{loading:sectionLoading});
 const Journal=dynamic(()=>import('./journal').then(module=>module.Journal),{loading:sectionLoading});
+const Coach=dynamic(()=>import('./coach').then(module=>module.Coach),{loading:sectionLoading});
 const Analysis=dynamic(()=>import('./analysis').then(module=>module.Analysis),{loading:sectionLoading});
 
 const navigation=[
  {id:'today',label:'Bugün',icon:LayoutDashboard},
+ {id:'coach',label:'Koçum',icon:Compass},
  {id:'tasks',label:'Görevlerim',icon:ListTodo},
  {id:'topics',label:'Konularım',icon:BookOpen},
  {id:'exams',label:'Sınav Sonuçları',icon:ChartNoAxesCombined},
@@ -68,6 +72,8 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
  const [searchTarget,setSearchTarget]=useState<{id:string;visit:number}>();
  const searchVisit=useRef(0);
  const [statisticsView,setStatisticsView]=useState<StatisticsView>('study');
+ const [coachCheck,setCoachCheck]=useState<{owner:string|null;value:CheckIn}|null>(null);
+ const [reportFocus,setReportFocus]=useState<CoachFocus>();
  const [resultView,setResultView]=useState<'school'|'yks'>('school');
  const [personalizing,setPersonalizing]=useState(false);
  const [welcome,setWelcome]=useState(false);
@@ -422,7 +428,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
    if(savedReduced!==null||savedSimple!==null)preferenceDirty.current=true;
    setReduced(savedReduced==='true');setSimple(savedSimple==='true'); });
    queueMicrotask(()=>void refresh());
-   queueMicrotask(()=>{const query=new URLSearchParams(window.location.search);if(query.get('page')==='friends')setPage('friends');else if(query.get('settings')==='connections'){setSettingsInitialTab('connections');setPage('settings')}});
+   queueMicrotask(()=>{const query=new URLSearchParams(window.location.search);if(query.get('page')==='friends')setPage('friends');else if(query.get('page')==='coach')setPage('coach');else if(query.get('settings')==='connections'){setSettingsInitialTab('connections');setPage('settings')}});
    const reconnect=()=>setOnline(navigator.onLine);
    queueMicrotask(reconnect);
    window.addEventListener('online',reconnect);window.addEventListener('offline',reconnect);
@@ -535,7 +541,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
    return false;
  };
  const educationCommand:EducationCommand=(type,payload)=>command('education.'+type,payload);
- const go=(p:PageId,settingsTab?:'plan'|'connections'|'account')=>{if(p==='stats')setStatisticsView('study');if(p==='settings'){setSettingsInitialTab(settingsTab??'appearance');setSettingsVisit(value=>value+1);}setLinkedDate(null);setSearchTarget(undefined);setPage(p);setMobileMenu(false);const url=new URL(window.location.href);if(p==='friends')url.searchParams.set('page','friends');else url.searchParams.delete('page');if(p==='settings'&&settingsTab==='connections')url.searchParams.set('settings','connections');else url.searchParams.delete('settings');window.history.replaceState(window.history.state,'',url)};
+ const go=(p:PageId,settingsTab?:'plan'|'connections'|'account')=>{setReportFocus(undefined);if(p==='stats')setStatisticsView('study');if(p==='settings'){setSettingsInitialTab(settingsTab??'appearance');setSettingsVisit(value=>value+1);}setLinkedDate(null);setSearchTarget(undefined);setPage(p);setMobileMenu(false);const url=new URL(window.location.href);if(p==='friends'||p==='coach')url.searchParams.set('page',p);else url.searchParams.delete('page');if(p==='settings'&&settingsTab==='connections')url.searchParams.set('settings','connections');else url.searchParams.delete('settings');window.history.replaceState(window.history.state,'',url)};
  const openSearchResult=(p:PageId,id?:string)=>{
    go(p);
    if(id)setSearchTarget({id,visit:++searchVisit.current});
@@ -563,11 +569,11 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
  const instantBusy=busy&&(queuedJobs===0||queuePaused);
  const initials=displayName.split(/\s+/).map(part=>Array.from(part)[0]).filter(Boolean).slice(0,2).join('').toLocaleUpperCase('tr-TR');
  const title=page==='today'?'Merhaba, '+displayName+'.':navigation.find(n=>n.id===page)?.label;
- const descriptions:Record<PageId,string>={today:'Kendi ritminde, hedefe doğru. İşte bugünün çalışma alanı.',tasks:'Haftanı planla, görevlerinin süresini ve ilerlemeni takip et.',topics:'Ne öğrendiğini ve bir sonraki adımını gör.',exams:'Sonuçlarını zaman içinde birlikte değerlendirelim.',stats:'Çalışma süreni, çözdüğün soru ve testleri birlikte incele.',friends:'Birlikte çalış, birbirinizi tatlı bir şekilde motive edin.',journal:'Günün düşüncelerine küçük bir alan.',analysis:'Kayıtlarından anlamlı gözlemlere.',settings:'Çalışma alanını kendine göre düzenle.'};
+ const descriptions:Record<PageId,string>={coach:'Sürene ve çalışma geçmişine göre birlikte bir sonraki adımı seçelim.',today:'Kendi ritminde, hedefe doğru. İşte bugünün çalışma alanı.',tasks:'Haftanı planla, görevlerinin süresini ve ilerlemeni takip et.',topics:'Ne öğrendiğini ve bir sonraki adımını gör.',exams:'Sonuçlarını zaman içinde birlikte değerlendirelim.',stats:'Çalışma süreni, çözdüğün soru ve testleri birlikte incele.',friends:'Birlikte çalış, birbirinizi tatlı bir şekilde motive edin.',journal:'Günün düşüncelerine küçük bir alan.',analysis:'Kayıtlarından anlamlı gözlemlere.',settings:'Çalışma alanını kendine göre düzenle.'};
  const profile=state?.education?.profile;
  const yksEnabled=profile?.yks_goal??true;
  const schoolEnabled=Boolean(profile&&(profile.education_level!=='graduate'||state?.education?.courses.some(course=>course.context==='school')||state?.education?.results.length));
- const visibleNavigation=navigation.filter(item=>item.id==='topics'?yksEnabled||profile?.education_level==='university':item.id==='tasks'?profile?.modules.tasks??true:item.id==='exams'?profile?.modules.results??true:item.id==='stats'?profile?.modules.statistics??true:item.id==='journal'?profile?.modules.journal??true:true);
+ const visibleNavigation=navigation.filter(item=>item.id==='coach'?state?.authenticated&&state.configured:item.id==='topics'?yksEnabled||profile?.education_level==='university':item.id==='tasks'?profile?.modules.tasks??true:item.id==='exams'?profile?.modules.results??true:item.id==='stats'?profile?.modules.statistics??true:item.id==='journal'?profile?.modules.journal??true:true);
  const connectionNotice=networkRecovery&&<div role="status" className="notice" data-state-recovery="network"><WifiOff size={18}/><span>{state?'Bağlantı bekleniyor. Son verilerin korunuyor; bağlantı gelince görünüm otomatik güncellenecek.':'Sunucuya bağlantı kurulamadı. Otomatik yeniden deneniyor.'}</span><button className="button secondary" disabled={reconciling||busy} onClick={state?()=>void refresh():retryStartup}>{state?'Şimdi yeniden dene':'Tekrar dene'}</button></div>;
  const viewNotice=connectionNotice||(viewError&&<div role="alert" className="notice error"><AlertCircle size={18}/><span>{viewError}</span>{canRetryView&&<button className="button secondary" disabled={reconciling||busy} onClick={()=>void refresh()}>Görünümü yeniden dene</button>}</div>);
  if(!state)return <main className="login-page">
@@ -601,17 +607,25 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
        {page==='today'&&(!profile||welcome)&&<div className="setup-banner"><GraduationCap size={22}/><div><strong>{welcome?'Çalışma alanın hazır.':'Okul ve üniversite derslerine de yer aç.'}</strong><p>{welcome?'İlk görevini oluşturabilir, dersini seçip sayacı başlatabilir veya sınav sonuçlarını girebilirsin.':'YKS geçmişini koruyarak öğrenci profilini ve derslerini kişiselleştir.'}</p></div><button className="text-button" onClick={()=>{setPersonalizing(true);go('settings');}}>Öğrenci profilim<ChevronRight size={16}/></button>{welcome&&<button className="icon-button" aria-label="Karşılama bilgisini kapat" onClick={()=>setWelcome(false)}><X size={16}/></button>}</div>}
        {todayState&&page==='today'&&<Today state={todayState} preview={previewEnabled} command={command} busy={instantBusy} offset={offset} go={go} openTimer={openTimer} expandTimer={openFocusTimer} addTask={()=>{go('tasks');setNewTask(true)}} openExamDateSettings={openExamDateSettings} openPractice={openPractice}/>}
        {state&&page==='tasks'&&<Tasks key={searchTarget?.visit} initialTaskId={searchTarget?.id} state={state} command={command} busy={instantBusy} requestNew={newTask} onNewHandled={()=>setNewTask(false)}/>}
+       {state&&page==='coach'&&(state.configured&&state.authenticated?
+         <Coach key={JSON.stringify([offlineOwner,today])} state={state} today={today||localDate(undefined,timezone)} owner={offlineOwner}
+           check={coachCheck?.owner===offlineOwner?coachCheck.value:null} saveCheck={value=>setCoachCheck(value?{owner:offlineOwner,value}:null)}
+           command={command} busy={instantBusy} openTimer={openTimer} onSettings={()=>{setPersonalizing(false);go('settings','plan')}}
+           onTask={id=>openSearchResult('tasks',id)} onTopic={id=>openSearchResult('topics',id)}
+           onExam={id=>{setResultView('yks');openSearchResult('exams',id)}} onDay={date=>goFromReport('stats',date)}
+           onAnalysis={focus=>{go('analysis');setReportFocus(focus)}}/>
+         :<p className="notice">Koç önerileri için öğrenci hesabını bağla.</p>)}
        {state&&page==='topics'&&(profile?.education_level==='university'?<StudentTopics key={searchTarget?.visit} initialYks={Boolean(searchTarget)} yksEnabled={yksEnabled} legacy={<Topics key={searchTarget?.visit} initialTopicId={searchTarget?.id} onOpenTask={id=>openSearchResult('tasks',id)} state={state} command={command} busy={instantBusy}/>}/>:<Topics key={searchTarget?.visit} initialTopicId={searchTarget?.id} onOpenTask={id=>openSearchResult('tasks',id)} state={state} command={command} busy={instantBusy}/>)}
        {state&&page==='settings'&&<><div className="settings-tabs"><button aria-pressed={personalizing} className={personalizing?'active':''} onClick={()=>setPersonalizing(true)}>Öğrenci alanım</button><button aria-pressed={!personalizing} className={!personalizing?'active':''} onClick={()=>setPersonalizing(false)}>Genel ayarlar</button></div>{personalizing?<EducationSettings state={state} command={educationCommand} busy={instantBusy||queuedEducation} onSaved={()=>{setMedicineRefreshRevision(value=>value+1);setWelcome(true);go('today');}}/>:<Preferences key={settingsVisit} state={state} offlineOwner={offlineOwner} enableOffline={enableOffline} command={command} busy={instantBusy} initialTab={settingsInitialTab} theme={theme} appearance={appearance} reduced={reduced} simple={simple} setTheme={v=>{preferenceDirty.current=true;setTheme(v);localStorage.setItem('yksim-theme',v)}} setAppearance={v=>{setAppearance(v);localStorage.setItem('yksim-appearance',v)}} setReduced={v=>{preferenceDirty.current=true;setReduced(v);localStorage.setItem('yksim-reduced',String(v))}} setSimple={v=>{preferenceDirty.current=true;setSimple(v);localStorage.setItem('yksim-simple',String(v))}}/>}</>}
-       {state&&page==='exams'&&<>{schoolEnabled&&yksEnabled&&<div className="settings-tabs"><button className={resultView==='school'?'active':''} onClick={()=>setResultView('school')}>Ders Sınavları</button><button className={resultView==='yks'?'active':''} onClick={()=>setResultView('yks')}>YKS Denemeleri</button></div>}{state.education&&schoolEnabled&&(!yksEnabled||resultView==='school')?(profile?.education_level==='university'?<MedicineSchoolResults education={state.education} command={educationCommand} busy={instantBusy||queuedEducation}/>:<SchoolResults education={state.education} command={educationCommand} busy={instantBusy||queuedEducation}/>):<Exams onOpenTopic={yksEnabled&&!previewEnabled&&visibleNavigation.some(item=>item.id==='topics')?id=>openSearchResult('topics',id):undefined} key={linkedDate??'all'} initialDate={linkedDate??undefined} state={previewEnabled&&todayState?todayState:state} command={command} busy={instantBusy} preview={previewEnabled}/>}</>}
+       {state&&page==='exams'&&<>{schoolEnabled&&yksEnabled&&<div className="settings-tabs"><button className={resultView==='school'?'active':''} onClick={()=>setResultView('school')}>Ders Sınavları</button><button className={resultView==='yks'?'active':''} onClick={()=>setResultView('yks')}>YKS Denemeleri</button></div>}{state.education&&schoolEnabled&&(!yksEnabled||resultView==='school')?(profile?.education_level==='university'?<MedicineSchoolResults education={state.education} command={educationCommand} busy={instantBusy||queuedEducation}/>:<SchoolResults education={state.education} command={educationCommand} busy={instantBusy||queuedEducation}/>):<Exams onOpenTopic={yksEnabled&&!previewEnabled&&visibleNavigation.some(item=>item.id==='topics')?id=>openSearchResult('topics',id):undefined} key={searchTarget?.visit??linkedDate??'all'} initialReviewId={searchTarget?.id} initialDate={linkedDate??undefined} state={previewEnabled&&todayState?todayState:state} command={command} busy={instantBusy} preview={previewEnabled}/>}</>}
        {state&&page==='journal'&&<Journal key={linkedDate??'today'} initialDate={linkedDate??undefined} state={state} command={command} busy={instantBusy}/>}
-       {state&&page==='analysis'&&<Analysis onOpenDay={date=>goFromReport('stats',date)} onOpenTasks={()=>go('tasks')} onOpenJournal={()=>go('journal')} journalAnalysisEnabled={state.settings?.journal_analysis_enabled===true}/>}
+       {state&&page==='analysis'&&<Analysis initialFocus={reportFocus} onOpenDay={date=>goFromReport('stats',date)} onOpenTasks={()=>go('tasks')} onOpenJournal={()=>go('journal')} journalAnalysisEnabled={state.settings?.journal_analysis_enabled===true}/>}
        {state&&page==='stats'&&<StatisticsWorkspace initialDate={linkedDate} state={state} practiceState={previewEnabled&&todayState?todayState:state} command={command} busy={instantBusy} preview={previewEnabled} go={goFromReport} view={statisticsView} onViewChange={setStatisticsView}/>}
        {state&&page==='friends'&&<FriendsWorkspace/>}
        <footer className="page-footer"><span>Her gün aynı olmak zorunda değil.</span><a href="/classroom">Hesap ve sınıf alanı</a><span>YKSim <span className="subtle">·</span> Kişisel çalışma alanın</span></footer>
      </main>
    </div>
-   <nav className="bottom-nav" aria-label="Mobil gezinme">{visibleNavigation.slice(0,3).map(({id,label,icon:Icon})=><button key={id} onClick={()=>go(id)} aria-current={page===id?'page':undefined}><Icon size={21}/>{label}</button>)}<button onClick={()=>go('settings')} aria-current={page==='settings'?'page':undefined}><Settings2 size={21}/>Ayarlar</button></nav>
+   <nav className="bottom-nav" aria-label="Mobil gezinme">{visibleNavigation.filter(item=>item.id!=='settings').slice(0,visibleNavigation.some(item=>item.id==='coach')?4:3).map(({id,label,icon:Icon})=><button key={id} onClick={()=>go(id)} aria-current={page===id?'page':undefined}><Icon size={21}/>{label}</button>)}<button onClick={()=>go('settings')} aria-current={page==='settings'?'page':undefined}><Settings2 size={21}/>Ayarlar</button></nav>
    {state&&((profile?.modules.timer??true)||state.sessions.some(session=>session.status!=='finished'))&&<TimerPanel state={state} command={command} busy={instantBusy} offset={offset} expanded={timerOpen} focus={timerFocus} origin={timerOrigin} onFocus={openFocusTimer} onClose={closeTimer}/>}
  </div></ModalRetryContext></ModalErrorContext></EducationCommandContext></MedicineProvider>
 }

@@ -38,7 +38,7 @@ export function nextTopicReview(first: string, reviewDays: readonly string[]) {
   return {earliest: due, reason: stage ? 'repeat' as const : 'first' as const};
 }
 
-function reviewSlots(state: AppState, today: string, end: string) {
+function reviewSlots(state: AppState, today: string, end: string, limits?:ReadonlyMap<string,number>) {
   const first = weekOf(today, today, state);
   if (!first) return [];
   const second = first.days[6].date < end ? weekOf(end, today, state) : null;
@@ -51,12 +51,13 @@ function reviewSlots(state: AppState, today: string, end: string) {
     // Mirror the 20-minute scheduler slots, counting manual reviews too.
     const limit = day.minutes - minutes >= 360 ? 1 : 2;
     const free = Math.min(limit - reviews.length, Math.floor((limit * reviewMinutes - minutes) / reviewMinutes),
-      Math.floor((day.target - day.minutes) / reviewMinutes));
+      Math.floor((day.target - day.minutes) / reviewMinutes),
+      limits ? Math.floor((limits.get(day.date) ?? 0) / reviewMinutes) : Infinity);
     return free > 0 ? [{date: day.date, target: day.target, minutes: day.minutes, free}] : [];
   });
 }
 
-export function topicReviewPlan(state: AppState, today: string, topics: readonly Topic[]) {
+export function topicReviewPlan(state: AppState, today: string, topics: readonly Topic[], limits?:ReadonlyMap<string,number>) {
   const end = addCalendarDays(today, 6)!;
   const planned = new Map<string, PlannedReview>();
   const openTasks = new Map<string, Task>();
@@ -126,7 +127,7 @@ export function topicReviewPlan(state: AppState, today: string, topics: readonly
   suggestions.sort((a, b) => a.earliest.localeCompare(b.earliest)
     || Number(b.topic.review_requested) - Number(a.topic.review_requested)
     || a.topic.mastery - b.topic.mastery || a.topic.name.localeCompare(b.topic.name, 'tr'));
-  const slots = reviewSlots(state, today, end);
+  const slots = reviewSlots(state, today, end, limits);
   for (const item of suggestions) {
     const day = slots.find(s => s.free > 0 && s.date >= item.earliest && !otherDates.has(item.topic.id + '|' + s.date));
     if (!day) continue;

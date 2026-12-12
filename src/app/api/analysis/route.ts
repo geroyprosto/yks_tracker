@@ -4,10 +4,11 @@ import { generateManualAnalysis, getAnalysisStatus, setAnalysisSchedule } from '
 import { ApiError, errorResponse, json, readJson, sameOrigin } from '@/lib/server/http';
 import { localDate } from '@/lib/ui';
 import { validAnalysisRange } from '@/lib/analysis-snapshot';
+import { coachFocusValues } from '@/lib/coach-focus';
 
 export const dynamic='force-dynamic';
 const actionSchema=z.discriminatedUnion('action',[
-  z.object({action:z.literal('report'),request_id:z.uuid(),start_date:z.iso.date(),end_date:z.iso.date()}).strict(),
+  z.object({action:z.literal('report'),request_id:z.uuid(),start_date:z.iso.date(),end_date:z.iso.date(),focus:z.enum(coachFocusValues).optional()}).strict(),
   z.object({action:z.literal('schedule'),request_id:z.uuid(),enabled:z.boolean(),start_date:z.iso.date().nullable()}).strict(),
 ]);
 
@@ -30,7 +31,7 @@ export async function POST(request:Request){
         throw new ApiError(400,'INVALID_RANGE','Geçerli ve en fazla bir yıllık, geleceğe uzanmayan aralık seçin.');
       const days=(Date.parse(action.end_date)-Date.parse(action.start_date))/86400000+1;
       if(![7,14,30].includes(days))throw new ApiError(400,'INVALID_RANGE','Son 7, 14 veya 30 günlük bir aralık seçin.');
-      await generateManualAnalysis(client,action.start_date,action.end_date,action.request_id);
+      await generateManualAnalysis(client,action.start_date,action.end_date,action.request_id,action.focus);
     }else{
       const today=localDate();
       const maxStart=new Date(Date.parse(today+'T12:00:00Z')+365*86400000).toISOString().slice(0,10);

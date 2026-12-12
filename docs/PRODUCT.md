@@ -8,7 +8,18 @@ Hesap rolü `student`, `teacher` veya `admin`; erişim durumu ayrıca saklanır.
 
 Öğretmen alanı mevcut kaynakta geçici olarak duraklatılmıştır: öğrenci ilerlemesi, sınıf bildirimleri ve ilgili sınıf işlemleri paylaşılmaz. Yönetici için başvuru değerlendirme, askıya alma, hesap silme ve öğrenci çıkarma; öğrenci için sınıftan ayrılma istisnaları korunur. Ayrıntı: [mimari](ARCHITECTURE.md).
 
-Öğrenci panelindeki Bugün, Görevlerim, Konularım, Sınav Sonuçları, Çalışma İstatistikleri, Arkadaşlar, Günlüğüm, Analiz ve Ayarlar çoğunlukla aynı `/` sayfasındaki görünümlerdir. Her menü öğesi ayrı bir URL değildir.
+Öğrenci panelindeki Bugün, Koçum, Görevlerim, Konularım, Sınav Sonuçları, Çalışma İstatistikleri, Arkadaşlar, Günlüğüm, Analiz ve Ayarlar çoğunlukla aynı `/` sayfasındaki görünümlerdir. Her menü öğesi ayrı bir URL değildir.
+
+## Kişisel çalışma koçu
+
+**Bugün → Koçum** ya da `/?page=coach` onaylı öğrencinin kendi kayıtlarına göre açılır. Günlük öneriler, hızlı yanıtlar ve haftalık özet tarayıcıda hesaplanır. Bunları açmak AI kotası kullanmaz.
+
+- **Bugünkü planım** son 28 günde en az üç uygun oturum varsa ortanca süreyi beş dakikaya yuvarlar. Normal tempo 10–50 dakika aralığındadır. Yeterli kayıt yoksa 30 dakika seçilir. Hafif ve yoğun tempoların üst sınırları 15 ve 50 dakikadır. Öğrenci mevcut andan itibaren 1–360 net dakika seçebilir. Bu seçimin ardından eklenen süre düşülür. Belirtilmezse günlük hedeften kalan ilk 60 dakikaya kadar öneri gösterilir.
+- Ders seçimi ve süre bugün için bu sayfada kalır. Yalnızca öğrenci isterse tempo ve öncelik doğrulanmış hesap anahtarıyla tarayıcıda saklanır. **Tercihleri sıfırla** seçimi siler. Dinlenme gününde çalışma önerilmez. Açık veya duraklatılmış sayaca dönülebilir.
+- **Önceliklerin** son 90 günün karşılaştırılabilir deneme bölümlerini, etkin dönemin okul sonuçlarını ve işaretli konuları kullanır. Kırklareli Tıp alanı açıksa etkin akademik yılın seçili konuları da değerlendirilir. Özel notlar, günlük metinleri ve takvim etkinlikleri hızlı yanıtlara katılmaz. Hedef sıralaması başarı tahmini olarak yorumlanmaz.
+- **7 günlük plan** açık işin tahmini süresini ve günlük hedefi gösterir. Görev taşımaları tek tek onaylanır ve kaydın sürümü kontrol edilir. Yeni çalışma önerileri yalnızca uygun boşluklara yerleştirilir. Kaydetmeden önce gün, süre ve adımlar düzenlenebilir.
+- **Haftalık özet** son 7 günü önceki 7 günle karşılaştırır. Dinlenme, kayıt eksikliği ve açıkça işaretli sıfır günleri ayrıdır. Bugün bitmeden hedef değerlendirmesine katılmaz.
+- **Koça sor** desteklenen çalışma sorularını yerel kurallarla yanıtlar. Serbest metin kaydedilmez. Daha ayrıntılı değerlendirme için Analiz ekranı seçili hazır soruyla açılır. Öğrenci ayrıca rapor oluşturursa mevcut erişim, bütçe, günlük paylaşımı ve ödev kuralları çalışır. Rapor üretimi sırasında plana görev eklenebilir.
 
 ## Planlama ve arama
 

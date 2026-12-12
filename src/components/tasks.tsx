@@ -16,7 +16,7 @@ import {subjectColor} from '@/lib/subject-color';
 import subjectStyles from './subject-color.module.css';
 import styles from './tasks.module.css';
 const taskViews=[{id:'day',label:'Bugün'},{id:'completed',label:'Tamamlananlar'}] as const;
-type TaskInput=Pick<Task,'title'|'topic_id'|'course_id'|'exam'|'subject'|'planned_minutes'|'difficulty'|'notes'|'study_type'|'priority'|'steps'>;
+export type TaskInput=Pick<Task,'title'|'topic_id'|'course_id'|'exam'|'subject'|'planned_minutes'|'difficulty'|'notes'|'study_type'|'priority'|'steps'>;
 type RejectedDraft={id:number;input:TaskInput;date:string};
 export function Tasks({state,command,busy,requestNew,onNewHandled,initialTaskId}:{initialTaskId?:string;state:AppState;command:CommandFn;busy:boolean;requestNew:boolean;onNewHandled:()=>void}){
  const today=localDate(new Date(),state.settings?.timezone);
@@ -166,7 +166,7 @@ export function ReviewTaskDialog({state, topic, command, onClose, busy, initialD
  </Modal>;
 }
 
-function TaskForm({state,task,initial,busy:pending,onSave,onClose,onDelete,today,date,linkedTopic}:{
+export function TaskForm({state,task,initial,busy:pending,onSave,onClose,onDelete,today,date,linkedTopic}:{
  today:string;date:string;state:AppState;task:Task|null;initial?:TaskInput;busy:boolean;linkedTopic?:Topic;
  onSave:(payload:TaskInput,planDate:string)=>Promise<void>;onClose:()=>void;onDelete?:()=>void;
 }){
@@ -179,7 +179,7 @@ function TaskForm({state,task,initial,busy:pending,onSave,onClose,onDelete,today
  const [contextChanged,setContextChanged]=useState(false);
  const modern=Boolean(state.education?.profile);
  const [steps,setSteps]=useState(values?.steps??[]);
- const [details,setDetails]=useState<boolean|null>(values&&!linkedTopic?true:null);
+ const [details,setDetails]=useState<boolean|null>(values&&(!linkedTopic||values.steps.length)?true:null);
  const willReopen=task?.progress===1&&steps.some(step=>!step.completed);
  const editableDay=task?.progress!==1||willReopen;
  const [selectedDay,setPlanDate]=useState(date<today&&(!task||task.progress===1)?today:date);

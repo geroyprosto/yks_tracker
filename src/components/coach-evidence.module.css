@@ -1,0 +1,73 @@
+.panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.panel [hidden] { display: none; }
+.panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--primary);
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+.panel button:not(:disabled):hover { background: var(--surface-raised); }
+.panel button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.panel button:disabled { opacity: .45; }
+.panel .toggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 650;
+}
+.toggle span { margin-left: 4px; color: var(--muted); font-size: 13px; }
+.toggle svg { margin-inline-start: auto; color: var(--muted); }
+.toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.hint, .evidence, .pager { font-size: 12px; line-height: 1.55; color: var(--muted); }
+.hint { margin: 0; padding: 0 16px 12px; }
+.list { margin: 0; padding: 0; list-style: none; }
+.list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+}
+.rank {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: color-mix(in srgb, var(--primary) 11%, var(--surface));
+  color: var(--primary);
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.heading, .actions, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.heading h4 { font-size: 14px; line-height: 1.5; }
+.heading span { margin-inline-start: auto; font-size: 11px; color: var(--muted); }
+.evidence { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.advice { font-size: 13px; line-height: 1.55; margin-top: 6px; }
+.actions:not(:empty) { margin-top: 10px; }
+.actions .plan { border-color: var(--border); background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+.pager { justify-content: end; padding: 8px 16px; border-top: 1px solid var(--border); }
+.pager button { border-color: var(--border); color: var(--foreground); }
+.pager span { font-variant-numeric: tabular-nums; margin-inline-end: auto; }
+@media (max-width: 480px) {
+  .list li { gap: 8px; padding: 12px; }
+  .actions button { min-height: 42px; padding-inline: 6px; }
+}

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AppState } from '../domain/types';
+import { isCoachFocus, type CoachFocus } from '../coach-focus';
 import { buildAnalysisSnapshot, buildSixInsightSnapshot, buildStudentAnalysisSnapshot } from '../analysis-snapshot';
 import { buildCoachingReportMetrics } from '../coaching-report';
 import { coachingRpc,loadCoachingContext,prepareCoachingRun,receiptDirections,type TaskReceipt } from './coaching';
@@ -79,8 +80,10 @@ export async function setAnalysisSchedule(client:SupabaseClient,enabled:boolean,
   if(error?.message.includes('STUDENT_REQUIRED'))throw new ApiError(403,'STUDENT_REQUIRED','Hesap artık analiz için uygun değil.');
   if(error)throw databaseSetupError();
 }
-export async function generateAnalysisForState(options:{owner:string;state:AppState;start:string;end:string;requestId:string;
+export async function generateAnalysisForState(options:{owner:string;state:AppState;start:string;end:string;requestId:string;focus?:CoachFocus;
 }){
+  const {focus}=options;
+  if(focus!==undefined&&!isCoachFocus(focus))throw new ApiError(400,'INVALID_INPUT','Geçerli bir rapor sorusu seçin.');
   const config=getAnalysisProviderConfig();
   if(!config)throw new ApiError(503,'ANALYSIS_SETUP_REQUIRED','OpenAI API anahtarı, model ve maliyet sınırları henüz kurulmadı.');
   const admin=analysisAdmin();
@@ -94,11 +97,11 @@ export async function generateAnalysisForState(options:{owner:string;state:AppSt
     ownsRun=true;
     const {snapshot}=buildSixInsightSnapshot(prepared.state,options.start,options.end);
     if(snapshot.summary.data_days===0)throw new ApiError(400,'ANALYSIS_NO_DATA','Bu aralıkta değerlendirilecek kayıt yok. AI hakkı kullanılmadı.');
-    const prompt=providerPayload({...snapshot,weekly_task_priority:prepared.coaching.priority_summary,
+    const prompt=providerPayload({...snapshot,focus,weekly_task_priority:prepared.coaching.priority_summary,
       task_priority_by_subject:prepared.coaching.priority_summary.by_subject,coaching:{...prepared.coaching,
       repetition_results:prepared.coaching.repetition_results.map(({title,topic_id,status,task_ids})=>({title,topic_id,status,task_ids}))},annual_plan:prepared.plan});
     const sourceHash=createHash('sha256').update(prompt).digest('hex');
-    const reservation=reservedCostUsd(config,prompt);
+    const reservation=reservedCostUsd(config,prompt,focus);
     if(reservation>config.monthlyUsd)throw new ApiError(429,'ANALYSIS_BUDGET','Tek rapor maliyet üst sınırı aylık bütçeyi aşıyor.');
     await verifyAnalysisModel(config);
     const claim=await admin.rpc('analysis_report_claim_for_owner',{p_user_id:options.owner,
@@ -116,10 +119,10 @@ export async function generateAnalysisForState(options:{owner:string;state:AppSt
     const marked=await admin.rpc('ai_mark_sent',{p_user_id:options.owner,p_kind:'report',p_id:report.id,p_request_id:options.requestId});
     if(marked.error)throw databaseSetupError();
     const taskIds=[...prepared.coaching.homework_results,...prepared.coaching.repetition_results].flatMap(item=>item.task_ids??[]);
-    const generated=await requestCoachingAnalysis(config,prompt,prepared.state.topics.map(topic=>topic.id),taskIds);
+    const generated=await requestCoachingAnalysis(config,prompt,prepared.state.topics.map(topic=>topic.id),taskIds,fetch,focus);
     const coaching={...prepared.coaching,context:{...prepared.coaching.context,current_analysis_id:report.id},
       directions:generated.analysis.directions,journal_note:generated.analysis.journal_note,exam_note:generated.analysis.exam_note};
-    const summary={...snapshot.summary,schema_version:4,coaching,structured_report:generated.analysis,
+    const summary={...snapshot.summary,schema_version:4,focus,coaching,structured_report:generated.analysis,
       evidence:snapshot.evidence,report_metrics:snapshot.report_metrics,guidance_as_of:coaching.context.cutoff_local_date};
     return await coachingRpc<ReportRow>(admin,'coaching_report_finalize',{p_user_id:options.owner,p_run_id:options.requestId,
       p_report_id:report.id,p_body:[...coaching.directions.map(item=>item.title+'\n'+item.text),coaching.journal_note,coaching.exam_note].filter(Boolean).join('\n\n'),
@@ -132,9 +135,9 @@ export async function generateAnalysisForState(options:{owner:string;state:AppSt
   }
 }
 
-export async function generateManualAnalysis(client:SupabaseClient,start:string,end:string,requestId:string){
+export async function generateManualAnalysis(client:SupabaseClient,start:string,end:string,requestId:string,focus?:CoachFocus){
   const state=await getState(client);
-  return generateAnalysisForState({owner:await ownerId(client),state,start,end,requestId});
+  return generateAnalysisForState({owner:await ownerId(client),state,start,end,requestId,focus});
 }
 export async function generateScheduledAnalysis(admin:SupabaseClient,owner:string,start:string,end:string,requestId:string){
   void admin;void owner;void start;void end;void requestId;

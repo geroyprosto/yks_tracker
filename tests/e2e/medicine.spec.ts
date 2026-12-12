@@ -62,6 +62,22 @@ test('a university student can enable KLU, track a topic, save private notes and
  await expect(page.getByLabel('Konu notum')).toHaveValue('Kalıcı çalışma notum');
  await expect(page.getByLabel('Tekrar gerekiyor',{exact:true})).toBeChecked();
 });
+test('personal coach reflects only active medical topics without copying private notes to a study task',async({page})=>{
+ const state=enabled();
+ const topic=catalog.units.find(unit=>unit.id==='d1-k1')!.topics[0];
+ state.progress=[{topic_id:topic.id,academic_year:state.profile!.academic_year,mastery:3,review_requested:true,revision:1,notes:'Paylaşılmayan konu notu'}];
+ const requests=await open(page,state);
+ await nav(page,'Koçum');
+ await expect(page.getByRole('region',{name:'Önceliklerin'})).toContainText(topic.name);
+ const first=page.getByRole('region',{name:'Sıradaki çalışma'});
+ await expect(first).toContainText(topic.name);
+ await first.getByRole('button',{name:'Göreve dönüştür'}).click();
+ await expect(page.getByRole('dialog').getByLabel('Görev başlığı')).toHaveValue(topic.name+' · Tekrar');
+ await expect(page.getByRole('dialog').getByLabel('Notlar')).toHaveValue('');
+ await expect(page.getByRole('main')).not.toContainText('Paylaşılmayan konu notu');
+ expect(requests).toHaveLength(0);
+});
+
 test('period scores use all committees, KEG is independent and a resit replaces the final',async({page})=>{
  const state=enabled();
  state.results=catalog.units.filter(unit=>unit.year===1&&unit.kind==='kurul').map(unit=>({id:randomUUID(),academic_year:'2026-2027',year:1,unit_id:unit.id,attempt:'regular',exam_date:'2026-10-14',reported_score:70,theory_score:null,practical_score:null,notes:'',revision:1,updated_at:stamp}));

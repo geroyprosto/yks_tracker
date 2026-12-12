@@ -29,7 +29,15 @@ test('university setup shares persistent courses with timer, tasks, batch scores
  await page.getByRole('button',{name:'İleri',exact:true}).click();
  await page.getByRole('button',{name:/Değişiklikleri kaydet|Çalışma alanımı oluştur/}).click();
  await expect(page.getByRole('navigation',{name:'Ana gezinme'})).toBeVisible();
- await expect(page.getByRole('navigation',{name:'Ana gezinme'}).getByRole('button',{name:'Konularım',exact:true})).toHaveCount(0);
+ // University students retain access to their optional medical catalog even when YKS is disabled.
+ const nav=page.getByRole('navigation',{name:'Ana gezinme'});
+ await nav.getByRole('button',{name:'Konularım',exact:true}).click();
+ await expect(page.getByRole('button',{name:'YKS konuları',exact:true})).toHaveCount(0);
+ await nav.getByRole('button',{name:'Koçum',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Önceliklerin'})).toBeVisible();
+ await expect(page.getByRole('region',{name:'Önceliklerin'})).not.toContainText(/TYT|AYT/);
+ await expect(page.getByLabel('Önceliğin').locator('option[value="exam"]')).toHaveCount(0);
+ await nav.getByRole('button',{name:'Bugün',exact:true}).click();
  const after=await state(context);
  expect(protectedSnapshot(after)).toEqual(protectedSnapshot(before));
  const education=after.education!;
@@ -59,6 +67,10 @@ test('university setup shares persistent courses with timer, tasks, batch scores
  await expect(page.getByRole('region',{name:'İktisat sınav sonuçları'})).toContainText('79 / 100');
  const results=(await state(context)).education!.results.filter(result=>result.term_id===education.profile!.active_term_id);
  expect(results).toHaveLength(4);
+ await nav.getByRole('button',{name:'Koçum',exact:true}).click();
+ const priorities=page.getByRole('region',{name:'Önceliklerin'});
+ await expect(priorities).toContainText('Tek sonuç');
+ await expect(priorities).not.toContainText(/TYT|AYT/);
  await page.getByRole('navigation',{name:'Ana gezinme'}).getByRole('button',{name:'Görevlerim',exact:true}).click();
  await page.getByRole('button',{name:/İlk görevi ekle|Yeni görev/}).first().click();
  const task=page.getByRole('dialog',{name:'Yeni görev'});

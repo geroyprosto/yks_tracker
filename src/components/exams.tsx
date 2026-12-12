@@ -35,8 +35,8 @@ function subjectOptions(exams: ExamRecord[], formats: ExamFormat[], format: Exam
   return [...options.values()];
 }
 
-export function Exams({state, command, busy, preview = false, initialDate, onOpenTopic}: {
-  state: AppState; command: CommandFn; busy: boolean; preview?: boolean; initialDate?: string; onOpenTopic?: (id: string) => void;
+export function Exams({state, command, busy, preview = false, initialDate, initialReviewId, onOpenTopic}: {
+  state: AppState; command: CommandFn; busy: boolean; preview?: boolean; initialDate?: string; initialReviewId?:string; onOpenTopic?: (id: string) => void;
 }) {
   const exams = state.exams;
   const formats = state.exam_formats;
@@ -44,10 +44,10 @@ export function Exams({state, command, busy, preview = false, initialDate, onOpe
   const reviewTab = useRef<HTMLButtonElement>(null);
   const archive = useMemo(() => [...exams].sort((a, b) => b.exam_date.localeCompare(a.exam_date) ||
     b.created_at.localeCompare(a.created_at)), [exams]);
-  const [reviewId, setReviewId] = useState(() => archive.find(exam => exam.exam_date === initialDate)?.id);
+  const [reviewId, setReviewId] = useState(() => initialReviewId ?? archive.find(exam => exam.exam_date === initialDate)?.id);
   const reviewed = archive.find(exam => exam.id === reviewId) ?? archive[0];
   const today = localDate(undefined, state.settings?.timezone);
-  const [analysisView, setAnalysisView] = useState<typeof views[number]>(initialDate ? 'details' : 'monthly');
+  const [analysisView, setAnalysisView] = useState<typeof views[number]>(initialReviewId ? 'review' : initialDate ? 'details' : 'monthly');
   const [editing, setEditing] = useState<ExamRecord | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<ExamRecord | null>(null);
   const [format, setFormat] = useState<ExamRecord['format_code']>(() =>

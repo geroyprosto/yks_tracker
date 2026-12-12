@@ -21,8 +21,14 @@ export type StudySuggestion = {
 
 /** Suggestions never change task progress or the order of the student's plan. */
 export function nextStudyOptions(state: AppState, today: string, available: number): StudySuggestion[] {
+  if (state.education?.profile?.modules.timer === false) return [];
+  return studyTaskOptions(state, today, available);
+}
+
+// Planning is still useful for students who have disabled the timer.
+export function studyTaskOptions(state: AppState, today: string, available: number): StudySuggestion[] {
   const profile = state.education?.profile;
-  if (!state.configured || !state.authenticated || profile?.modules.tasks === false || profile?.modules.timer === false ||
+  if (!state.configured || !state.authenticated || profile?.modules.tasks === false ||
       state.sessions.some(session => session.status !== 'finished') ||
       state.day_marks.some(mark => mark.mark_date === today && mark.kind === 'rest') ||
       !Number.isInteger(available) || available < 1 || available > 360) return [];

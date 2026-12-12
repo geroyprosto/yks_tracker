@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState, type CSSProperties} from 'react';
-import {ArrowUpRight, Check, ListTodo, Maximize2, Pause, Play, Sparkles, Timer} from 'lucide-react';
+import {ArrowUpRight, Check, Compass, ListTodo, Maximize2, Pause, Play, Sparkles, Timer} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
 import {isCarriedTask, taskExpirationDay} from '@/lib/task-lifetime';
 import {taskProgress, timeProgress} from '@/lib/progress';
@@ -15,6 +15,7 @@ import {NextStudy} from './next-study';
 import {Card, Empty, LinkButton, Ring} from './primitives';
 import {TodayCalendar} from './today-calendar';
 import {YksCountdown} from './yks-countdown';
+import coachStyles from './coach-home.module.css';
 import subjectStyles from './subject-color.module.css';
 
 export function Today({state, preview, command, busy, offset, go, openTimer, expandTimer, addTask, openExamDateSettings, openPractice}: {
@@ -104,6 +105,11 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
           <Ring value={progress} showLegend={false} rounded label="Görevler" detail={tasks.length ? completed + ' / ' + tasks.length + ' tamamlandı' : 'İlk görevini ekle'} status={taskStatus}/>
           <Ring value={time} showLegend={false} rounded color={1} label="Net çalışma süresi" detail={duration(seconds) + ' / ' + duration(target * 60)} status={timeStatus}/>
         </div>
+        {state.authenticated&&state.configured&&!preview&&<button type="button" className={coachStyles.link} onClick={()=>go('coach')}>
+          <Compass size={18}/><span>{state.day_marks.some(mark=>mark.mark_date===today&&mark.kind==='rest')?'Dinlenme günün · Haftana göz at':
+            activeSession?'Çalışmadan sonra ne yapmalıyım?':!remainingSeconds&&target>0?'Hedef tamam · Haftanı değerlendir':
+            'Bugün '+Math.min(60,Math.ceil(remainingSeconds/60)||30)+' dakikada ne yapabilirim?'}</span>
+          <strong>Koçum <ArrowUpRight size={15}/></strong></button>}
       </Card>
       {((modules?.timer??true)||activeSession)&&<Card className="focus-card gradient-card" eyebrow="ÇALIŞMA ZAMANI" action={<span className="focus-card-status" role="status"><i aria-hidden="true" className={activeSession?.status === 'running' && !countdownDone ? 'is-running' : ''}/>{dialStatus}</span>}>
         <div className="focus-card-scene">

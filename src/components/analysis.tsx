@@ -3,11 +3,13 @@
 import {useEffect, useRef, useState} from 'react';
 import {AlertCircle, ArrowRight, Check, ChevronDown, FileText, RefreshCw, Settings2} from 'lucide-react';
 import {formatDay, localDate} from '@/lib/ui';
+import {coachFocusLabels, coachFocusValues, isCoachFocus, type CoachFocus} from '@/lib/coach-focus';
 import {AnalysisCoachingPanel, type CoachingView} from './analysis-coaching';
 import styles from './analysis.module.css';
 
 type ReportSummary = {
   schema_version?: number;
+  focus?: CoachFocus;
   source_days?: string[];
   data_days?: number;
   missing_days?: number;
@@ -156,7 +158,8 @@ function LegacyContext({report, onOpenDay}: {report: Report; onOpenDay: (date: s
   </section>;
 }
 
-export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysisEnabled}: {
+export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysisEnabled, initialFocus}: {
+  initialFocus?: CoachFocus;
   onOpenDay: (date: string) => void;
   onOpenTasks?: () => void;
   onOpenJournal?: () => void;
@@ -169,7 +172,8 @@ export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysis
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [startDate, setStartDate] = useState(shiftDate(day, -13));
+  const [focus, setFocus] = useState(initialFocus);
+  const [startDate, setStartDate] = useState(shiftDate(day, initialFocus ? -6 : -13));
   const [endDate, setEndDate] = useState(day);
   const retryIds = useRef(new Map<string, string>());
 
@@ -191,9 +195,10 @@ export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysis
     return () => controller.abort();
   }, []);
 
+  const remaining = data ? Math.max(0, data.limits.monthly_requests - data.used.requests) : 0;
   const submit = async () => {
-    if (busy) return;
-    const action = {action: 'report', start_date: startDate, end_date: endDate};
+    if (busy || !data?.configured || !remaining) return;
+    const action = {action: 'report', start_date: startDate, end_date: endDate, focus};
     const fingerprint = JSON.stringify(action);
     const requestId = retryIds.current.get(fingerprint) ?? crypto.randomUUID();
     retryIds.current.set(fingerprint, requestId);
@@ -224,40 +229,59 @@ export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysis
   const savedDirections = latest?.summary?.schema_version === 4 ? reportDirections(latest) : [];
   const topDirections = savedDirections.length ? savedDirections : live?.directions ?? [];
   const savedNotes = latest?.summary?.schema_version === 4 ? saved : null;
+  const overview = topMetrics ? <AnalysisCoachingPanel metrics={topMetrics} live={Boolean(live)} savedCutoff={savedDirections.length || savedNotes?.journal_note || savedNotes?.exam_note ? latest?.created_at : null}
+    directions={topDirections} repetitionResults={currentRepetitions ?? reportRepetitions(latest)}
+    repetitionCutoff={currentRepetitions ? data?.current_repetition_cutoff : latest?.created_at}
+    homeworkResults={live?.homework_results?.length ? live.homework_results : saved?.homework_results}
+    journalNote={savedNotes?.journal_note} examNote={savedNotes?.exam_note}
+    onOpenTasks={onOpenTasks} onOpenJournal={onOpenJournal}/>
+    : <div className={styles.emptyHistory}><strong>Güncel koçluk ölçütleri henüz hazır değil.</strong><span>{latest ? 'En son kaydedilmiş değerlendirmeyi rapor geçmişinde açabilirsin.' : 'İlk analizini oluşturduğunda burada görev, günlük ve deneme verilerini birlikte göreceksin.'}</span></div>;
 
   return <div className={styles.workspace}>
-    <div className={styles.intro}><p><strong>Kaydedilmiş çalışmaların, görevlerin ve denemelerin</strong> birlikte değerlendiriliyor. {journalAnalysisEnabled ? 'Paylaştığın günlük alanları da analize dahil.' : 'Günlük analizi hesap ayarında kapalı.'}</p></div>
+    <div className={styles.intro}><p><strong>Kaydedilmiş çalışmaların, görevlerin ve denemelerin</strong> birlikte değerlendiriliyor. {journalAnalysisEnabled ? 'Günlük analizi hesap ayarında açık.' : 'Günlük analizi hesap ayarında kapalı.'}</p></div>
     {error && <div className={styles.alert} role="alert"><AlertCircle size={18} aria-hidden="true"/><span>{error}</span></div>}
     {message && <div className={styles.success} role="status"><Check size={18} aria-hidden="true"/><span>{message}</span></div>}
     {loading && <div className={styles.loading} role="status">Analiz durumu yükleniyor…</div>}
     {!loading && !data && <button type="button" className={styles.secondaryButton} onClick={() => void load()} disabled={refreshing}>Yeniden dene</button>}
     {!loading && data && <>
-      {topMetrics ? <AnalysisCoachingPanel metrics={topMetrics} live={Boolean(live)} savedCutoff={savedDirections.length || savedNotes?.journal_note || savedNotes?.exam_note ? latest?.created_at : null}
-        directions={topDirections} repetitionResults={currentRepetitions ?? reportRepetitions(latest)}
-        repetitionCutoff={currentRepetitions ? data.current_repetition_cutoff : latest?.created_at}
-        homeworkResults={live?.homework_results?.length ? live.homework_results : saved?.homework_results}
-        journalNote={savedNotes?.journal_note} examNote={savedNotes?.exam_note}
-        onOpenTasks={onOpenTasks} onOpenJournal={onOpenJournal}/>
-        : <div className={styles.emptyHistory}><strong>Güncel koçluk ölçütleri henüz hazır değil.</strong><span>{latest ? 'En son kaydedilmiş değerlendirmeyi rapor geçmişinde açabilirsin.' : 'İlk analizini oluşturduğunda burada görev, günlük ve deneme verilerini birlikte göreceksin.'}</span></div>}
-
-      <details className={styles.controls} data-testid="analysis-controls"><summary><Settings2 size={17} aria-hidden="true"/> Rapor oluştur ve analiz ayarları <ChevronDown size={16} aria-hidden="true"/></summary><div className={styles.controlsInner}>
-        <div><h3>Yeni dönem raporu</h3><p>7, 14 veya 30 günlük kayıtlarını analiz et. Yeni istek aylık kullanımına eklenir.</p></div>
+      {!initialFocus && overview}
+      <details className={styles.controls} data-testid="analysis-controls" open={initialFocus ? true : undefined}><summary><Settings2 size={17} aria-hidden="true"/> Rapor oluştur ve analiz ayarları <ChevronDown size={16} aria-hidden="true"/></summary><div className={styles.controlsInner}>
+        <div><h3>{focus ? coachFocusLabels[focus] : 'Yeni dönem raporu'}</h3><p>7, 14 veya 30 günlük kayıtlarını analiz et.</p></div>
+        <div className={styles.dateForm}>
+          <label style={{gridColumn: '1 / -1', minWidth: 0}}>Rapor sorusu
+            <select value={focus ?? ''} disabled={busy} onChange={event => {
+              const value = event.target.value;
+              setFocus(isCoachFocus(value) ? value : undefined);
+            }}>
+              <option value="">Genel rapor</option>
+              {coachFocusValues.map(value => <option key={value} value={value}>{coachFocusLabels[value]}</option>)}
+            </select>
+          </label>
+        </div>
         <form className={styles.dateForm} onSubmit={event => {event.preventDefault(); if (rangeValid) void submit();}}>
           <label>Rapor dönemi<select value={Math.round((Date.parse(endDate) - Date.parse(startDate)) / 86400000) + 1} onChange={event => {setEndDate(day); setStartDate(shiftDate(day, 1 - Number(event.target.value)));}}>{[7, 14, 30].map(days => <option key={days} value={days}>Son {days} gün</option>)}</select></label>
           <label>Başlangıç<input type="date" value={startDate} max={endDate || day} onChange={event => setStartDate(event.target.value)} required/></label>
           <label>Bitiş<input type="date" value={endDate} min={startDate || undefined} max={day} onChange={event => setEndDate(event.target.value)} required/></label>
           {!rangeValid && <p className={styles.formHint} role="alert">7, 14 veya 30 günlük bir tarih aralığı seç.</p>}
-          <button className={styles.primaryButton} type="submit" disabled={!data.configured || !rangeValid || busy}>{busy ? 'Rapor hazırlanıyor…' : 'Rapor oluştur'} <ArrowRight size={16} aria-hidden="true"/></button>
+          <div className={styles.technical} style={{gridColumn: '1 / -1'}} id="report-consent">
+            <strong>{remaining ? `Bu ay ${remaining} AI hakkın kaldı. Rapor oluşturmak 1 hak kullanır.` : 'Bu ayki AI hakkın doldu.'}</strong>
+            <span>Rapor istediğinde çalışma, görev, konu, plan ve sınav bilgilerin OpenAI’a gönderilir. {journalAnalysisEnabled ? 'Dönemdeki günlüklerinin metni ve tüm kayıtlı alanları da gönderilir.' : 'Günlüklerin gönderilmez.'}</span>
+            <span>Planına ödev ve tekrar görevleri eklenebilir. Rapor tamamlanamasa da bu görevler kayıtlı kalabilir.</span>
+          </div>
+          <button className={styles.primaryButton} type="submit" aria-describedby="report-consent" disabled={!data.configured || !rangeValid || busy || !remaining}>{busy ? 'Rapor hazırlanıyor…' : 'Rapor oluştur'} <ArrowRight size={16} aria-hidden="true"/></button>
         </form>
         <div className={styles.technical}><span>Bağlantı: <strong>{data.configured ? 'Hazır' : 'Kurulum bekliyor'}</strong></span><span>Model: <strong>{data.model ?? 'Belirtilmedi'}</strong></span><span>Bu ay: <strong>{data.used.requests} / {data.limits.monthly_requests} istek</strong></span><span>Tahmini API maliyeti: <strong>{data.used.estimated_cost_usd === null ? 'Hesaplanamadı' : usd(data.used.estimated_cost_usd)}</strong></span></div>
       </div></details>
+      {initialFocus && overview}
 
       <section className={styles.history} aria-labelledby="report-history-title"><div className={styles.historyHeader}><h3 id="report-history-title">Rapor geçmişi <span>{reports.length}</span></h3><button type="button" className={styles.refreshButton} onClick={() => void load()} disabled={refreshing || busy}><RefreshCw size={15} aria-hidden="true"/>{refreshing ? 'Yenileniyor…' : 'Yenile'}</button></div>
         {reports.length === 0 ? <div className={styles.emptyHistory}><strong>Henüz rapor yok</strong><span>İlk dönem raporunu oluşturduğunda sonucu burada göreceksin.</span></div>
           : <div className={styles.reportList}>{reports.map((report, index) => {
             const coaching = coachingFrom(report.summary?.coaching);
+            const question = isCoachFocus(report.summary?.focus) ? coachFocusLabels[report.summary.focus] : null;
             return <details className={styles.reportCard} data-testid="report-card" key={report.id} open={index === 0 && coaching ? true : undefined}><summary><FileText size={18} aria-hidden="true"/><span className={styles.reportTitle}><strong>{dateLabel(report.start_date)} – {dateLabel(report.end_date)}</strong><small>{timestampLabel(report.created_at)}</small></span><span className={`${styles.pill} ${report.status === 'completed' ? styles.ready : report.status === 'failed' ? styles.failed : styles.waiting}`}>{report.status === 'completed' ? 'Tamamlandı' : report.status === 'failed' ? 'Hata' : report.status === 'uncertain' ? 'Kontrol gerekli' : 'Hazırlanıyor'}</span></summary>
               <div className={styles.reportBody}>
+                {question && <strong>{question}</strong>}
                 {report.stale && <p className={styles.staleNotice}>Bu rapordan sonra kayıtlar değişti; değerlendirme güncel olmayabilir.</p>}
                 {report.status === 'failed' && <p className={styles.failedText}>{report.error_message || 'Rapor hazırlanamadı.'}</p>}
                 {report.status === 'uncertain' && <p className={styles.failedText}>Son isteğin sonucu doğrulanamadı. Yenile ile durumunu kontrol et.</p>}

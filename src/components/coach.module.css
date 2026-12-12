@@ -12,6 +12,11 @@
   --coach-soft: color-mix(in srgb, var(--primary) 9%, var(--surface));
   --coach-faint: color-mix(in srgb, var(--muted) 72%, var(--foreground));
   --coach-accent: var(--primary);
+  /* Ocean is the default. Navigation uses the primary color in every theme. */
+  --coach-plan: #9ec5ff;
+  --tempo-mid: color-mix(in srgb,var(--coach-plan) 85%,#39415b);
+  --coach-progress: #7de2bf;
+  --coach-sun: var(--accent);
   --coach-shadow: 0 6px 22px #080e1e0a, 0 1px 2px #080e1e08;
   --coach-radius: 22px;
   --coach-pad: clamp(18px, 2.3cqw, 30px);
@@ -30,13 +35,45 @@
   line-height: 1.55;
 }
 :global([data-appearance=light]) .workspace {
+  --coach-plan: #274fa7;
+  --tempo-mid: color-mix(in srgb,var(--coach-plan) 42%,white);
+  --coach-progress: #096450;
   --coach-shadow: 0 6px 22px #14263d05, 0 2px 4px #091d3505;
   --coach-faint: color-mix(in srgb, var(--muted) 78%, var(--foreground));
   --coach-line: color-mix(in srgb,var(--border) 78%,white);
 }
 .workspace[data-large=true] {--coach-scale:1.17}
 
-/* Rose keeps primary actions pink. Color follows the same purpose across views. */
+/* Match each palette's planning controls, progress and guidance. */
+:global([data-theme=plum]) .workspace {
+  --coach-plan: var(--accent);
+  --coach-progress: #8cddd6;
+  --coach-sun: #ffb7ce;
+}
+:global([data-theme=plum][data-appearance=light]) .workspace {
+  --coach-plan: #715514;
+  --coach-progress: #10615f;
+  --coach-sun: #9d385b;
+}
+:global([data-theme=pastel]) .workspace {
+  --coach-plan: var(--accent);
+  --coach-progress: #afe2b8;
+  --coach-sun: var(--warning);
+}
+:global([data-theme=pastel][data-appearance=light]) .workspace {
+  --coach-plan: #70428c;
+  --coach-progress: #28633c;
+}
+:global([data-theme=white]) .workspace {
+  --coach-plan: #504e9d;
+  --coach-progress: #076575;
+  --coach-sun: var(--accent);
+}
+:global([data-theme=black]) .workspace {
+  --coach-plan: var(--ring-3);
+  --coach-progress: var(--accent);
+  --coach-sun: var(--warning);
+}
 :global([data-theme=rose]) .workspace {
   --coach-plan: #c8b8ff;
   --coach-progress: #80e5c8;
@@ -61,48 +98,16 @@
   --coach-soft: #fce9f0;
   --coach-shadow: 0 4px 18px #2d26400a;
 }
-:global([data-theme=rose]) :is(.editor,.steps,.tools,.jump,.more,.list,.prompts,.typeSize,.next) {
+/* Share these roles across all coach sections. */
+.editor,.steps,.tools,.jump,.more,.list,.prompts,.typeSize,.next,.question {
   --coach-ink: var(--coach-plan);
   --coach-soft: color-mix(in srgb,var(--coach-plan) 14%,var(--coach-panel));
 }
-:global([data-theme=rose]) .goals {
-  --coach-accent: var(--coach-progress);
-  --coach-ink: var(--coach-progress);
-  --coach-soft: color-mix(in srgb,var(--coach-progress) 13%,var(--coach-panel));
-  --coach-track: color-mix(in srgb,var(--coach-progress) 18%,var(--coach-panel));
-  background:linear-gradient(120deg,color-mix(in srgb,var(--coach-progress) 7%,var(--coach-panel)),var(--coach-panel) 80%);
-  border-color:color-mix(in srgb,var(--coach-progress) 21%,var(--coach-panel));
-}
-:global([data-theme=rose]) .goalMeta svg {color:var(--coach-plan)}
-:global([data-theme=rose]) .goalMeta span:last-child svg {color:var(--coach-sun)}
-:global([data-theme=rose]) .editor {
-  background:linear-gradient(135deg,color-mix(in srgb,var(--coach-plan) 7%,var(--coach-panel)),var(--coach-panel) 55%);
-  border-color:color-mix(in srgb,var(--coach-plan) 22%,var(--coach-panel));
-}
-:global([data-theme=rose]) .steps li>span {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--coach-plan) 20%,transparent)}
-:global([data-theme=rose]) .reason {
-  background:color-mix(in srgb,var(--coach-sun) 6%,var(--coach-panel));
-  box-shadow:inset 3px 0 color-mix(in srgb,var(--coach-sun) 70%,transparent);
-}
-:global([data-theme=rose]) .reason svg {color:var(--coach-sun)}
-:global([data-theme=rose]) .next {
+.next {
   --ring-1:var(--coach-plan);
   --ring-2:var(--coach-progress);
   --ring-3:var(--coach-sun);
 }
-:global([data-theme=rose]) .tabs button[aria-pressed=true] {
-  background:linear-gradient(110deg,var(--primary),color-mix(in srgb,var(--primary) 72%,var(--coach-plan)));
-}
-:global([data-theme=rose]) .choices button[aria-pressed=true]:not([data-rhythm]) {
-  color:var(--on-primary);background:var(--coach-plan);border-color:transparent;
-}
-:global([data-theme=rose]) .selects svg:first-child {color:var(--coach-plan)}
-:global([data-theme=rose]) .hint svg {color:var(--coach-progress)}
-:global([data-theme=rose]) .prompts button[aria-pressed=true] {border-color:var(--coach-plan)}
-:global([data-theme=rose]) .conversation form:focus-within {
-  border-color:var(--coach-plan);box-shadow:0 0 0 3px color-mix(in srgb,var(--coach-plan) 16%,transparent);
-}
-:global([data-theme=rose]) .question {color:var(--coach-plan);background:color-mix(in srgb,var(--coach-plan) 13%,var(--coach-panel))}
 .workspace:focus,.evidence:focus {outline:none}
 .workspace button {white-space:normal; font-family:inherit}
 .evidence,.editor {scroll-margin-block:90px}
@@ -129,7 +134,11 @@
 .tabs {order:1;padding:5px;gap:3px;background:var(--coach-panel);border:1px solid var(--coach-line);border-radius:17px;box-shadow:var(--coach-shadow)}
 .tabs button {justify-content:center;gap:8px;font-size:var(--coach-label);font-weight:700;line-height:1.35;min-height:48px;padding:10px clamp(10px,1.15cqw,17px);border:0;border-radius:12px;background:none;color:var(--coach-faint)}
 .tabs button span:last-child {display:none}
-.tabs button[aria-pressed=true] {background:var(--coach-accent);color:var(--on-primary);box-shadow:0 2px 5px #081d3612}
+.tabs button[aria-pressed=true] {
+  background-color:var(--coach-accent);
+  background-image:linear-gradient(110deg,transparent,color-mix(in srgb,var(--coach-plan) 28%,transparent));
+  color:var(--on-primary);box-shadow:0 2px 5px #081d3612;
+}
 .notice {padding:12px 16px;border-radius:14px;background:var(--coach-soft);color:var(--coach-ink);font-size:var(--coach-label)}
 .notice button {display:grid;place-items:center;background:none;border:0;min-width:36px;min-height:36px;margin:-6px -7px -6px auto}
 .daily {display:grid;grid-template-columns:minmax(0,1fr) clamp(342px,34cqw,414px);align-items:start;gap:var(--gap)}
@@ -192,17 +201,28 @@
 .steps li {display:flex;align-items:flex-start;gap:14px;line-height:1.57;font-size:var(--coach-text);font-weight:580}
 .steps li>span {
   position:relative;display:grid;place-items:center;flex:none;border-radius:50%;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--coach-plan) 20%,transparent);
   height:1.95em;width:1.95em;background:var(--coach-soft);color:var(--coach-ink);font-size:var(--coach-label);font-weight:800;
 }
 .steps li:not(:last-child)>span::after {content:"";position:absolute;height:17px;border-left:2px dotted var(--coach-track);top:100%;left:50%}
 .reason {
-  display:flex;align-items:flex-start;gap:11px;background:color-mix(in srgb,var(--accent) 7%,var(--coach-raised));
+  display:flex;align-items:flex-start;gap:11px;
+  background:color-mix(in srgb,var(--coach-sun) 6%,var(--coach-panel));
+  box-shadow:inset 3px 0 color-mix(in srgb,var(--coach-sun) 70%,transparent);
   border-radius:15px;padding:16px 18px;font-size:var(--coach-label);color:var(--coach-faint);
 }
-.reason>svg {margin-top:2px;color:var(--accent)}
+.reason>svg {margin-top:2px;color:var(--coach-sun)}
 .reason strong {color:var(--foreground);font-weight:780;display:block;font-size:var(--coach-text);margin-bottom:3px}
 .tools {flex-wrap:wrap;gap:4px 24px;margin-top:13px}
 .tools .link+.link {color:var(--coach-faint)}
+.goals {
+  --coach-accent: var(--coach-progress);
+  --coach-ink: var(--coach-progress);
+  --coach-soft: color-mix(in srgb,var(--coach-progress) 13%,var(--coach-panel));
+  --coach-track: color-mix(in srgb,var(--coach-progress) 18%,var(--coach-panel));
+  background-image:linear-gradient(120deg,color-mix(in srgb,var(--coach-progress) 7%,transparent),transparent 80%);
+  border-color:color-mix(in srgb,var(--coach-progress) 21%,var(--coach-panel));
+}
 .goals,.form {padding:clamp(18px,2.1cqw,26px)}
 .goalHeading {display:flex;align-items:center;gap:12px;margin:-4px 0 14px}
 .goalHeading h2 {font-size:calc(1.25rem * var(--coach-scale));font-weight:780;line-height:1.3;letter-spacing:-.02em}
@@ -218,11 +238,16 @@
 .metric span {color:var(--coach-ink);font-weight:700}
 .goalMeta {margin-top:16px;padding-top:14px;border-top:1px solid var(--coach-line);flex-wrap:wrap;gap:6px 19px}
 .goalMeta span {gap:7px}
-.goalMeta svg {color:var(--coach-ink)}
-.goalMeta span:last-child svg {color:var(--accent)}
-.editor {container: editor / inline-size;overflow:hidden}
+.goalMeta svg {color:var(--coach-plan)}
+.goalMeta .rank svg {color:var(--coach-sun)}
+.editor {
+  container: editor / inline-size;overflow:hidden;
+  background-image:linear-gradient(135deg,color-mix(in srgb,var(--coach-plan) 7%,transparent),transparent 55%);
+  border-color:color-mix(in srgb,var(--coach-plan) 22%,var(--coach-panel));
+}
 .form {display:grid;gap:21px;padding:22px;grid-template-columns:minmax(0,1fr)}
-.sectionHead>svg,.hint svg {color:var(--coach-ink)}
+.sectionHead>svg {color:var(--coach-ink)}
+.hint svg {color:var(--coach-progress)}
 .control {display:grid;gap:9px}
 .control .line,.selects label {font-weight:740;font-size:var(--coach-text);color:var(--foreground)}
 .control small {text-align:right;font-size:var(--coach-caption);font-weight:580;color:var(--coach-faint)}
@@ -236,11 +261,12 @@
   background:var(--coach-panel);color:var(--coach-faint);border:1px solid var(--coach-line);
   font-weight:680;font-size:var(--coach-label);line-height:1.4;min-height:48px;padding:6px 1px;border-radius:11px;
 }
-.choices button[aria-pressed=true],.prompts button[aria-pressed=true] {background:var(--coach-soft);border-color:color-mix(in srgb,var(--coach-accent) 66%,var(--coach-line));color:var(--coach-ink)}
+.choices button[aria-pressed=true]:not([data-rhythm]) {color:var(--on-primary);background:var(--coach-plan);border-color:transparent}
+.prompts button[aria-pressed=true] {background:var(--coach-soft);border-color:var(--coach-plan);color:var(--coach-ink)}
 /* Keep the planning hue while darkening the selection as the tempo rises. */
-.choices button[data-rhythm=light]  {--tempo-fill:#e9e2ff;--tempo-tone:92% .045}
-.choices button[data-rhythm=normal] {--tempo-fill:#b39af7;--tempo-tone:75% .13}
-.choices button[data-rhythm=deep]   {--tempo-fill:#5633a4;--tempo-tone:44% .16;--tempo-text:#fff}
+.choices button[data-rhythm=light]  {--tempo-fill:color-mix(in srgb,var(--tempo-mid) 36%,white);--tempo-tone:92% .045}
+.choices button[data-rhythm=normal] {--tempo-fill:var(--tempo-mid);--tempo-tone:75% .13}
+.choices button[data-rhythm=deep]   {--tempo-fill:color-mix(in srgb,var(--tempo-mid) 36%,#14132a);--tempo-tone:44% .16;--tempo-text:#fff}
 .choices button[data-rhythm][aria-pressed=true] {
   background:var(--tempo-fill);
   color:var(--tempo-text,#1c192b);
@@ -262,7 +288,7 @@
 .selects span {position:relative;width:100%;min-width:0}
 .selects select {width:100%;height:48px;padding:0 33px 0 39px;cursor:pointer;appearance:none;text-overflow:ellipsis;font-weight:620;font-size:max(1rem,var(--coach-label))}
 .selects svg {position:absolute;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--coach-faint)}
-.selects svg:first-child {left:12px}
+.selects svg:first-child {left:12px;color:var(--coach-plan)}
 .selects svg:last-child {right:10px}
 .remember {display:flex;gap:9px;align-items:center;position:relative;cursor:pointer;color:var(--coach-faint);font-size:var(--coach-caption);line-height:1.5}
 .remember input,.remember span {width:21px;height:21px;flex:none;border-radius:5px}
@@ -312,7 +338,9 @@
 .ask .scene h2 {font-size:calc(clamp(2rem,4cqw,3.125rem) * var(--coach-scale));max-width:68%}
 .conversation {padding:0 clamp(20px,4cqw,44px) 26px;display:grid;position:relative;grid-template-columns:minmax(0,1fr)}
 .conversation form {margin:-25px 0 24px;display:flex;align-items:center;padding:7px;background:var(--coach-panel);border:1px solid var(--coach-line);border-radius:19px;box-shadow:0 5px 16px #13263b0d}
-.conversation form:focus-within {border-color:var(--coach-accent);box-shadow:0 0 0 3px var(--coach-soft)}
+.conversation form:focus-within {
+  border-color:var(--coach-plan);box-shadow:0 0 0 3px color-mix(in srgb,var(--coach-plan) 16%,transparent);
+}
 .conversation form button {min-height:48px;min-width:48px}
 .conversation input {width:100%;padding:10px 12px;font-size:var(--coach-text);min-width:0;color:var(--foreground);background:none;border:0;outline:none}
 .conversation input::placeholder {color:var(--coach-faint)}

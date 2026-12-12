@@ -99,7 +99,7 @@ function Goals({plan,rank,onSettings}:{plan:CoachPlan;rank:number|null;onSetting
     </div>
     {(days!==null||rank)&&<div className={styles.goalMeta}>
       {days!==null&&<span title="Planladığın sınav tarihi"><CalendarDays size={15}/>{days===0?'Sınav günü':days+' gün kaldı'}</span>}
-      {rank&&<span title="Hedef sıralaman"><Trophy size={15}/>İlk {rank.toLocaleString('tr-TR')}</span>}
+      {rank&&<span className={styles.rank} title="Hedef sıralaman"><Trophy size={15}/>İlk {rank.toLocaleString('tr-TR')}</span>}
     </div>}
   </section>;
 }

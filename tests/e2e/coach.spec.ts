@@ -97,14 +97,22 @@ test('the larger reading size stays on this device across coach tabs and reloads
   expect(requests).toHaveLength(0);
 });
 
-for(const appearance of ['light','dark'] as const)test('rose coach distinguishes navigation, goals and plan choices in '+appearance,async({page})=>{
+const coachThemes=(['light','dark'] as const).flatMap(appearance=>
+  (['ocean','rose','plum','pastel',appearance==='light'?'white':'black'] as const).map(theme=>({theme,appearance})));
+
+for(const {theme,appearance} of coachThemes)test(theme+' coach distinguishes navigation, goals and plan choices in '+appearance,async({page})=>{
   await page.setViewportSize({width:1440,height:1000});
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.addInitScript(mode=>localStorage.setItem('yksim-appearance',mode),appearance);
+  // Fixed themes must keep their own base even when the saved mode is the opposite.
+  const savedMode=theme==='white'?'dark':theme==='black'?'light':appearance;
+  await page.addInitScript(({theme,savedMode})=>{
+    localStorage.setItem('yksim-theme',theme);
+    localStorage.setItem('yksim-appearance',savedMode);
+  },{theme,savedMode});
   const state=fixture();
-  state.settings={...state.settings!,theme:'rose',appearance,reduced_motion:false};
+  state.settings={...state.settings!,theme,appearance:savedMode,reduced_motion:false};
   const requests=await open(page,state);
-  await expect(page.locator('html')).toHaveAttribute('data-theme','rose');
+  await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
   await expect(page.locator('html')).toHaveAttribute('data-appearance',appearance);
   const plan=page.getByRole('button',{name:'Bugünkü planım',exact:true});
   const goal=page.getByRole('region',{name:'Günlük hedef'});

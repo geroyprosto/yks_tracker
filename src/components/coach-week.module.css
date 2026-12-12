@@ -1,11 +1,9 @@
-:global([data-theme=rose]) .week {
+.week {
   --coach-accent: var(--coach-progress);
   --coach-ink: var(--coach-progress);
   --coach-soft: color-mix(in srgb, var(--coach-progress) 12%, var(--coach-panel));
   --prior: color-mix(in srgb, var(--coach-plan) 78%, var(--coach-panel));
-}
-.week {
-  --prior: color-mix(in srgb, var(--accent) 74%, var(--coach-panel));
+
   display: grid;
   gap: 18px;
   container: week / inline-size;

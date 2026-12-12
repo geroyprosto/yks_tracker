@@ -118,6 +118,7 @@
 .panel p.evidence { line-height: 1.52; font-variant-numeric: tabular-nums; text-wrap: pretty; }
 .panel p.advice { font-size: var(--coach-text); font-weight: 520; line-height: 1.52; text-wrap: pretty; }
 .actions {
+  --coach-ink: var(--coach-plan);
   margin-top: auto;
   padding-top: 7px;
   gap: 5px clamp(12px, 1.5cqw, 20px);
@@ -130,7 +131,6 @@
   background: var(--coach-accent);
   border-radius: 12px;
 }
-:global([data-theme=rose]) .actions { --coach-ink: var(--coach-plan); }
 @media (hover:hover) and (pointer:fine) {
   .actions .plan:enabled:hover {
     background: var(--primary-strong);

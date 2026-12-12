@@ -38,6 +38,32 @@ async function open(page:Page,state:AppState){
   return requests;
 }
 
+for(const appearance of ['light','dark'] as const)test('coach navigation and plan editor across screen sizes in '+appearance+' mode',async({page})=>{
+  const state=fixture();
+  state.settings={...state.settings!,appearance,theme:appearance==='dark'?'ocean':'white'};
+  await page.setViewportSize({width:390,height:844});
+  const requests=await open(page,state);
+  const panel=page.getByRole('region',{name:'Sıradaki çalışma'});
+  await expect(panel.getByRole('button',{name:/dk başla/})).toBeInViewport({ratio:1});
+  await panel.getByRole('button',{name:'Planı düzenle'}).click();
+  const form=page.getByRole('form',{name:'Planı düzenle'});
+  await expect(form).toBeFocused();
+  await expect(form.getByLabel('Ayırabileceğim dakika')).toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect(form.getByLabel('Ayırabileceğim dakika')).toBeFocused();
+  const tabs=page.getByRole('group',{name:'Koçluk bölümleri'});
+  for(const section of ['Bugünkü planım','7 günlük plan','Haftalık özet','Koça sor']){
+    const tab=tabs.getByRole('button',{name:section,exact:true});
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed','true');
+    for(const width of [320,390,768,1024,1440]){
+      await page.setViewportSize({width,height:844});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth),section+' at '+width+'px').toBeLessThanOrEqual(width);
+    }
+  }
+  expect(requests).toHaveLength(0);
+});
+
 test('coach links to the supporting exam, skips a suggestion, previews linked steps and cancels without writing',async({page})=>{
   const requests=await open(page,fixture());
   const panel=page.getByRole('region',{name:'Sıradaki çalışma'});
@@ -117,6 +143,10 @@ test('local questions adapt the schedule and only the selected focus is submitte
   await page.getByRole('button',{name:'35 dakikalık planı uygula'}).click();
   await expect(page.getByLabel('Ayırabileceğim dakika')).toHaveValue('35');
   await expect(page.getByRole('button',{name:'Hafif',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'7 günlük plan',exact:true}).click();
+  const balance=page.getByRole('region',{name:'7 günlük görev dengesi'});
+  await expect(balance).toContainText('Planında kalan 35 dk');
+  await expect(balance).not.toContainText('Hedefe kalan 35 dk');
   await ask.click();
   await page.getByLabel('Koçuna sor').fill('Deneme sonucu özel cümlem');
   await page.getByRole('button',{name:'Yanıtla'}).click();

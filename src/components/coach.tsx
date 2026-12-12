@@ -1,17 +1,19 @@
 'use client';
 
 import {useMemo, useRef, useState} from 'react';
-import {ArrowRight, CalendarDays, CalendarPlus, ChartNoAxesColumn, ChevronRight, Compass,
-  MessageCircle, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Target} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, BookOpenCheck, CalendarDays, CalendarPlus, ChartNoAxesColumn,
+  CheckCircle2, ChevronRight, Compass, Coffee, GraduationCap, Layers3, ListChecks, MessageCircle,
+  Send, ShieldCheck, Sparkles, Timer, X} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
-import {duration, formatDay, type CommandFn} from '@/lib/ui';
+import {formatDay, type CommandFn} from '@/lib/ui';
 import {answerCoach} from '@/lib/coach-answers';
 import {coachEvidence} from '@/lib/coach-evidence';
 import {coachFocusLabels, type CoachFocus} from '@/lib/coach-focus';
-import {blockFields, blockTask, coachPlan, completedToday, defaults, focusCourses, intentions, parsePreferences, rhythms, signalBlock, weeklyAdditions,
-  type CheckIn, type CoachBlock, type CoachPlan, type Preferences} from '@/lib/coach-plan';
+import {blockFields, blockTask, coachPlan, completedToday, defaults, focusCourses, parsePreferences, signalBlock, weeklyAdditions,
+  type CheckIn, type CoachBlock, type Preferences} from '@/lib/coach-plan';
 import {coachWeek} from '@/lib/coach-week';
 import {useCoachMedicine} from './use-coach-medicine';
+import {CoachDaily} from './coach-daily';
 import {CoachBalance} from './coach-balance';
 import {CoachEvidence} from './coach-evidence';
 import {CoachWeek} from './coach-week';
@@ -27,58 +29,12 @@ type Props={
 };
 type Draft={initial:TaskInput; date:string; block:CoachBlock};
 const tabs=[
-  {id:'daily',label:'Bugünkü planım',icon:Compass},
-  {id:'schedule',label:'7 günlük plan',icon:CalendarDays},
-  {id:'report',label:'Haftalık özet',icon:ChartNoAxesColumn},
-  {id:'ask',label:'Koça sor',icon:MessageCircle},
+  {id:'daily',label:'Bugünkü planım',short:'Bugün',icon:Compass},
+  {id:'schedule',label:'7 günlük plan',short:'7 gün',icon:CalendarDays},
+  {id:'report',label:'Haftalık özet',short:'Özet',icon:ChartNoAxesColumn},
+  {id:'ask',label:'Koça sor',short:'Koça sor',icon:MessageCircle},
 ] as const;
 type View=typeof tabs[number]['id'];
-
-function CheckInForm({courses,plan,allowExam,remembered,canRemember,apply,reset}:{
-  courses:ReturnType<typeof focusCourses>; plan:CoachPlan; allowExam:boolean; remembered:boolean; canRemember:boolean;
-  apply:(preferences:Preferences,minutes:number,remember:boolean,courseId?:string)=>void; reset:()=>void;
-}){
-  const [minutes,setMinutes]=useState(String(plan.available||30));
-  const [courseId,setCourseId]=useState(plan.course?.id??'');
-  const [rhythm,setRhythm]=useState(plan.rhythm);
-  const [focus,setFocus]=useState(plan.focus);
-  const [remember,setRemember]=useState(remembered);
-  return <form className={'card '+styles.form} onSubmit={event=>{
-    event.preventDefault();
-    apply({rhythm,focus},Number(minutes),remember,courseId||undefined);
-  }}>
-    <h2><SlidersHorizontal size={17}/>Planı kendine uyarla</h2>
-    <label className={styles.line}>Şu andan itibaren
-      <span><input type="number" aria-label="Ayırabileceğim dakika" min="1" max="360" required value={minutes}
-        onChange={e=>setMinutes(e.target.value)}/> dk</span>
-    </label>
-    <div className={styles.choices} role="group" aria-label="Hızlı süre seçimi">
-      {[15,30,45,60].map(n=><button type="button" key={n} aria-pressed={minutes===String(n)}
-        onClick={()=>setMinutes(String(n))}>{n} dk</button>)}
-    </div>
-    <div className={styles.line}><span>Tempon</span><small>En fazla {rhythm==='light'?15:rhythm==='deep'?50:plan.typical?.minutes??30} dk / oturum</small></div>
-    <div className={styles.choices} role="group" aria-label="Tempo">
-      {(Object.keys(rhythms) as Preferences['rhythm'][]).map(key=><button type="button" key={key}
-        aria-pressed={rhythm===key} onClick={()=>setRhythm(key)}>{rhythms[key]}</button>)}
-    </div>
-    <label className={styles.line}>Önceliğin
-      <select value={focus} onChange={e=>setFocus(e.target.value as Preferences['focus'])}>
-        {(Object.keys(intentions) as Preferences['focus'][]).filter(key=>allowExam||key!=='exam').map(key=>
-          <option value={key} key={key}>{intentions[key]}</option>)}
-      </select>
-    </label>
-    {courses.length>0&&<label className={styles.line}>Bugünkü ders
-      <select value={courseId} onChange={e=>setCourseId(e.target.value)}>
-        <option value="">Tüm dersler</option>
-        {courses.map(c=><option value={c.id} key={c.id}>{[c.exam,c.name].filter(Boolean).join(' · ')}</option>)}
-      </select>
-    </label>}
-    {canRemember&&<label className={styles.remember}><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>
-      Tempo ve önceliğimi bu cihazda hatırla</label>}
-    <button type="submit" className="button primary">Planı güncelle <ArrowRight size={16}/></button>
-    {(remembered||plan.checkIn)&&<button type="button" className="text-button" onClick={reset}>Tercihleri sıfırla</button>}
-  </form>;
-}
 
 export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,onSettings,onTask,onTopic,onExam,onDay,onAnalysis}:Props){
   const [view,setView]=useState<View>('daily');
@@ -109,11 +65,10 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
     !allowExam && preferred.focus==='exam'?{...preferred,focus:'balance'}:preferred,
     !allowExam && check?.focus==='exam'?{...check,focus:'balance'}:check,signals,skipped),
     [state,today,now,allowExam,preferred,check,signals,skipped]);
-  const {blocks,active,rest,available,daysLeft}=plan;
-  const {balance,remainingMinutes:remaining}=plan;
+  const {active,rest}=plan;
+  const {balance}=plan;
   const additions=useMemo(()=>weeklyAdditions(state,today,plan,balance.days,signals),[state,today,plan,balance,signals]);
   const week=useMemo(()=>coachWeek(state,today,now),[state,today,now]);
-  const first=blocks[0];
   const answer=asked?answerCoach(asked,plan,week,signals,balance.suggestions.length):null;
   const changeView=(next:View|'priorities')=>{
     setView(next==='priorities'?'daily':next);
@@ -121,7 +76,9 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
     requestAnimationFrame(()=>{
       const panel=next==='priorities'?evidence.current:workspace.current;
       panel?.focus({preventScroll:true});
-      panel?.scrollIntoView({block:'start'});
+      if(panel && (next==='priorities' || panel.getBoundingClientRect().top<0)){
+        panel.scrollIntoView({block:'start'});
+      }
     });
   };
   const apply=(prefs:Preferences,minutes:number,remember?:boolean,courseId?:string)=>{
@@ -160,72 +117,34 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
   };
   const duplicate=draft&&blockTask(state,draft.block,today);
   const alreadyDone=draft&&completedToday(state,draft.block,today);
-  const actions=(block:CoachBlock)=><div className={styles.actions}>
-    {canStart&&<button className="button primary" disabled={busy||starting} onClick={()=>void start(block)}>
-      <Play size={15}/>{block.minutes} dk başla</button>}
-    {canPlan&&<button className="button secondary" onClick={()=>preview(block,today)}>
-      {block.task?'Görevi aç':'Göreve dönüştür'}<ChevronRight size={15}/></button>}
-    {block.topicId&&!block.task&&<button className="text-button" onClick={()=>onTopic(block.topicId!)}>Konuyu aç</button>}
-  </div>;
   const reply=useRef<HTMLDivElement>(null);
   const ask=(text:string)=>{
     setAsked(text.trim());setQuestion('');
     requestAnimationFrame(()=>reply.current?.scrollIntoView({block:'nearest'}));
   };
-  const questions=['Bugün ne çalışayım?','20 dakikam var','Yorgunum, nasıl başlayayım?',
-    ...(canPlan?['Yetişmeyen görevlerim var']:[]),...(allowExam?['Denemelerim nasıl?']:[]),'Bu hafta nasıl ilerledim?'];
+  const questions=[{label:'Bugün ne çalışayım?',icon:ListChecks},{label:'20 dakikam var',icon:Timer},{label:'Yorgunum, nasıl başlayayım?',icon:Coffee},
+    ...(canPlan?[{label:'Yetişmeyen görevlerim var',icon:Layers3}]:[]),...(allowExam?[{label:'Denemelerim nasıl?',icon:GraduationCap}]:[]),
+    {label:'Bu hafta nasıl ilerledim?',icon:ChartNoAxesColumn}];
   const focus=view==='report'?'progress':answer?.focus??'priorities';
-  const total=blocks.reduce((sum,item)=>sum+item.minutes,0);
   return <div className={styles.workspace} ref={workspace} tabIndex={-1}>
-    <div className={styles.tabs} role="group" aria-label="Koçluk bölümleri">
-      {tabs.filter(tab=>canPlan||tab.id!=='schedule').map(({id,label,icon:Icon})=>
-        <button type="button" key={id} aria-pressed={view===id} onClick={()=>changeView(id)}><Icon size={17}/>{label}</button>)}
-    </div>
-    {notice&&<p role="status" className={styles.notice}>{notice}</p>}
+    <header className={styles.header}>
+      <div className={styles.identity}>
+        <span className={styles.emblem} aria-hidden="true"><Compass size={24} strokeWidth={1.7}/></span>
+        <div><h1>Koçum</h1><p>{formatDay(today,{weekday:'long',day:'numeric',month:'long'})}</p></div>
+      </div>
+      <div className={styles.tabs} role="group" aria-label="Koçluk bölümleri">
+        {tabs.filter(tab=>canPlan||tab.id!=='schedule').map(({id,label,short,icon:Icon})=>
+          <button type="button" key={id} aria-label={label} aria-pressed={view===id} onClick={()=>changeView(id)}>
+            <Icon size={17}/><span>{label}</span><span>{short}</span></button>)}
+      </div>
+    </header>
+    {notice&&<div role="status" className={styles.notice}><CheckCircle2 size={17}/>{notice}<button type="button" aria-label="Bildirimi kapat" onClick={()=>setNotice('')}><X size={16}/></button></div>}
     {view==='daily'&&<>
-      <div className={styles.daily}>
-        <section className={'card '+styles.hero} aria-label="Sıradaki çalışma">
-          <header className={styles.line}><p className="eyebrow">{rest?'DİNLENME GÜNÜ':active?'AÇIK OTURUM':'ŞİMDİ'}</p>
-            <span>{formatDay(today,{weekday:'long',day:'numeric',month:'long'})}</span></header>
-          {active?<><h2>{active.title}</h2><p>{active.status==='paused'?'Sayacın duraklatıldı.':'Sayacın çalışıyor.'} Oturumu kaydettiğinde önerilerin yenilenecek.</p>
-            <button className="button primary" onClick={openTimer}>Sayaca dön <ArrowRight size={16}/></button></>
-          :rest?<><h2>Bugünü dinlenmeye ayırdın.</h2><p>Bugün için yeni çalışma önermiyorum. Hazır olduğunda haftanı gözden geçirebilirsin.</p>
-            <button className="button secondary" onClick={()=>changeView('report')}>Haftama göz at</button></>
-          :first?<><div className={styles.title}><h2>{first.title}</h2><span>{first.minutes} dk</span></div>
-            <p>{first.reason}</p>
-            <ol className={styles.steps}>{first.steps.map((step,i)=><li key={i}>{step}</li>)}</ol>
-            {actions(first)}
-            <div className={styles.line}>
-              <small>{total} dk öneri · {available} dk uygun süre</small>
-              <button type="button" className="text-button" onClick={()=>setSkipped([...skipped,first.key])}>
-                <RefreshCw size={14}/>Başka öneri</button>
-            </div></>
-          :<><h2>{!available?(plan.checkIn?'Ayırdığın süre tamamlandı.':plan.target?'Günlük süre hedefine ulaştın.':'Bugün için süre hedefin yok.'):'Şu an için başka önerim yok.'}</h2>
-            <p>{skipped.length?'Atladığın önerileri geri alabilir veya önceliğini değiştirebilirsin.':'Ara verebilir, haftanı inceleyebilir veya ayırabileceğin süreyi değiştirebilirsin.'}</p>
-            <button className="button secondary" onClick={()=>changeView('report')}>Haftamı değerlendir</button></>}
-          {skipped.length>0&&<button className="text-button" onClick={()=>setSkipped([])}>Atladıklarımı geri getir ({skipped.length})</button>}
-        </section>
-        {!rest&&!active?<CheckInForm key={JSON.stringify([plan.checkIn,remembered,plan.available,allowExam])}
-          courses={courses} plan={plan} canRemember={Boolean(key)} remembered={Boolean(remembered)} apply={apply} reset={reset} allowExam={allowExam}/>
-          :<CoachWeekShortcut seconds={week.seconds} activeDays={week.activeDays} onOpen={()=>changeView('report')}/>}
-      </div>
-      {(rest||active)&&remembered&&<button type="button" className="text-button" onClick={reset}>Tercihleri sıfırla</button>}
-      <div className={styles.goals}>
-        <Target size={19}/><div><strong>{plan.done?duration(plan.done)+' çalıştın':'Bugün'}{plan.target?' · '+duration(plan.target*60)+' hedef':''}
-          {yks&&state.settings?.target_rank?' · İlk '+state.settings.target_rank.toLocaleString('tr-TR'):''}
-          {daysLeft!==null&&daysLeft>=0?' · Planladığın sınava '+daysLeft+' gün':''}</strong>
-          <p>{plan.checkIn?'Kalan süreye yeni kayıtların yansır. ':''}
-          {plan.rhythm==='normal'&&plan.typical?'Son 28 günde '+plan.typical.count+' oturumun ortanca süresine göre en fazla '+plan.limit+' dakikalık çalışmalar öneriyorum.':
-            'Çalışma aralarındaki molalar net süreye dahil değil.'}</p></div>
-        <button className="text-button" onClick={onSettings}>Hedeflerim <ChevronRight size={15}/></button>
-      </div>
-      {blocks.length>1&&<section className={'card '+styles.list} aria-label="Sonraki adımlar">
-        <h2>Ardından</h2><p>Kısa bir moladan sonra devam edebilirsin. Yeni kayıtların geldikçe sıra değişebilir.</p>
-        {blocks.slice(1).map((block,i)=><details key={block.key}>
-          <summary><span>{i+2}</span><strong>{block.title}</strong><small>{block.minutes} dk</small><ChevronRight size={16}/></summary>
-          <p>{block.reason} {block.steps[0]}</p>{actions(block)}
-        </details>)}
-      </section>}
+      <CoachDaily plan={plan} rank={yks?state.settings?.target_rank??null:null} courses={courses} allowExam={allowExam}
+        remembered={Boolean(remembered)} canRemember={Boolean(key)} apply={apply} reset={reset} canStart={canStart} canPlan={canPlan}
+        disabled={busy||starting} skipped={skipped.length} openTimer={openTimer} onSettings={onSettings} onTopic={onTopic}
+        onReport={()=>changeView('report')} onStart={block=>void start(block)} onPlan={block=>preview(block,today)}
+        skip={block=>setSkipped([...skipped,block.key])} undo={()=>setSkipped([])} weeklySeconds={week.seconds} activeDays={week.activeDays}/>
       <div ref={evidence} tabIndex={-1} className={styles.evidence}>
         <CoachEvidence signals={signals} onTopic={onTopic} onExam={onExam} canPlan={canPlan} onPlan={signal=>{
           const addition=additions.find(entry=>entry.block.key===signal.key);
@@ -250,41 +169,56 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
         <CalendarDays size={18}/>Görevlerini dengelemek için {balance.suggestions.length} öneri var <ChevronRight size={16}/></button>}
     </>}
     {view==='schedule'&&canPlan&&<>
-      <CoachBalance state={state} today={today} remainingMinutes={remaining} command={command} busy={busy} onTask={onTask}/>
-      <section className={'card '+styles.list} aria-label="Haftalık çalışma önerileri">
-        <h2>Uygun günlere öneriler</h2>
-        <p>{additions.length?'Günlük hedefine sığan tekrar ve alıştırmalar. İstediğini düzenleyip kaydedebilirsin.':
-          'Mevcut görevlerin ve süre hedeflerine göre bu hafta için ek bir önerim yok.'}</p>
+      <CoachBalance state={state} today={today} plan={plan} command={command} busy={busy} onTask={onTask}/>
+      <section className={styles.list} aria-label="Haftalık çalışma önerileri">
+        <header className={styles.line}>
+          <div className={styles.sectionHead}><BookOpenCheck size={19}/><h2>Uygun günlere öneriler</h2></div>
+          <button className={styles.link} onClick={onSettings}>Günlük hedeflerim <ArrowUpRight size={16}/></button>
+        </header>
+        <p>{additions.length?'Hedefine sığan çalışmaları seçip planına ekleyebilirsin.':
+          'Görevlerine ve süre hedeflerine göre bu hafta için ek bir önerim yok.'}</p>
         {additions.map(({block,date})=><div className={styles.suggestion} key={block.key}>
-          <div><small>{formatDay(date)} · {block.minutes} dk</small><h3>{block.title}</h3><p>{block.reason}</p></div>
-          <button className="button secondary" onClick={()=>preview(block,date)}><CalendarPlus size={16}/>Planla</button>
+          <div className={styles.date}><strong>{Number(date.slice(-2))}</strong>{formatDay(date,{month:'short'})}</div>
+          <div><small>{formatDay(date,{weekday:'long'})} · {block.minutes} dk</small><h3>{block.title}</h3><p>{block.reason}</p></div>
+          <button className={styles.secondary} onClick={()=>preview(block,date)}><CalendarPlus size={16}/>Planla</button>
         </div>)}
-        <button className="text-button" onClick={onSettings}>Günlük hedeflerimi düzenle <ChevronRight size={15}/></button>
       </section>
     </>}
     {view==='report'&&<CoachWeek report={week} onDay={week.enabled.statistics?onDay:undefined}/>}
-    {view==='ask'&&<section className={'card '+styles.ask} aria-label="Koça sor">
-      <h2>Nasıl yardımcı olayım?</h2>
-      <p>Hızlı yanıtları çalışma kayıtlarından bu cihazda hazırlıyorum. Yazdıklarını kaydetmiyorum ve yapay zekâya göndermiyorum.</p>
-      <div className={styles.prompts}>{questions.map(label=><button key={label} type="button" aria-pressed={asked===label}
-        onClick={()=>{ask(label);}}>{label}</button>)}</div>
-      <form onSubmit={event=>{event.preventDefault();if(question.trim()){ask(question);}}}>
-        <input aria-label="Koçuna sor" type="text" autoComplete="off" maxLength={240} required value={question} onChange={e=>setQuestion(e.target.value)}
-          placeholder="Örneğin 40 dakikam var"/>
-        <button type="submit" className="button primary" disabled={!question.trim()} aria-label="Yanıtla"><Send size={17}/></button>
-      </form>
-      <div role="status" ref={reply} className={styles.response}>{answer&&<div className={styles.reply}>
-        <strong>{asked}</strong><p>{answer.message}</p>
-        {answer.change?<button className="button secondary" onClick={()=>apply(answer.change!,answer.change!.minutes,undefined,plan.course?.id)}>{answer.change.minutes} dakikalık planı uygula</button>:
-          <button className="button secondary" onClick={()=>changeView(answer.view)}>{({daily:'Planıma dön',report:'Haftamı incele',priorities:'Önceliklerime bak',schedule:'7 günlük planı incele'})[answer.view]}
-          <ArrowRight size={15}/></button>}
-      </div>}</div>
+    {view==='ask'&&<section className={styles.ask} aria-label="Koça sor">
+      <div className={styles.scene}>
+        <div className={styles.kicker}><MessageCircle size={16}/>Koça sor</div>
+        <h2>Bugün neye ihtiyacın var?</h2>
+        <p>Vaktini, çalışmak istediğin dersi ya da nasıl hissettiğini yaz.</p>
+      </div>
+      <div className={styles.conversation}>
+        <form onSubmit={event=>{event.preventDefault();if(question.trim())ask(question);}}>
+          <input aria-label="Koçuna sor" type="text" autoComplete="off" maxLength={240} required value={question}
+            onChange={e=>setQuestion(e.target.value)} placeholder="Örneğin 40 dakikam var"/>
+          <button type="submit" className={styles.primary} disabled={!question.trim()} aria-label="Yanıtla"><Send size={18}/></button>
+        </form>
+        <div role="status" ref={reply} className={styles.response}>{answer&&<>
+          <div className={styles.question}>{asked}</div>
+          <div className={styles.reply}>
+            <span className={styles.emblem}><Compass size={20}/></span>
+            <div><strong>Koçum</strong><p>{answer.message}</p>
+              {answer.change?<button className={styles.primary} onClick={()=>apply(answer.change!,answer.change!.minutes,undefined,plan.course?.id)}>{answer.change.minutes} dakikalık planı uygula<ArrowRight size={16}/></button>:
+                <button className={styles.secondary} onClick={()=>changeView(answer.view)}>{({daily:'Planıma dön',report:'Haftamı incele',priorities:'Önceliklerime bak',schedule:'7 günlük planı incele'})[answer.view]}
+                  <ArrowRight size={15}/></button>}
+            </div>
+          </div>
+        </>}</div>
+        <h3>{answer?'Başka bir soru seç':'Sık sorulanlar'}</h3>
+        <div className={styles.prompts}>{questions.map(({label,icon:Icon})=><button key={label} type="button" aria-pressed={asked===label}
+          onClick={()=>ask(label)}><Icon size={18}/><span>{label}</span><ArrowUpRight size={15}/></button>)}</div>
+        <p className={styles.privacy}><ShieldCheck size={16}/>Hızlı yanıtlar bu cihazda hazırlanır. Yazdıkların kaydedilmez ve yapay zekâya gönderilmez.</p>
+      </div>
     </section>}
     {(view==='report'||view==='ask')&&<section className={styles.ai}>
-      <Sparkles size={20}/><div><h2>Yapay zekâ ile daha ayrıntılı incele</h2>
+      <span><Sparkles size={23}/></span><div><h2>Yapay zekâ raporu</h2>
         <p>{coachFocusLabels[focus]}</p>
-        <small>Analiz ekranında dönemi ve soruyu seçebilirsin. Rapor oluşturduğunda aylık hakkından kullanılır.</small></div>
-      <button className="button secondary" onClick={()=>onAnalysis(focus)}>Rapor ayarlarını aç <ChevronRight size={16}/></button>
+        <small>Raporu oluşturduğunda aylık hakkından bir kullanım düşer.</small></div>
+      <button className={styles.secondary} onClick={()=>onAnalysis(focus)}>Rapor ayarlarını aç <ChevronRight size={16}/></button>
     </section>}
     {draft&&canPlan&&<Modal title="Öneriyi göreve dönüştür" onClose={()=>setDraft(null)}>
       {alreadyDone?<p role="status">Bu çalışmayı bugün tamamladın. Önerilerini yeniden inceleyebilirsin.</p>:
@@ -301,10 +235,4 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
           }}/>}
     </Modal>}
   </div>;
-}
-
-function CoachWeekShortcut({seconds,activeDays,onOpen}:{seconds:number;activeDays:number;onOpen:()=>void}){
-  return <section className={'card '+styles.form}><h2><CalendarDays size={17}/>Son 7 gün</h2>
-    <p>{activeDays?activeDays+' gün · '+duration(seconds)+' çalışma':'Henüz çalışma süresi kaydı yok.'}</p>
-    <button className="text-button" onClick={onOpen}>Haftalık özeti aç <ArrowRight size={15}/></button></section>;
 }

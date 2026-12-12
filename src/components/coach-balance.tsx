@@ -1,8 +1,11 @@
 'use client';
 
 import {useRef, useState} from 'react';
-import {ArrowRight, ArrowUpRight, Moon} from 'lucide-react';
-import {balanceMovePayload, coachBalance, type BalanceDay, type BalanceSuggestion} from '@/lib/coach-balance';
+import {
+  ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Clock3, Info, Moon, MoveRight, ShieldCheck,
+} from 'lucide-react';
+import {balanceMovePayload, type BalanceDay, type BalanceSuggestion} from '@/lib/coach-balance';
+import type {CoachPlan} from '@/lib/coach-plan';
 import type {AppState} from '@/lib/domain/types';
 import {planDuration} from '@/lib/task-week';
 import {formatDay, type CommandFn} from '@/lib/ui';
@@ -10,7 +13,7 @@ import {Modal} from './modal';
 import styles from './coach-balance.module.css';
 
 type Props = {
-  state: AppState; today: string; remainingMinutes: number | null;
+  state: AppState; today: string; plan: Pick<CoachPlan,'balance'|'remainingMinutes'|'left'>;
   command: CommandFn; busy: boolean; onTask: (id:string) => void;
 };
 const shortDate = (date:string) => formatDay(date,{day:'numeric',month:'short'});
@@ -25,37 +28,120 @@ function dayStatus(day:BalanceDay) {
   return free ? planDuration(free) + ' boşluk' : 'Süre hedefi dolu';
 }
 
+const overTarget = (day:BalanceDay) => day.capacity !== null && day.minutes > day.capacity;
+
+function DayBar({day,max,targetsOnly}: {day:BalanceDay; max:number; targetsOnly:boolean}) {
+  const capacity = day.capacity ?? 0;
+  const height = (minutes:number) => 100 * minutes / max + '%';
+  const label = targetsOnly ? day.capacity : day.unknown && !day.minutes ? null : day.minutes;
+  return <>
+    <span className={styles.plot} aria-hidden="true">
+      {capacity > 0 && <span className={styles.target} style={{height:height(capacity)}}/>}
+      {day.minutes > 0 && <span className={styles.load} style={{height:height(day.minutes)}}>
+        {overTarget(day) && <span style={{height:100 * (day.minutes - capacity) / day.minutes + '%'}}/>}
+      </span>}
+      {capacity > 0 && <span className={styles.mark} style={{bottom:height(capacity)}}/>}
+      {!capacity && !day.minutes && (day.rest ? <Moon size={17}/> : <span className={styles.base}/>)}
+    </span>
+    <span className={styles.value}>
+      {day.rest && !day.minutes ? '–' : label ?? '–'}
+      {!targetsOnly && day.unknown > 0 && day.minutes > 0 && '+'}
+    </span>
+  </>;
+}
+
+function SelectedDay({day,today,limited,onTask}: {day:BalanceDay; today:string; limited:boolean; onTask:Props['onTask']}) {
+  const isToday = day.date === today;
+  const planned = day.unknown && !day.minutes ? 'Kalan süre belirsiz' :
+    (day.unknown ? 'En az ' : '') + planDuration(day.minutes) + ' planlandı';
+  const customTime = isToday && limited;
+  const goal = day.capacity !== null && !day.rest
+    ? (customTime ? 'Planında kalan ' : isToday ? 'Hedefe kalan ' : 'Hedef ') + planDuration(day.capacity) : null;
+  const status = !day.count && goal ? goal : dayStatus(day);
+  const empty = isToday && !day.rest && day.target && day.capacity !== null && day.target > day.capacity
+    ? (day.capacity || customTime ? 'Günlük hedefin ' + planDuration(day.target) : 'Süre hedefine ulaştın') + ' · Açık görev yok'
+    : 'Bu tarihte açık görevin yok.';
+  return <div className={styles.day} aria-live="polite" data-over={overTarget(day)}>
+    <div className={styles.dayHeading}>
+      <div>
+        <strong>{isToday && 'Bugün · '}{formatDay(day.date)}</strong>
+        <p>{day.count
+          ? [day.count + ' açık görev', planned, goal].filter(Boolean).join(' · ')
+          : empty}</p>
+        {day.unknown > 0 && day.minutes > 0 && <p>{day.unknown} görevin kalan süresi belirsiz.</p>}
+      </div>
+      <span className={styles.status}>
+        {day.rest ? <Moon size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}
+        {status}
+      </span>
+    </div>
+    {day.count > 0 && <details key={day.date}>
+      <summary>Günün görevlerini gör <ChevronDown size={16} aria-hidden="true"/></summary>
+      {day.items.map(({task,minutes}) => <button key={task.id} type="button" className={styles.link} onClick={() => onTask(task.id)}>
+        <span>{task.title}</span><small>{minutes ? planDuration(minutes) : 'Süre belirsiz'}</small><ArrowUpRight size={16} aria-hidden="true"/>
+      </button>)}
+    </details>}
+  </div>;
+}
+
+function MoveDates({item}: {item:BalanceSuggestion}) {
+  return <div className={styles.dates}>
+    <time dateTime={item.task.plan_date}>{shortDate(item.task.plan_date)}</time>
+    <MoveRight size={20} aria-label="yerine"/>
+    <time dateTime={item.date}>{shortDate(item.date)}</time>
+  </div>;
+}
+
 function MovePreview({item}: {item: BalanceSuggestion}) {
   const {task, source, destination, minutes} = item;
+  const max = Math.max(source.minutes,destination.minutes + minutes);
   return <div className={styles.preview}>
     <strong>{task.title}</strong>
-    <p>{formatDay(task.plan_date)} → {formatDay(destination.date)}</p>
+    <div className={styles.route}>
+      <time dateTime={task.plan_date}>{formatDay(task.plan_date)}</time>
+      <ArrowRight size={19} aria-label="yerine"/>
+      <time dateTime={destination.date}>{formatDay(destination.date)}</time>
+    </div>
     <p>{item.reason}</p>
     {source.date !== destination.date && source.date !== task.plan_date &&
       <p>Önceki günden kalan bu görev bugünün toplamına dahil.</p>}
     {source.date === destination.date
       ? <p>Bu görev zaten bugünün yüküne dahil. Tarihi güncellenirken toplam süre değişmez.</p>
       : <div className={styles.changes}>
-        {[source,destination].map(day => <div key={day.date}>
-          <span>{shortDate(day.date)}</span>
-          <strong>{planDuration(day.minutes)} → {planDuration(day.minutes + (day === source ? -minutes : minutes))}</strong>
-        </div>)}
+        {[source,destination].map(day => {
+          const after = day.minutes + (day === source ? -minutes : minutes);
+          return <div key={day.date}>
+            <div className={styles.changeLabel}>
+              <span>{shortDate(day.date)}</span>
+              <strong>{planDuration(day.minutes)} → {planDuration(after)}</strong>
+            </div>
+            <div className={styles.track} aria-hidden="true">
+              <span style={{width:100 * day.minutes / max + '%'}}/>
+              <span style={{width:100 * after / max + '%'}}/>
+            </div>
+          </div>;
+        })}
       </div>}
-    <p>Görev yeni günün sonuna eklenir. Önceliğin, tamamladığın adımlar ve çalışma kayıtların korunur.</p>
+    <p className={styles.preserve}><ShieldCheck size={19} aria-hidden="true"/>
+      Görev yeni günün sonuna eklenir. Önceliğin, tamamladığın adımlar ve çalışma kayıtların korunur.</p>
   </div>;
 }
 
-export function CoachBalance({state,today,remainingMinutes,command,busy,onTask}:Props) {
+export function CoachBalance({state,today,plan,command,busy,onTask}:Props) {
   const [date,setDate] = useState(today);
   const [review,setReview] = useState<BalanceSuggestion | null>(null);
   const [expanded,setExpanded] = useState(false);
   const [sending,setSending] = useState(false);
   const [error,setError] = useState('');
   const submitting = useRef(false);
-  const {days,suggestions} = coachBalance(state,today,remainingMinutes);
+  const dates = useRef<Array<HTMLButtonElement | null>>([]);
+  const {balance:{days,suggestions},remainingMinutes} = plan;
+  const limited = remainingMinutes !== plan.left;
   if (!days.length) return null;
   const selected = days.find(day => day.date === date) ?? days[0];
-  const max = Math.max(1,...days.map(day => Math.max(day.minutes,day.capacity ?? 0)));
+  const max = Math.max(...days.map(day => Math.max(day.minutes,day.capacity ?? 0)));
+  const hasTarget = days.some(day => day.capacity !== null && day.capacity > 0);
+  const overflow = days.some(overTarget);
   const count = days.reduce((sum,day) => sum + day.count,0);
   const stale = review && !suggestions.some(item => item.reviewKey === review.reviewKey);
   const close = () => {if (!submitting.current) {setReview(null); setError('');}};
@@ -75,67 +161,66 @@ export function CoachBalance({state,today,remainingMinutes,command,busy,onTask}:
     finally { submitting.current = false; setSending(false); }
   };
 
-  return <section className={'card ' + styles.balance} aria-label="7 günlük görev dengesi">
-    <header className={styles.line}>
-      <h2>7 günlük görev dengesi</h2>
-      <span>{shortDate(today)} – {shortDate(days[6].date)}</span>
+  return <section className={styles.balance} aria-label="7 günlük görev dengesi">
+    <header className={styles.heading}>
+      <div>
+        <h2>7 günlük görev dengesi</h2>
+        <p><CalendarDays size={15} aria-hidden="true"/>{shortDate(today)} – {shortDate(days[6].date)}
+          {count > 0 && ' · ' + count + ' açık görev'}
+        </p>
+      </div>
+      {max > 0 && <div className={styles.legend}>
+        {count > 0 && <span className={styles.plannedKey}>Görev süresi (dk)</span>}
+        {hasTarget && <span className={styles.targetKey}>Süre hedefi{!count && ' (dk)'}</span>}
+        {overflow && <span className={styles.overKey}>Hedef aşımı</span>}
+      </div>}
     </header>
-    {!count ? <p>Önümüzdeki yedi güne ait açık görevin yok.</p> : <>
-      <div className={styles.legend}>
-        <span>Tahmini görev süresi (dk)</span><span>Günlük süre hedefi</span>
-      </div>
-      <div className={styles.week} role="group" aria-label="Günlük görev yükü">
-        {days.map(day => <button type="button" key={day.date} onClick={() => setDate(day.date)}
-          aria-label={[formatDay(day.date),day.count + ' açık görev',planDuration(day.minutes),dayStatus(day)].join(' · ')}
-          aria-current={day.date === today ? 'date' : undefined} aria-pressed={selected === day}
-          data-over={day.capacity !== null && day.minutes > day.capacity}>
-          <span>{day.unknown && !day.minutes ? '–' : day.minutes}</span>
-          <span className={styles.bar} aria-hidden="true">
-            {day.minutes > 0 && <i style={{height:(100 * day.minutes / max) + '%'}}/>}
-            {day.capacity !== null && !day.rest && <b style={{bottom:(100 * day.capacity / max) + '%'}}/>}
-            {day.rest && <Moon size={14}/>}
-          </span>
-          <span>{formatDay(day.date,{weekday:'short'})}</span>
-          <strong>{Number(day.date.slice(-2))}</strong>
-        </button>)}
-      </div>
-      <div className={styles.day} aria-live="polite">
-        <div className={styles.line}>
-          <strong>{selected.date === today ? 'Bugün' : shortDate(selected.date)} · {selected.count} açık görev</strong>
-          <span>{dayStatus(selected)}</span>
-        </div>
-        <p>{selected.unknown && !selected.minutes ? 'Kalan süre belirsiz' :
-          (selected.unknown ? 'En az ' : '') + planDuration(selected.minutes) + ' planlandı'}
-          {selected.capacity !== null && !selected.rest && <> · {selected.date === today ? 'Hedefe kalan' : 'Hedef'} {planDuration(selected.capacity)}</>}
-          {selected.unknown > 0 && selected.minutes > 0 && <> · {selected.unknown} görevin kalan süresi belirsiz</>}</p>
-        {selected.count > 0 && <details key={selected.date}>
-          <summary>Günün görevlerini gör</summary>
-          {selected.items.map(({task,minutes}) => <button key={task.id} type="button" className={styles.link} onClick={() => onTask(task.id)}>
-            <span>{task.title}</span><small>{minutes ? planDuration(minutes) : 'Süre belirsiz'}</small><ArrowUpRight size={15}/>
-          </button>)}
-        </details>}
-      </div>
-      {suggestions.length ? <>
-        <h3>Taşıma önerileri</h3>
-        {suggestions.slice(0,expanded ? suggestions.length : 3).map(item => <article key={item.task.id} className={styles.move}>
+    <div role="group" aria-label="Günlük görev yükü" className={styles.week}>
+      {days.map((day,index) => <button type="button" key={day.date} onClick={() => setDate(day.date)}
+        ref={button => {dates.current[index] = button;}}
+        onKeyDown={event => {
+          const next = event.key === 'ArrowRight' ? index + 1 : event.key === 'ArrowLeft' ? index - 1 :
+            event.key === 'Home' ? 0 : event.key === 'End' ? days.length - 1 : null;
+          if (next === null) return;
+          event.preventDefault();
+          const target = (next + days.length) % days.length;
+          setDate(days[target].date);
+          dates.current[target]?.focus();
+        }}
+        aria-label={[formatDay(day.date),day.count + ' açık görev',planDuration(day.minutes),dayStatus(day)].join(' · ')}
+        aria-current={day.date === today ? 'date' : undefined} aria-pressed={selected === day}
+        data-over={overTarget(day)}>
+        <span className={styles.weekday}>{formatDay(day.date,{weekday:'short'})}</span>
+        <strong>{Number(day.date.slice(-2))}</strong>
+        {max > 0 ? <DayBar day={day} max={max} targetsOnly={!count}/> :
+          day.rest && <Moon size={15} aria-hidden="true"/>}
+      </button>)}
+    </div>
+    <SelectedDay day={selected} today={today} limited={limited} onTask={onTask}/>
+    {suggestions.length ? <div className={styles.suggestions}>
+      <h3>Taşıma önerileri <span>{suggestions.length}</span></h3>
+      {suggestions.slice(0,expanded ? suggestions.length : 3).map(item => <article key={item.task.id} className={styles.move}>
+        <div>
           <button type="button" className={styles.link} onClick={() => onTask(item.task.id)}>
-            <span>{item.task.title}</span><ArrowUpRight size={15}/>
+            <span>{item.task.title}</span><ArrowUpRight size={16} aria-hidden="true"/>
           </button>
-          <p>{priorities[item.task.priority]} · {planDuration(item.minutes)}</p>
-          <p>{item.reason}</p>
-          <div className={styles.line}>
-            <strong className={styles.dates}>{shortDate(item.task.plan_date)} <ArrowRight size={15}/> {shortDate(item.date)}</strong>
-            <button type="button" className="button secondary small" disabled={busy || sending}
-              onClick={() => {setReview(item); setError('');}}>Taşımayı incele</button>
-          </div>
-        </article>)}
-        {suggestions.length > 3 && <button type="button" className="text-button" aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}>{expanded ? 'Daha az göster' : 'Tüm önerileri gör (' + suggestions.length + ')'}</button>}
-      </> : <p>{days.some(day => day.capacity !== null && day.minutes > day.capacity)
+          <small>{priorities[item.task.priority]} · {planDuration(item.minutes)}</small>
+        </div>
+        <MoveDates item={item}/>
+        <p>{item.reason}</p>
+        <button type="button" className={styles.inspect} disabled={busy || sending}
+          onClick={() => {setReview(item); setError('');}}>Taşımayı incele <ArrowRight size={16} aria-hidden="true"/></button>
+      </article>)}
+      {suggestions.length > 3 && <button type="button" className={styles.more} aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>{expanded ? 'Daha az göster' : 'Tüm önerileri gör (' + suggestions.length + ')'}
+        <ChevronDown size={16} aria-hidden="true"/></button>}
+    </div> : count > 0 && <p className={styles.empty}>
+      {overflow ? <Info size={17} aria-hidden="true"/> : <Check size={17} aria-hidden="true"/>}
+      {overflow
         ? 'Yoğun günler için uygun bir taşıma bulamadım. Günlerin görevlerini açıp süreleri kontrol edebilirsin.'
-        : 'Şu an taşıma önerisi yok.'}</p>}
-      <p className={styles.note}>Süreler açık adımlara ve görevle bağlantılı sayaçlara göre tahmin edilir. Bugün için sadece hedefe kalan süre kullanılır.</p>
-    </>}
+        : 'Şu an taşıma önerisi yok.'}
+    </p>}
+    {count > 0 && <p className={styles.note}>Süreler açık adımlara ve görevle bağlantılı sayaçlara göre tahmin edilir. {limited ? 'Bugün için planına ayırdığın süre kullanılır.' : 'Bugün için sadece hedefe kalan süre kullanılır.'}</p>}
     {review && <Modal title="Görevi başka güne taşı" onClose={close}>
       <MovePreview item={review}/>
       {(stale || error) && !sending && <p className="error-text" role="alert">

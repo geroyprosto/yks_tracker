@@ -318,3 +318,24 @@
 :root[data-theme=pastel]{--feature-glow:#f6bcba;--feature-mid:#925047;--feature-base:#764138;--feature-end:#3d2927}
 :root[data-theme=white]{--feature-glow:#85ccbd;--feature-mid:#306e60;--feature-base:#285b50;--feature-end:#183b34}
 :root[data-theme=black]{--feature-glow:#eac68e;--feature-mid:#77582f;--feature-base:#574327;--feature-end:#282723}
+
+/* Both coach cards share the same sky and reuse the planet's cloud texture as
+   luminance. The middle band bridges each theme's two rim lights. */
+:root {
+  --orbit-band:#1476ca;
+  --orbit-night:color-mix(in srgb,var(--feature-end) 42%,#050817);
+  --orbit-sky:color-mix(in srgb,var(--feature-base) 39%,#0a1223);
+  --orbit-light:color-mix(in srgb,var(--ring-1) 65%,white);
+  --orbit-accent:color-mix(in srgb,var(--ring-2) 76%,white);
+  --orbit-planet:
+    url('/coach-planet.webp') center / cover no-repeat,
+    linear-gradient(145deg,var(--ring-1) 17%,var(--orbit-band) 50%,var(--ring-2) 95%);
+}
+:root[data-theme=rose] {--orbit-band:#db3575}
+:root[data-theme=plum] {--orbit-band:#9439db}
+:root[data-theme=pastel] {--orbit-band:#be86dc}
+:root[data-theme=white] {--orbit-band:#6ab1ad}
+:root[data-theme=black] {--orbit-band:#c37528;--orbit-sky:#151619;--orbit-night:#070809}
+:root[data-appearance=light] {
+  --orbit-sky:color-mix(in srgb,var(--feature-base) 56%,#141c30);
+}

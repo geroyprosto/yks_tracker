@@ -372,3 +372,46 @@ test('coach orbit respects motion and display preferences without blocking the s
   await expect(orbit).toBeHidden();
   expect(requests).toHaveLength(0);
 });
+
+test('coach orbit changes palette across all themes without restarting or resuming motion',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference',forcedColors:'none'});
+  const state=fixture();
+  state.settings!.reduced_motion=false;
+  const requests=await open(page,state);
+  const session=page.getByRole('region',{name:'Sıradaki çalışma'});
+  const orbit=session.locator('[data-coach-orbit]');
+  await expect(orbit).toBeVisible();
+  const samples=await orbit.evaluate(async(node,modes)=>{
+    const animations=node.getAnimations({subtree:true}).filter(a=>a instanceof CSSAnimation);
+    await Promise.all(animations.map(a=>a.ready));
+    const starts=animations.map(a=>a.startTime);
+    const results=[];
+    for(const mode of modes){
+      Object.assign(document.documentElement.dataset,mode);
+      await new Promise<number>(requestAnimationFrame);
+      const current=node.getAnimations({subtree:true});
+      results.push({...mode,
+        uninterrupted:animations.length>0&&animations.every((a,i)=>current.includes(a)&&a.startTime===starts[i]&&a.playState==='running'),
+        rings:Array.from(node.querySelectorAll('linearGradient stop'),el=>getComputedStyle(el).stopColor).join(),
+        moons:Array.from(node.querySelectorAll('[data-orbit-moon]'),el=>getComputedStyle(el).color).join(),
+        planet:getComputedStyle(node.querySelector('[data-orbit-planet]')!).backgroundImage,
+      });
+    }
+    return results;
+  },coachThemes);
+  for(const sample of samples)expect(sample.uninterrupted,sample.theme+' '+sample.appearance).toBe(true);
+  for(const mode of ['light','dark']){
+    const six=samples.filter(s=>s.appearance===mode||s.theme==='white'||s.theme==='black');
+    for(const part of ['rings','moons','planet'] as const)expect(new Set(six.map(s=>s[part])).size,mode+' '+part).toBe(6);
+  }
+  const paused=()=>orbit.evaluate(node=>{
+    const animations=node.getAnimations({subtree:true}).filter(a=>a instanceof CSSAnimation);
+    return animations.length>0&&animations.every(a=>a.playState==='paused');
+  });
+  await session.getByRole('button',{name:'Animasyonu duraklat'}).click();
+  await expect.poll(paused).toBe(true);
+  await page.evaluate(()=>{Object.assign(document.documentElement.dataset,{theme:'rose',appearance:'light'});});
+  await expect(session.getByRole('button',{name:'Animasyonu oynat'})).toBeVisible();
+  await expect.poll(paused).toBe(true);
+  expect(requests).toHaveLength(0);
+});

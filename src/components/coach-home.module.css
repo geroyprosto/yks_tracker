@@ -14,17 +14,33 @@
   border: 1px solid #ffffff38;
   border-radius: 18px;
   background:
-    linear-gradient(90deg,#0d2039 3%,#0d2039ed 35%,#0d20396b 73%,#0d203945),
-    url('/coach-planet.webp') 71% 25% / 144px auto no-repeat,
-    radial-gradient(ellipse at 70% 110%,#745fe4a1,transparent 55%),
-    url('/coach-stars.svg') center / 380px auto #0a1631;
+    radial-gradient(ellipse at 70% 110%,color-mix(in srgb,var(--orbit-band) 64%,transparent),transparent 55%),
+    url('/coach-stars.svg') center / 380px auto var(--orbit-night);
   box-shadow: 0 3px 9px #071d3114;
   color: white;
   text-align: left;
   transition: box-shadow .18s ease;
 }
+.link::before,.link::after { content:""; position:absolute; pointer-events:none; }
+.link::before {
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(90deg,var(--orbit-sky) 3%,color-mix(in srgb,var(--orbit-sky) 94%,transparent) 35%,
+    color-mix(in srgb,var(--orbit-sky) 42%,transparent) 73%,transparent);
+}
+.link::after {
+  z-index:-2;
+  left:71%;
+  top:25%;
+  translate:-71% -25%;
+  width:144px;
+  height:144px;
+  border-radius:50%;
+  background:var(--orbit-planet);
+  background-blend-mode:luminosity;
+}
 .link:active { filter: brightness(.88); }
-.link > svg { width: 27px; height: 27px; color: #b6ffec; }
+.link > svg { width: 27px; height: 27px; color: var(--orbit-light); }
 .link span {
   min-width: 0;
   max-width: 31ch;
@@ -44,8 +60,8 @@
   min-height: 44px;
   padding: 8px 14px;
   border-radius: 12px;
-  background: #c6fff1;
-  color: #0a3537;
+  background: var(--orbit-accent);
+  color: #171923;
   font-size: clamp(16px, 2.6cqw, 17px);
   font-weight: 760;
   line-height: 1.25;
@@ -55,32 +71,28 @@
 }
 .link strong svg { width: 19px; height: 19px; }
 @media (hover:hover) and (pointer:fine) {
-  .link:hover { box-shadow: 0 0 0 2px #85e5cb, 0 6px 16px #071d3121; }
-  .link:hover strong { background: #e5fff9; }
+  .link:hover { box-shadow: 0 0 0 2px var(--orbit-light), 0 6px 16px #071d3121; }
+  .link:hover strong { background: color-mix(in srgb,var(--orbit-accent) 70%,white); }
 }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
   :global([data-reduced=false][data-simple=false]) .link strong svg { transition: translate .18s; }
   :global([data-reduced=false][data-simple=false]) .link:hover strong svg { translate: 2px -2px; }
 }
-:global([data-simple=true]) .link { background-image: none; box-shadow: none; }
+:global([data-simple=true]) .link { background: var(--orbit-sky); box-shadow: none; }
+:global([data-simple=true]) .link::before,:global([data-simple=true]) .link::after { display:none; }
 @container coach-home (max-width: 410px) {
   .link > svg { display: none; }
   .link span { grid-column: 1 / 3; font-size: 17px; }
   .link strong { padding-inline: 11px; }
 }
 @container coach-home (max-width: 308px) {
-  .link::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(#071d317d, #071d3126);
-    z-index: -1;
-  }
+  .link::before { background:linear-gradient(90deg,var(--orbit-sky),transparent 120%); }
   .link > svg { display: block; align-self: start; width: 23px; height: 23px; }
   .link span { grid-column: 2 / -1; }
   .link strong { grid-column: 2 / -1; justify-self: start; }
 }
 @media (max-width: 480px) {
-  .link { padding: 14px; gap: 10px; background-position:center, right -30px center, center, center; }
+  .link { padding: 14px; gap: 10px; }
+  .link::after { left:auto; right:-30px; top:50%; translate:0 -50%; }
 }
 @media (prefers-reduced-motion: reduce) { .link { transition: none; } }

@@ -8,8 +8,8 @@ const pauseKey='yksim-coach-orbit-paused';
 
 // Project a circular orbit into the tilted plane of the rings. Counter-rotation
 // keeps each small moon round as it passes in front of the planet.
-function Satellite({radius, tone, slow=false}:{radius:number; tone:string; slow?:boolean}){
-  return <g className={slow?styles.slow:styles.fast} color={tone}>
+function Satellite({radius, slow=false}:{radius:number; slow?:boolean}){
+  return <g data-orbit-moon="" className={slow?styles.slow:styles.fast}>
     <g className={styles.revolve}>
       <g transform={'scale('+radius+')'} stroke="currentColor" strokeLinecap="round">
         <path d="M.866 -.5 A1 1 0 0 1 1 0" strokeWidth=".009" opacity=".35"/>
@@ -35,12 +35,12 @@ function Rings(){
   return <svg className={styles.rings} viewBox="-250 -250 500 500" fill="none">
     <defs>
       <linearGradient id={id+'-beam'} x1="0" x2="1" y1="0" y2="0">
-        <stop stopColor="#65dfff"/>
-        <stop offset=".18" stopColor="#a3ffff"/>
-        <stop offset=".42" stopColor="#52caff"/>
-        <stop offset=".65" stopColor="#a398ff"/>
-        <stop offset=".86" stopColor="#fac5ff"/>
-        <stop offset="1" stopColor="#ba8fff"/>
+        <stop stopColor="var(--ring-1)"/>
+        <stop offset=".18" stopColor="color-mix(in srgb,var(--orbit-light) 55%,white)"/>
+        <stop offset=".42" stopColor="var(--ring-1)"/>
+        <stop offset=".65" stopColor="var(--ring-2)"/>
+        <stop offset=".86" stopColor="color-mix(in srgb,var(--orbit-accent) 55%,white)"/>
+        <stop offset="1" stopColor="var(--ring-2)"/>
       </linearGradient>
       <clipPath id={id+'-visible'}>
         <path clipRule="evenodd" d="M-250-250H250V250H-250Z M-105 0A105 105 0 0 1 105 0Z"/>
@@ -59,8 +59,8 @@ function Rings(){
         <circle r="229" strokeWidth="1.4" opacity=".41"/>
       </g>
       <g transform="scale(1 .27)">
-        <Satellite radius={194} tone="#88fcff"/>
-        <Satellite radius={229} tone="#ffb6f0" slow/>
+        <Satellite radius={194}/>
+        <Satellite radius={229} slow/>
       </g>
     </g>
   </svg>;
@@ -82,7 +82,7 @@ export function CoachOrbit(){
           <circle r="147" pathLength="360" strokeDasharray="43 8 9 131 26 143" strokeWidth="2" opacity=".6"/>
           <circle r="156" pathLength="360" strokeDasharray="85 37 32 206" opacity=".38"/>
         </svg>
-        <div className={styles.planet}/>
+        <div data-orbit-planet="" className={styles.planet}/>
         <Rings/>
       </div>
     </div>

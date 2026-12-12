@@ -7,9 +7,9 @@
   pointer-events:none;
   content-visibility:auto;
   background:
-    radial-gradient(ellipse at 68% 40%,#13367085,transparent 52%),
-    radial-gradient(ellipse at 91% 88%,#40247170,transparent 51%),
-    linear-gradient(115deg,#0e243c,#0a1631 59%,#0a0e28);
+    radial-gradient(ellipse at 68% 40%,color-mix(in srgb,var(--orbit-band) 25%,transparent),transparent 52%),
+    radial-gradient(ellipse at 91% 88%,color-mix(in srgb,var(--ring-2) 14%,transparent),transparent 51%),
+    linear-gradient(115deg,var(--orbit-sky),var(--orbit-night) 90%);
 }
 .stars,.glow,.planet,.rings,.dial {
   position:absolute;
@@ -18,8 +18,8 @@
   height:100%;
 }
 .stars {
-  background:url('/coach-stars.svg') repeat right center;
-  mask-image:linear-gradient(90deg,transparent 18%,#000 66%);
+  background:linear-gradient(100deg,transparent 18%,var(--orbit-light) 62%,var(--orbit-accent));
+  mask:url('/coach-stars.svg') repeat right center;
 }
 .system {
   position:absolute;
@@ -31,22 +31,25 @@
 }
 .glow {
   background:
-    radial-gradient(closest-side at 37% 34%,#76faff9c,#52cdff47 53%,transparent 82%),
-    radial-gradient(closest-side at 66% 67%,#e07bff8c,#9952ff40 54%,transparent 80%),
-    radial-gradient(closest-side,#3762ee98 15%,#2540d938 65%,transparent);
+    radial-gradient(closest-side at 37% 34%,color-mix(in srgb,var(--ring-1) 66%,transparent),transparent 80%),
+    radial-gradient(closest-side at 66% 67%,color-mix(in srgb,var(--ring-2) 57%,transparent),transparent 81%),
+    radial-gradient(closest-side,color-mix(in srgb,var(--orbit-band) 64%,transparent) 15%,transparent);
 }
 .planet {
   inset:29%;
   width:42%;
   height:42%;
   border-radius:50%;
-  background:#182954 url('/coach-planet.webp') center / cover;
-  box-shadow:0 0 22px #6c92ff85,-5px -6px 30px #57deff50,7px 5px 31px #a060ff55;
+  background:var(--orbit-planet);
+  background-blend-mode:luminosity;
+  box-shadow:0 0 22px color-mix(in srgb,var(--orbit-band) 50%,transparent),
+    -5px -6px 30px color-mix(in srgb,var(--ring-1) 34%,transparent),
+    7px 5px 31px color-mix(in srgb,var(--ring-2) 32%,transparent);
 }
-.dial {color:#97cffd;rotate:-65deg}
-.rings {filter:drop-shadow(0 1px 4px #6989ffb8)}
-.fast {--period:16s;--lead:-6s;--start:135deg}
-.slow {--period:24s;--lead:-22s;--start:-30deg}
+.dial {color:var(--orbit-light);rotate:-65deg}
+.rings {filter:drop-shadow(0 1px 4px color-mix(in srgb,var(--ring-1) 58%,transparent))}
+.fast {color:var(--orbit-light);--period:16s;--lead:-6s;--start:135deg}
+.slow {color:var(--orbit-accent);--period:24s;--lead:-22s;--start:-30deg}
 .revolve,.stabilize {
   transform-origin:0 0;
 }
@@ -62,11 +65,11 @@
   border-radius:50%;
   align-items:center;
   justify-content:center;
-  border:1px solid #cee9ff40;
-  background:#0e193a9c;
-  color:#d4edff;
+  border:1px solid color-mix(in srgb,var(--orbit-light) 30%,transparent);
+  background:color-mix(in srgb,var(--orbit-night) 73%,transparent);
+  color:var(--orbit-light);
 }
-.motion:hover,.motion:focus-visible {border-color:#8cdeff;background:#18365e;color:white}
+.motion:hover,.motion:focus-visible {border-color:var(--orbit-light);background:var(--orbit-sky);color:white}
 @keyframes spin {from {transform:rotate(0)} to {transform:rotate(1turn)}}
 @keyframes breathe {to {opacity:.58;scale:1.08}}
 @keyframes drift {to {opacity:.64;translate:-8px 4px}}
@@ -81,10 +84,13 @@
     &[data-paused=true] * {animation-play-state:paused}
   }
 }
+@container feature (min-width:571px) and (max-width:780px) {
+  .system {left:76%;top:43%;width:46.5cqw}
+}
 @container feature (max-width:570px) {
-  .system {left:78%;top:40%;width:55cqw}
+  .system {left:78%;top:43%;width:52cqw}
   .motion {top:8px;right:8px}
-  .stars {background-size:385px auto}
+  .stars {mask-size:385px auto}
 }
 @container feature (max-width:430px) {
   .system {left:81%;top:88px;width:55cqw}

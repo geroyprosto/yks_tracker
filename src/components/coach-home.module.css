@@ -1,24 +1,77 @@
 .link {
-  display:flex; align-items:center; gap:10px;
-  width:100%; min-height:58px; padding:10px 14px; margin-top:16px;
-  border:1px solid #ffffff24; border-radius:15px; overflow:hidden;
-  color:#fff; background:linear-gradient(90deg,#102d43 16%,#102d43e0 41%,#102d4308 87%),
-    url('/coach-valley.svg') right 49% / auto 185% no-repeat #102d43;
-  text-align:left; font-size:13px; font-weight:580; line-height:1.42;
-  transition:box-shadow .18s ease;
+  container: coach-home / inline-size;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 82px;
+  margin-top: 20px;
+  padding: 16px 18px;
+  overflow: hidden;
+  border: 1px solid #ffffff38;
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, #0c293df5 6%, #0c293dd9 42%, #0c293d9e 64%, #0c293d12 88%),
+    url('/coach-valley.svg') right 49% / auto 195% no-repeat #0c293d;
+  box-shadow: 0 3px 9px #071d3114;
+  color: white;
+  text-align: left;
+  transition: box-shadow .18s ease;
 }
-.link:hover {box-shadow:0 0 0 2px var(--primary)}
-.link>svg {flex:none; color:#b7f5ea}
-.link span {max-width:62%; text-wrap:balance;text-shadow:0 1px 5px #061a2a}
+.link:hover { box-shadow: 0 0 0 2px var(--primary), 0 6px 16px #071d3121; }
+.link > svg { width: 27px; height: 27px; color: #b6ffec; }
+.link span {
+  min-width: 0;
+  max-width: 31ch;
+  font-size: clamp(18px, 3.5cqw, 22px);
+  font-weight: 730;
+  letter-spacing: -.025em;
+  line-height: 1.28;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 5px #061a2a91;
+}
 .link strong {
-  display:flex; align-items:center; gap:3px; margin-left:auto;
-  color:#d5fff3; background:#0c283ed9; padding:6px 9px;
-  border-radius:10px; border:1px solid #ffffff40; font-size:12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #c6fff1;
+  color: #0a3537;
+  font-size: clamp(16px, 2.6cqw, 17px);
+  font-weight: 760;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px #051d2f26;
 }
-:global([data-simple=true]) .link {background-image:none}
-@media(max-width:500px) {
-  .link {padding:10px; gap:8px; font-size:12px}
-  .link>svg {display:none}
-  .link strong {padding:6px}
+.link strong svg { width: 19px; height: 19px; }
+.link:hover strong { background: #e5fff9; }
+:global([data-simple=true]) .link { background-image: none; box-shadow: none; }
+@container coach-home (max-width: 410px) {
+  .link > svg { display: none; }
+  .link span { grid-column: 1 / 3; font-size: 17px; }
+  .link strong { padding-inline: 11px; }
 }
-@media(prefers-reduced-motion:reduce) {.link {transition:none}}
+@container coach-home (max-width: 308px) {
+  .link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#071d317d, #071d3126);
+    z-index: -1;
+  }
+  .link > svg { display: block; align-self: start; width: 23px; height: 23px; }
+  .link span { grid-column: 2 / -1; }
+  .link strong { grid-column: 2 / -1; justify-self: start; }
+}
+@media (max-width: 480px) {
+  .link { padding: 14px; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .link { transition: none; } }

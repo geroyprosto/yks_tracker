@@ -1,6 +1,7 @@
 .balance {
   --over-fill: #dd9343;
-  --over-ink: color-mix(in srgb, var(--over-fill) 50%, var(--foreground));
+  --over-ink: color-mix(in srgb, var(--over-fill) 37%, var(--foreground));
+  --support: color-mix(in srgb, var(--coach-faint) 72%, var(--foreground));
   --selected-line: color-mix(in srgb, var(--coach-accent) 68%, var(--coach-line));
   --target-fill: color-mix(in srgb, var(--coach-accent) 13%, var(--coach-panel));
   --hatching: repeating-linear-gradient(135deg,
@@ -13,14 +14,15 @@
   background: var(--coach-panel);
   box-shadow: var(--coach-shadow);
   color: var(--foreground);
-  font-size: 14px;
+  font-size: var(--coach-text);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.balance :where(p,small) { color: var(--coach-faint); font-size: 13px; }
+.balance :where(p,small) { color: var(--support); font-size: var(--coach-label); }
 .balance svg { flex-shrink: 0; }
+.balance :where(.heading,.status,.day,.move,.empty,.more) svg { width: 1.12em; height: 1.12em; }
 .balance :is(button,summary):focus-visible { outline: 2px solid var(--coach-ink); outline-offset: 3px; }
-.balance h2 { font-size: clamp(18px,2.4cqw,21px); font-weight: 650; letter-spacing: -.035em; }
+.balance h2 { font-size: var(--coach-title); line-height: 1.25; font-weight: 760; letter-spacing: -.035em; }
 .heading, .dayHeading, .changeLabel, .actions {
   display: flex;
   align-items: center;
@@ -34,9 +36,9 @@
   align-items: center;
   gap: 8px;
 }
-.heading p { margin-top: 5px; }
-.legend { flex-wrap: wrap; gap: 6px 16px; color: var(--coach-faint); font-size: 12px; font-weight: 550; }
-.legend span::before { content: ""; width: 12px; height: 12px; border-radius: 4px; }
+.heading p { margin-top: 6px; font-weight: 550; }
+.legend { flex-wrap: wrap; gap: 7px 16px; color: var(--support); font-size: var(--coach-caption); font-weight: 600; }
+.legend span::before { content: ""; width: 1em; height: 1em; border-radius: 4px; }
 .plannedKey::before { background: var(--coach-accent); }
 .targetKey::before, .target { background: var(--hatching), var(--target-fill); }
 .targetKey::before { box-shadow: inset 0 2px var(--coach-ink); }
@@ -53,16 +55,16 @@
   display: flex;
   align-items: center;
   flex-direction: column;
-  gap: 5px;
-  padding: 12px 0;
+  gap: 7px;
+  padding: 14px 0;
   min-width: 0;
   background: transparent;
   border: 1px solid transparent;
   border-radius: clamp(12px,1.8cqw,18px);
-  color: var(--coach-faint);
+  color: var(--support);
   line-height: 1.25;
-  font-size: 13px;
-  font-weight: 550;
+  font-size: clamp(13px,3.6cqw,17px);
+  font-weight: 650;
 }
 .week button:hover { background: var(--coach-raised); border-color: var(--coach-line); }
 .week button[aria-pressed=true] {
@@ -70,17 +72,18 @@
   border-color: var(--selected-line);
   color: var(--coach-ink);
 }
-.weekday { font-weight: 600; }
+.weekday { white-space: nowrap; }
 .week button strong {
   display: grid;
   place-items: center;
-  width: min(100%,38px);
+  width: min(100%,48px);
   aspect-ratio: 1;
   border-radius: 50%;
   color: var(--foreground);
-  font-size: clamp(17px,2.6cqw,22px);
+  font-size: clamp(20px,5cqw,30px);
+  line-height: 1.1;
   letter-spacing: -.035em;
-  font-weight: 650;
+  font-weight: 780;
 }
 .week [aria-current=date] strong { color: var(--coach-ink); background: var(--coach-soft); }
 .week [aria-pressed=true] strong { color: var(--coach-panel); background: var(--coach-ink); }
@@ -109,7 +112,7 @@
   border-radius: 3px;
 }
 .plot .base { height: 3px; bottom: 0; background: var(--coach-line); border-radius: 3px; }
-.value { color: var(--foreground); font-weight: 650; font-size: clamp(13px,1.7cqw,16px); }
+.value { color: var(--foreground); font-weight: 760; font-size: clamp(14px,3.5cqw,21px); letter-spacing: -.025em; }
 .week [data-over=true] .value { color: var(--over-ink); }
 
 .day {
@@ -117,13 +120,13 @@
   background: var(--coach-raised);
   border-radius: 16px;
 }
-.dayHeading strong { font-size: 15px; font-weight: 650; letter-spacing: -.02em; }
-.dayHeading p { margin-top: 3px; }
+.dayHeading strong { display: block; font-size: clamp(19px,2.6cqw,22px); line-height: 1.3; font-weight: 750; letter-spacing: -.025em; text-wrap: balance; }
+.dayHeading p { margin-top: 6px; font-size: var(--coach-text); text-wrap: pretty; }
 .status, .suggestions h3 span {
   color: var(--coach-ink);
   background: var(--coach-soft);
-  font-weight: 600;
-  font-size: 13px;
+  font-weight: 700;
+  font-size: var(--coach-label);
   border-radius: 999px;
   padding: 6px 12px;
 }
@@ -134,11 +137,11 @@
 .day summary, .more {
   width: fit-content;
   padding: 0;
-  min-height: 40px;
+  min-height: 46px;
   cursor: pointer;
   color: var(--coach-ink);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--coach-label);
+  font-weight: 700;
   list-style: none;
 }
 .day summary::-webkit-details-marker { display: none; }
@@ -148,17 +151,17 @@
 .link {
   padding: 4px 0;
   text-align: start;
-  font-weight: 650;
-  min-height: 36px;
+  font-weight: 700;
+  min-height: 44px;
   max-width: 100%;
 }
 .link span, .move > div { min-width: 0; }
 .link svg, .link:hover, .empty svg, .preserve svg { color: var(--coach-ink); }
-.link small { margin-inline-start: auto; font-weight: 500; flex-shrink: 0; }
+.link small { margin-inline-start: auto; font-weight: 600; flex-shrink: 0; }
 .day .link { width: 100%; min-height: 46px; border-top: 1px solid var(--coach-line); }
 .suggestions { margin-top: 24px; }
-.suggestions h3 { font-size: 17px; letter-spacing: -.025em; font-weight: 650; }
-.suggestions h3 span { padding: 2px 8px; }
+.suggestions h3 { font-size: clamp(20px,2.8cqw,23px); letter-spacing: -.03em; font-weight: 750; }
+.suggestions h3 span { padding: 2px 10px; }
 .move {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto auto;
@@ -167,65 +170,69 @@
   padding: 14px 0;
 }
 .move + .move { border-top: 1px solid var(--coach-line); }
-.move .link { font-size: 15px; }
-.move p { grid-row: 2; }
+.move .link { font-size: clamp(18px,2.2cqw,20px); letter-spacing: -.02em; line-height: 1.35; }
+.move p { grid-row: 2; font-size: var(--coach-text); text-wrap: pretty; }
 .dates, .inspect { grid-row: 1 / 3; }
-.dates { grid-column: 2; font-weight: 650; }
+.dates { grid-column: 2; font-weight: 700; }
 .dates svg, .route svg { color: var(--coach-faint); }
 .dates time { padding: 6px 10px; background: var(--coach-raised); border-radius: 10px; }
 .dates time:last-child, .route time:last-child { background: var(--coach-soft); color: var(--coach-ink); }
 .inspect {
   grid-column: 3;
   justify-content: center;
-  min-height: 44px;
-  padding: 9px 15px;
+  min-height: 48px;
+  padding: 10px 16px;
   color: var(--coach-ink);
   background: var(--coach-soft);
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--coach-label);
+  font-weight: 700;
   border: 1px solid transparent;
   border-radius: 12px;
 }
 .inspect:hover:not(:disabled) { border-color: var(--selected-line); }
-.empty { margin-top: 16px; align-items: flex-start; }
+.empty { margin-top: 16px; align-items: flex-start; font-size: var(--coach-text); }
 .empty svg, .preserve svg { margin-top: 2px; }
-.balance .note { font-size: 12px; margin-top: 12px; }
-.preview { display: grid; gap: 14px; min-width: 0; }
-.preview > strong { font-size: 17px; letter-spacing: -.025em; }
-.route { display: grid; grid-template-columns: 1fr auto 1fr; text-align: center; font-size: 13px; font-weight: 600; }
+.balance .note { font-size: var(--coach-caption); margin-top: 12px; }
+.preview { display: grid; gap: 16px; min-width: 0; font-size: var(--coach-text); }
+.preview > strong { font-size: clamp(19px,2.5cqw,22px); letter-spacing: -.025em; font-weight: 750; line-height: 1.3; }
+.preview p:not(.preserve) { font-size: var(--coach-text); }
+.route { display: grid; grid-template-columns: 1fr auto 1fr; text-align: center; font-size: var(--coach-label); font-weight: 700; }
 .route time { padding: 10px 8px; background: var(--coach-raised); border-radius: 12px; }
 .changes { border-radius: 16px; background: var(--coach-raised); padding: 16px; }
 .changes > div + div { margin-top: 16px; }
 .changeLabel { gap: 3px 12px; margin-bottom: 7px; }
-.changeLabel span { color: var(--coach-faint); font-size: 13px; }
+.changeLabel span { color: var(--support); font-size: var(--coach-label); font-weight: 600; }
+.changeLabel strong { font-size: clamp(18px,2.4cqw,20px); letter-spacing: -.02em; font-weight: 750; }
 .track { display: grid; gap: 4px; }
 .track span { border-radius: 4px; height: 6px; background: var(--coach-accent); }
 .track span:first-child { background: color-mix(in srgb, var(--coach-faint) 55%, transparent); }
 .preserve { align-items: flex-start; }
+.balance [role=alert] { color: var(--danger); font-size: var(--coach-label); }
 .actions { justify-content: flex-end; margin-top: 22px; }
+.actions button { font-size: var(--coach-label); min-height: 46px; font-weight: 700; }
 
-@container (max-width: 710px) {
-  .move { grid-template-columns: 1fr auto; gap: 7px 12px; padding: 15px 0; }
+@container (max-width: 810px) {
+  .move { grid-template-columns: minmax(0,1fr) auto; gap: 9px 14px; padding: 16px 0; }
   .move p { grid-column: 1 / -1; }
   .dates { grid-row: 1; }
   .inspect { grid-row: 3; grid-column: 1 / -1; justify-self: start; margin-top: 4px; }
 }
-@container (max-width: 470px) {
-  .legend { font-size: 11px; gap: 5px 10px; }
-  .legend span { gap: 5px; }
-  .week { gap: 2px; }
-  .week button { padding: 10px 0; font-size: 11px; }
-  .week button strong { width: min(90%,32px); }
-  .value { font-size: 12px; letter-spacing: -.03em; }
-  .dayHeading strong { font-size: 14px; }
+@container (max-width: 525px) {
+  .legend { gap: 6px 12px; }
+  .legend span { gap: 6px; }
+  .week { gap: 2px; margin-inline: -5px; }
+  .week button { padding: 11px 0; }
+  .week button strong { width: min(94%,40px); }
   .move { grid-template-columns: minmax(0,1fr); }
   .dates { grid-column: 1; grid-row: 3; }
   .inspect { grid-row: 4; width: 100%; }
 }
-@container (max-width: 300px) {
-  .week { margin-inline: -8px; }
-  .legend { gap: 5px 8px; }
-  .value { font-size: 11px; }
-  .actions { gap: 6px; }
-  .actions button { flex: 1 0 auto; }
+@container (max-width: 350px) {
+  .week { margin-inline: -10px; }
+  .value { font-size: 13px; }
+  .day .link { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-block: 10px; }
+  .day .link small { margin-inline-start: 0; }
+  .day .link svg { grid-area: 1 / 2 / 3 / 3; }
+  .actions { gap: 8px; }
+  .actions button { width: 100%; }
 }

@@ -26,9 +26,9 @@ function PlanEditor({courses,plan,allowExam,remembered,canRemember,apply,reset}:
     event.preventDefault();
     apply({rhythm,focus},Number(minutes),remember,courseId||undefined);
   }}>
-    <header className={styles.sectionHead}><SlidersHorizontal size={18}/><h2>Planı düzenle</h2></header>
+    <header className={styles.sectionHead}><SlidersHorizontal size={22}/><h2>Planı düzenle</h2></header>
     <div className={styles.control}>
-      <label className={styles.line}>Ne kadar vaktin var?
+      <label className={styles.line}>Çalışma süren
         <span className={styles.timeInput}><input type="number" inputMode="numeric" aria-label="Ayırabileceğim dakika"
           min="1" max="360" required value={minutes} onChange={e=>setMinutes(e.target.value)}/> dk</span>
       </label>
@@ -38,7 +38,7 @@ function PlanEditor({courses,plan,allowExam,remembered,canRemember,apply,reset}:
       </div>
     </div>
     <div className={styles.control}>
-      <div className={styles.line}><span>Tempo</span><small id={id}>Oturum başına en çok {ceiling} dk</small></div>
+      <div className={styles.line}><span>Tempo</span><small id={id}>En çok {ceiling} dk / oturum</small></div>
       <div className={styles.choices} role="group" aria-label="Tempo" aria-describedby={id}>
         {(Object.keys(rhythms) as Preferences['rhythm'][]).map((key,i)=><button type="button" key={key}
           aria-pressed={rhythm===key} onClick={()=>setRhythm(key)}>
@@ -78,6 +78,11 @@ function Goals({plan,rank,onSettings}:{plan:CoachPlan;rank:number|null;onSetting
   const goal=target?duration(target*60).replace(/ sa 0 dk$/, ' sa'):'';
   const days=daysLeft!==null&&daysLeft>=0?daysLeft:null;
   return <section className={styles.goals} aria-label="Günlük hedef">
+    <header className={styles.goalHeading}>
+      <h2>{plan.rest?'Dinlenme günü':'Günlük hedef'}</h2>
+      {goal&&!plan.rest&&<span>{goal}</span>}
+      <button className={styles.square} onClick={onSettings} aria-label="Hedeflerim" title="Hedeflerimi düzenle"><ArrowUpRight size={19}/></button>
+    </header>
     <div className={styles.goalBody}>
       <div className={styles.ring}>
         <svg viewBox="0 0 84 84" aria-hidden="true">
@@ -87,11 +92,10 @@ function Goals({plan,rank,onSettings}:{plan:CoachPlan;rank:number|null;onSetting
         </svg>
         <strong>{percent===null?<Target size={22}/>:percent===100?<CircleCheck size={26}/>:'%'+percent}</strong>
       </div>
-      <div className={styles.metric}><h2>{plan.rest?'Dinlenme günü':'Günlük hedef'}</h2>
-        <strong>{duration(done)} {goal&&<small>/ {goal}</small>}</strong>
+      <div className={styles.metric}>
+        <strong>{duration(done).replace(/ sa 0 dk$/, ' sa')}</strong>
         <span>{plan.rest?'Bugün kendine zaman ayır.':!target?'Süre hedefini belirle':percent===100?'Hedef tamamlandı':duration((plan.left??0)*60)+' kaldı'}</span>
       </div>
-      <button className={styles.square} onClick={onSettings} aria-label="Hedeflerim" title="Hedeflerimi düzenle"><ArrowUpRight size={18}/></button>
     </div>
     {(days!==null||rank)&&<div className={styles.goalMeta}>
       {days!==null&&<span title="Planladığın sınav tarihi"><CalendarDays size={15}/>{days===0?'Sınav günü':days+' gün kaldı'}</span>}
@@ -128,23 +132,23 @@ export function CoachDaily(props:DailyProps){
   const course=first?[first.exam,first.subject!==title&&first.subject].filter(Boolean).join(' '):'';
   const workActions=(block:CoachBlock)=><>
     {canPlan&&<button type="button" className={styles.link} onClick={()=>onPlan(block)}>
-      {block.task?<><ListChecks size={17}/>Görevi aç</>:<><Plus size={16}/>Göreve dönüştür</>}</button>}
+      {block.task?<><ListChecks size={17}/>Görevi aç</>:<><Plus size={19}/>Göreve dönüştür</>}</button>}
     {block.topicId&&!block.task&&<button type="button" className={styles.link} onClick={()=>onTopic(block.topicId!)}>
       <BookOpen size={16}/>Konuyu aç</button>}
   </>;
-  const play=(block:CoachBlock)=><button type="button" className={styles.primary} disabled={disabled} onClick={()=>onStart(block)}>
-    <Play size={15} fill="currentColor"/>{block.minutes} dk başla</button>;
+  const play=(block:CoachBlock)=><button type="button" className={styles.primary} aria-label={block.minutes+' dk başla'} disabled={disabled} onClick={()=>onStart(block)}>
+    <Play size={18} fill="currentColor"/>{block.minutes} dk <span className={styles.start}>Başla</span></button>;
   return <div className={styles.daily}>
     <div className={styles.mainColumn}>
       <section className={styles.session} aria-label="Sıradaki çalışma">
-        <div className={styles.scene} data-long={title.length>38}>
-          <div className={styles.kicker}><Icon size={16} aria-hidden="true"/>
+        <div className={styles.scene} data-long={title.length>27} data-medium={title.length>14}>
+          <div className={styles.kicker}><Icon size={19} aria-hidden="true"/>
             {active?'Açık oturum':rest?'Dinlenme':first?'Sıradaki çalışma':finished?'Tamamlandı':'Bugünkü planım'}</div>
           <h2>{title}</h2>
           {first?<div className={styles.metadata}>
-            <span className={canStart?styles.extraTime:undefined}><Clock3 size={15}/>{first.minutes} dk</span>
+            {!canStart&&<span><Clock3 size={18}/>{first.minutes} dk</span>}
             {course&&<span>{course}</span>}
-            <span>{first.type}</span>
+            <span className={styles.kind}>{first.type}</span>
           </div>:<p>{active?active.status==='paused'?'Sayacın duraklatıldı. Hazır olduğunda devam edebilirsin.':'Sayacın çalışıyor. Oturum bittiğinde önerilerin yenilenecek.':
             rest?'Yeni çalışma planlamadım. Hazır olduğunda haftana göz atabilirsin.':
             skipped?'Atladığın önerileri geri alabilir ya da planını değiştirebilirsin.':
@@ -152,7 +156,7 @@ export function CoachDaily(props:DailyProps){
           <div className={styles.sceneActions}>
             {active?<button className={styles.primary} onClick={openTimer}><Timer size={17}/>Sayaca dön</button>:
               first?<>{canStart&&play(first)}
-                <button className={styles.alternate} onClick={()=>skip(first)}><RefreshCw size={15}/>Başka öneri</button></>:
+                <button className={styles.alternate} onClick={()=>skip(first)}><RefreshCw size={18}/>Başka öneri</button></>:
                 <button className={styles.primary} onClick={onReport}>Haftama göz at<ArrowRight size={16}/></button>}
           </div>
         </div>
@@ -163,12 +167,12 @@ export function CoachDaily(props:DailyProps){
             <button className={styles.jump} onClick={()=>{
               editor.current?.scrollIntoView({block:'center'});
               editor.current?.querySelector('form')?.focus({preventScroll:true});
-            }}>Planı düzenle <ArrowDown size={13}/></button>
+            }}>Planı düzenle <ArrowDown size={16}/></button>
           </div>
           <ol className={styles.steps}>
             {first.steps.map((step,i)=><li key={i}><span aria-hidden="true">{i+1}</span>{step}</li>)}
           </ol>
-          <div className={styles.reason}><Lightbulb size={18}/><p><strong>Neden bu çalışma?</strong> {first.reason}</p></div>
+          <div className={styles.reason}><Lightbulb size={21}/><div><strong>Neden bu çalışma?</strong><p>{first.reason}</p></div></div>
           {(canPlan||first.topicId)&&<div className={styles.tools}>{workActions(first)}</div>}
         </div>}
       </section>

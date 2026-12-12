@@ -36,7 +36,23 @@ const tabs=[
 ] as const;
 type View=typeof tabs[number]['id'];
 
+const typePreference='yksim-coach-large-type';
+function useLargeType(){
+  const [large,setLarge]=useState(()=>{
+    try{return localStorage.getItem(typePreference)==='1';}catch{return false;}
+  });
+  const toggle=()=>{
+    setLarge(!large);
+    try{
+      if(large)localStorage.removeItem(typePreference);
+      else localStorage.setItem(typePreference,'1');
+    }catch{ /* The size still applies for this visit when storage is disabled. */ }
+  };
+  return [large,toggle] as const;
+}
+
 export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,onSettings,onTask,onTopic,onExam,onDay,onAnalysis}:Props){
+  const [largeType,toggleType]=useLargeType();
   const [view,setView]=useState<View>('daily');
   const [draft,setDraft]=useState<Draft|null>(null);
   const [skipped,setSkipped]=useState<string[]>([]);
@@ -126,16 +142,18 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
     ...(canPlan?[{label:'Yetişmeyen görevlerim var',icon:Layers3}]:[]),...(allowExam?[{label:'Denemelerim nasıl?',icon:GraduationCap}]:[]),
     {label:'Bu hafta nasıl ilerledim?',icon:ChartNoAxesColumn}];
   const focus=view==='report'?'progress':answer?.focus??'priorities';
-  return <div className={styles.workspace} ref={workspace} tabIndex={-1}>
+  return <div className={styles.workspace} data-large={largeType} ref={workspace} tabIndex={-1}>
     <header className={styles.header}>
       <div className={styles.identity}>
-        <span className={styles.emblem} aria-hidden="true"><Compass size={24} strokeWidth={1.7}/></span>
+        <span className={styles.emblem} aria-hidden="true"><Compass size={29} strokeWidth={1.7}/></span>
         <div><h1>Koçum</h1><p>{formatDay(today,{weekday:'long',day:'numeric',month:'long'})}</p></div>
       </div>
+      <button type="button" className={styles.typeSize} aria-label="Büyük yazı" aria-pressed={largeType}
+        title={largeType?'Standart yazı boyutuna dön':'Yazıları büyüt'} onClick={toggleType}>A<span>a</span></button>
       <div className={styles.tabs} role="group" aria-label="Koçluk bölümleri">
         {tabs.filter(tab=>canPlan||tab.id!=='schedule').map(({id,label,short,icon:Icon})=>
           <button type="button" key={id} aria-label={label} aria-pressed={view===id} onClick={()=>changeView(id)}>
-            <Icon size={17}/><span>{label}</span><span>{short}</span></button>)}
+            <Icon size={20}/><span>{label}</span><span>{short}</span></button>)}
       </div>
     </header>
     {notice&&<div role="status" className={styles.notice}><CheckCircle2 size={17}/>{notice}<button type="button" aria-label="Bildirimi kapat" onClick={()=>setNotice('')}><X size={16}/></button></div>}
@@ -187,14 +205,14 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
     {view==='report'&&<CoachWeek report={week} onDay={week.enabled.statistics?onDay:undefined}/>}
     {view==='ask'&&<section className={styles.ask} aria-label="Koça sor">
       <div className={styles.scene}>
-        <div className={styles.kicker}><MessageCircle size={16}/>Koça sor</div>
+        <div className={styles.kicker}><MessageCircle size={20}/>Koça sor</div>
         <h2>Bugün neye ihtiyacın var?</h2>
         <p>Vaktini, çalışmak istediğin dersi ya da nasıl hissettiğini yaz.</p>
       </div>
       <div className={styles.conversation}>
         <form onSubmit={event=>{event.preventDefault();if(question.trim())ask(question);}}>
           <input aria-label="Koçuna sor" type="text" autoComplete="off" maxLength={240} required value={question}
-            onChange={e=>setQuestion(e.target.value)} placeholder="Örneğin 40 dakikam var"/>
+            onChange={e=>setQuestion(e.target.value)} placeholder="40 dakikam var…"/>
           <button type="submit" className={styles.primary} disabled={!question.trim()} aria-label="Yanıtla"><Send size={18}/></button>
         </form>
         <div role="status" ref={reply} className={styles.response}>{answer&&<>
@@ -210,7 +228,7 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
         </>}</div>
         <h3>{answer?'Başka bir soru seç':'Sık sorulanlar'}</h3>
         <div className={styles.prompts}>{questions.map(({label,icon:Icon})=><button key={label} type="button" aria-pressed={asked===label}
-          onClick={()=>ask(label)}><Icon size={18}/><span>{label}</span><ArrowUpRight size={15}/></button>)}</div>
+          onClick={()=>ask(label)}><Icon size={22}/><span>{label}</span><ArrowUpRight size={15}/></button>)}</div>
         <p className={styles.privacy}><ShieldCheck size={16}/>Hızlı yanıtlar bu cihazda hazırlanır. Yazdıkların kaydedilmez ve yapay zekâya gönderilmez.</p>
       </div>
     </section>}

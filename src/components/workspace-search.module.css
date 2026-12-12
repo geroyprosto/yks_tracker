@@ -48,12 +48,12 @@
   .bar :global(.breadcrumbs strong) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .bar :global(.breadcrumbs) > span, .bar :global(.breadcrumbs) > svg { display: none; }
   .bar :global(.topbar-right) { gap: 4px; }
-  .bar :global(.sync-status span) { max-width: 88px; line-height: 1.25; }
+  .bar :global(.sync-status span) { max-width: 108px; line-height: 1.25; overflow-wrap: anywhere; }
   .dialog { margin-top: 6dvh; }
   .results { max-height: 42dvh; }
   .sidebar:not(:global(.is-open)) { visibility: hidden; }
 }
 @media (max-width: 380px) {
   .bar:global(.topbar) { padding-inline: 10px; }
-  .bar :global(.sync-status span) { max-width: 74px; }
+  .bar :global(.sync-status span) { max-width: 96px; }
 }

@@ -28,7 +28,23 @@ input, select, textarea { font-size: 16px; }
 }
 .sidebar .nav-item.active::before, .sidebar .nav-item.active::after { display: none; }
 .sidebar .nav-item.active .nav-dot { background: var(--primary); box-shadow: none; }
-.sidebar .nav-item { font-size: 15px; }
+.sidebar .nav-item { font-size: 16px; font-weight: 570; line-height: 1.4; }
+.sidebar .nav-item.active { font-weight: 760; }
+.topbar .breadcrumbs, .topbar .sync-status { font-size: 14px; font-weight: 540; }
+.topbar .breadcrumbs strong { font-weight: 700; }
+@media (max-width: 760px) {
+  .topbar .sync-status { font-size: 13px; }
+  .topbar .breadcrumbs { min-width: 0; line-height: 1.25; }
+  .bottom-nav > button {
+    margin-inline: 1px; padding-inline: 0; font-size: clamp(11px, 3.15vw, 13px);
+    font-weight: 600; line-height: 1.2; letter-spacing: -.015em; overflow-wrap: anywhere;
+  }
+  .bottom-nav > button[aria-current=page] { font-weight: 800; }
+}
+@media (max-width: 370px) {
+  .topbar .sync-status { font-size: 12px; }
+  .topbar .breadcrumbs { font-size: 13px; }
+}
 .bottom-nav > button[aria-current=page] { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); box-shadow: none; }
 .sidebar .profile-button > span:nth-child(2) { min-width: 0; }
 .sidebar .profile-button strong { overflow-wrap: anywhere; }

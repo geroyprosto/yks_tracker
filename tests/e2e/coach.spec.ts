@@ -64,6 +64,39 @@ for(const appearance of ['light','dark'] as const)test('coach navigation and pla
   expect(requests).toHaveLength(0);
 });
 
+test('the larger reading size stays on this device across coach tabs and reloads',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const requests=await open(page,fixture());
+  const toggle=page.getByRole('button',{name:'Büyük yazı',exact:true});
+  const session=page.getByRole('region',{name:'Sıradaki çalışma'});
+  const step=session.getByRole('listitem').first();
+  const fontSize=()=>step.evaluate(node=>parseFloat(getComputedStyle(node).fontSize));
+  const standard=await fontSize();
+  expect(standard).toBeGreaterThanOrEqual(17);
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await toggle.click();
+  expect(await fontSize()).toBeGreaterThan(standard+2);
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  expect(await fontSize()).toBeGreaterThan(standard+2);
+  const sections=page.getByRole('group',{name:'Koçluk bölümleri'});
+  for(const name of ['7 günlük plan','Haftalık özet','Koça sor','Bugünkü planım']){
+    const tab=sections.getByRole('button',{name,exact:true});
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed','true');
+    for(const width of [320,360,390,768,1024,1390]){
+      await page.setViewportSize({width,height:844});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth),name+' at '+width+'px').toBeLessThanOrEqual(width);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  expect(await fontSize()).toBe(standard);
+  expect(requests).toHaveLength(0);
+});
+
 test('coach links to the supporting exam, skips a suggestion, previews linked steps and cancels without writing',async({page})=>{
   const requests=await open(page,fixture());
   const panel=page.getByRole('region',{name:'Sıradaki çalışma'});

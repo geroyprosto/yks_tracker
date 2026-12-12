@@ -146,29 +146,6 @@ input, select, textarea { font-size: 16px; }
 
 .today-primary-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; }
 .today-primary-grid .column { gap: 20px; }
-.today-task-filters { display: flex; gap: 4px; flex-wrap: wrap; margin: -8px 0 16px; }
-.today-task-filters button {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 36px;
-  padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px;
-}
-.today-task-filters button[aria-pressed=true] { background: var(--surface-raised); color: var(--foreground); }
-.today-task-filters button:hover { color: var(--primary); }
-.today-task-filters span { font-size: 14px; font-variant-numeric: tabular-nums; }
-.today-filter-empty { padding: 24px 0 32px; color: var(--muted); font-size: 13px; }
-.tasks-summary-card .task-preview {
-  max-height: min(390px, 55dvh);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-}
-.tasks-summary-card .task-preview:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 5px; }
-.tasks-summary-card .task-line { padding-block: 14px; gap: 12px; }
-.tasks-summary-card .task-line > div { min-width: 0; }
-.tasks-summary-card .task-line strong { font-size: 15px; overflow-wrap: anywhere; }
-.tasks-summary-card .task-line small { font-size: 14px; line-height: 1.6; }
-.tasks-summary-card .check-button { width: 28px; height: 28px; flex: none; }
 .tasks-summary-card .empty { padding: 18px 12px 28px; }
 .tasks-summary-card .empty-icon { display: none; }
 .today-rhythm-card {

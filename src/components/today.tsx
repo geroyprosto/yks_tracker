@@ -1,24 +1,22 @@
 'use client';
 
 import {useEffect, useState, type CSSProperties} from 'react';
-import {ArrowUpRight, Check, Compass, ListTodo, Maximize2, Pause, Play, Sparkles, Timer} from 'lucide-react';
+import {ArrowUpRight, Compass, Maximize2, Pause, Play, Sparkles, Timer} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
-import {isCarriedTask, taskExpirationDay} from '@/lib/task-lifetime';
+import {isCarriedTask} from '@/lib/task-lifetime';
 import {taskProgress, timeProgress} from '@/lib/progress';
 import {secondsByDay, sessionSeconds} from '@/lib/timing';
-import {subjectColor} from '@/lib/subject-color';
 import {clockText, duration, formatDay, localDate, type CommandFn} from '@/lib/ui';
 import {useChartTooltip} from './chart-tooltip';
 import type {PageId} from './dashboard';
 import {PracticeOverview} from './practice-overview';
-import {NextStudy} from './next-study';
-import {Card, Empty, LinkButton, Ring} from './primitives';
+import {TodayTasks} from './today-tasks';
+import {Card, LinkButton, Ring} from './primitives';
 import {TodayCalendar} from './today-calendar';
 import {YksCountdown} from './yks-countdown';
 import coachStyles from './coach-home.module.css';
-import subjectStyles from './subject-color.module.css';
 
-export function Today({state, preview, command, busy, offset, go, openTimer, expandTimer, addTask, openExamDateSettings, openPractice}: {
+export function Today({state, preview, command, busy, offset, go, openTimer, expandTimer, addTask, onTask, openExamDateSettings, openPractice}: {
   state: AppState;
   preview: boolean;
   command: CommandFn;
@@ -28,12 +26,12 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
   openTimer: () => void;
   expandTimer: (source: HTMLElement) => void;
   addTask: () => void;
+  onTask: (id: string) => void;
   openExamDateSettings: () => void;
   openPractice: () => void;
 }) {
   const modules=state.education?.profile?.modules;
   const yks=state.education?.profile?.yks_goal??true;
-  const [taskFilter, setTaskFilter] = useState<'all' | 'pending' | 'completed'>('all');
   const tooltip = useChartTooltip();
   const [latestAnalysis, setLatestAnalysis] = useState<{start:string;end:string;stale:boolean}|null>(null);
   useEffect(()=>{
@@ -85,7 +83,6 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
   const taskStatus = tasks.length ? completed === tasks.length ? 'Hepsi tamam ✓' : `${tasks.length - completed} görev kaldı` : null;
   const remainingSeconds = Math.max(0, target * 60 - seconds);
   const timeStatus = target > 0 ? remainingSeconds > 0 ? `Hedefe ${duration(Math.ceil(remainingSeconds / 60) * 60)} kaldı` : 'Hedef tamam ✓' : null;
-  const visibleTasks = tasks.filter(task => taskFilter === 'all' || (taskFilter === 'completed' ? task.progress === 1 : task.progress !== 1));
   const days = Array.from({length: 7}, (_, index) => {
     const date = new Date(today + 'T12:00:00Z');
     date.setUTCDate(date.getUTCDate() - 6 + index);
@@ -143,14 +140,10 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
 
     <div className="content-grid today-primary-grid">
       <div className="column">
-        {(modules?.tasks??true)&&<Card className="tasks-summary-card" title="Bugünün görevleri" action={<button className="button small secondary" disabled={preview} onClick={addTask}>+ Görev ekle</button>}>
-          {tasks.length > 0 && <div className="today-task-filters" role="group" aria-label="Bugünün görevlerini filtrele">{([{id:'all',label:'Tümü',count:tasks.length},{id:'pending',label:'Bekleyen',count:tasks.length-completed},{id:'completed',label:'Tamamlanan',count:completed}] as const).map(filter => <button key={filter.id} type="button" aria-pressed={taskFilter === filter.id} onClick={() => setTaskFilter(filter.id)}>{filter.label}<span>{filter.count}</span></button>)}</div>}
-          {!preview && !activeSession && completed < tasks.length && taskFilter !== 'completed' &&
-            <NextStudy key={today} state={state} today={today} remainingSeconds={target > 0 && (plan || state.settings) ? remainingSeconds : null}
-              command={command} busy={busy} openTimer={openTimer}/>}
-          {tasks.length === 0 ? <Empty icon={<ListTodo size={27}/>} title="Bugün için temiz bir sayfa" text="Çalışmak istediğin konuyu ilk görevine dönüştür." action={<button className="text-button" disabled={preview} onClick={addTask}>İlk görevimi oluştur<ArrowUpRight size={16}/></button>}/> : visibleTasks.length === 0 ? <p className="today-filter-empty">{taskFilter === 'completed' ? 'Tamamladığın görevler burada görünecek.' : 'Bugünün tüm görevleri tamamlandı.'}</p> : <div className="task-preview" role="region" aria-label="Bugünün görev listesi" tabIndex={0}>{visibleTasks.map(task => <div className="task-line" key={task.id}><button className={'check-button ' + (task.progress === 1 ? 'checked' : '')} aria-label={task.title + (task.progress === 1 ? ' tamamlamasını geri al' : ' görevini tamamla')} disabled={busy || preview} onClick={() => void command('task.update', {id: task.id, expected_revision: task.revision, progress: task.progress === 1 ? 0 : 1, steps: task.steps.map(step => ({...step, completed: task.progress !== 1}))})}>{task.progress === 1 && <Check size={15}/>}</button><div><strong className={task.progress === 1 ? 'done' : ''}>{task.title}</strong><small><span className={subjectStyles.subjectLabel} data-subject-color={subjectColor(task.subject)}>{task.exam} {task.subject ?? 'Plansız'}</span> · {task.study_type}{isCarriedTask(task, today) && <> · Öncelikli · {formatDay(taskExpirationDay(task), {day: 'numeric', month: 'short'})} tarihinde silinir</>}</small></div><span className="pill">{task.planned_minutes} dk</span></div>)}</div>}
-          <div className="card-bottom"><span>{completed} tamamlandı · {tasks.length - completed} seni bekliyor</span><LinkButton onClick={() => go('tasks')}>Tüm görevler</LinkButton></div>
-        </Card>}
+        {(modules?.tasks??true)&&<TodayTasks key={today} state={state} tasks={tasks} today={today} completed={completed}
+          remainingSeconds={target > 0 && (plan || state.settings) ? remainingSeconds : null}
+          preview={preview} command={command} busy={busy} openTimer={openTimer} addTask={addTask}
+          onTask={onTask} allTasks={() => go('tasks')}/>}
         {(modules?.statistics??true)&&<Card className={'rhythm-card today-rhythm-card'+(weekTotal===0?' is-empty-week':'')} title="Çalışma ritmin" eyebrow="SON 7 GÜN" action={<LinkButton onClick={() => go('stats')}>İstatistikler</LinkButton>}>
           <div className="rhythm-summary-row">
             <div className="chart-summary"><strong>{duration(weekTotal)}</strong><span>toplam net çalışma</span></div>

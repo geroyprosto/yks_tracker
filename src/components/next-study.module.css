@@ -1,10 +1,10 @@
 .panel {
   margin: 0 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--primary) 11%, var(--surface)), color-mix(in srgb, var(--accent) 7%, var(--surface)));
   color: var(--foreground);
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
@@ -22,10 +22,15 @@
 .summary::-webkit-details-marker { display: none; }
 .summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .summary:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.panel[open] { border-color: color-mix(in srgb, var(--primary) 24%, transparent); }
+.summary > svg:first-child { color:var(--primary); }
 .title { display: grid; grid-template-columns: minmax(0, 1fr); font-weight: 600; }
-.title strong { font-size: 15px; color: var(--foreground); font-weight: 650; }
+.title strong { font-size: 16px; color: var(--foreground); font-weight: 650; }
 .panel:not([open]) .title strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .panel[open] .arrow { transform: rotate(180deg); }
+@media (prefers-reduced-motion:no-preference) {
+  :global([data-simple=false][data-reduced=false]) .arrow { transition:transform .2s; }
+}
 
 .body {
   display: grid;

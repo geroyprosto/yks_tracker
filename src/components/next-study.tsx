@@ -3,7 +3,7 @@
 import {useRef, useState} from 'react';
 import {ArrowRight, ChevronDown, ListStart, Play} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
-import {nextStudyOptions, studyTimeChoices, studyTimerPayload} from '@/lib/next-study';
+import {nextStudyOptions, studyTimeChoices, studyTimerPayload, type StudySuggestion} from '@/lib/next-study';
 import {duration, formatDay, type CommandFn} from '@/lib/ui';
 import styles from './next-study.module.css';
 
@@ -25,21 +25,10 @@ function goalLabel(seconds: number | null) {
   return 'Hedefe ' + duration(Math.ceil(seconds / 60) * 60) + ' kaldı';
 }
 
-export function NextStudy({state, today, remainingSeconds, command, busy, openTimer}: Props) {
-  const [selection, setSelection] = useState<string | null>(null);
-  const [available, setAvailable] = useState<number | null>(null);
+export function useStudyTimer({command, busy, openTimer}: Pick<Props, 'command' | 'busy' | 'openTimer'>) {
   const [error, setError] = useState('');
   const starting = useRef(false);
-  const {choices, preferred} = studyTimeChoices(remainingSeconds);
-  const budget = available && choices.includes(available) ? available : preferred;
-  const options = nextStudyOptions(state, today, budget);
-  if (!options.length) return null;
-
-  const index = Math.max(0, options.findIndex(item => item.task.id === selection));
-  const suggestion = options[index];
-  const {task, minutes, estimate, expires, nextStep} = suggestion;
-  const course = [task.exam, task.subject].filter(Boolean).join(' ');
-  const start = async () => {
+  const start = async (suggestion: StudySuggestion) => {
     if (busy || starting.current) return;
     if (!navigator.onLine) {
       setError('Sayacı başlatmak için internete bağlan.');
@@ -52,7 +41,22 @@ export function NextStudy({state, today, remainingSeconds, command, busy, openTi
       else setError('Sayaç başlatılamadı. Bağlantını kontrol edip yeniden dene.');
     } finally { starting.current = false; }
   };
+  return {start, error, clearError: () => setError('')};
+}
 
+export function NextStudy({state, today, remainingSeconds, command, busy, openTimer}: Props) {
+  const [selection, setSelection] = useState<string | null>(null);
+  const [available, setAvailable] = useState<number | null>(null);
+  const {start, error, clearError} = useStudyTimer({command, busy, openTimer});
+  const {choices, preferred} = studyTimeChoices(remainingSeconds);
+  const budget = available && choices.includes(available) ? available : preferred;
+  const options = nextStudyOptions(state, today, budget);
+  if (!options.length) return null;
+
+  const index = Math.max(0, options.findIndex(item => item.task.id === selection));
+  const suggestion = options[index];
+  const {task, minutes, estimate, expires, nextStep} = suggestion;
+  const course = [task.exam, task.subject].filter(Boolean).join(' ');
   return <details className={styles.panel}>
     <summary className={styles.summary}>
       <ListStart size={19} aria-hidden="true"/>
@@ -72,17 +76,17 @@ export function NextStudy({state, today, remainingSeconds, command, busy, openTi
         <p className={styles.timeLabel}><strong>Ayırabileceğin süre</strong><span>{goalLabel(remainingSeconds)}</span></p>
         <div className={styles.choices} role="group" aria-label="Ayırabileceğin süre">
           {choices.map(value => <button key={value} type="button" aria-pressed={budget === value}
-            onClick={() => {setAvailable(value); setSelection(null); setError('');}}>{value} dk</button>)}
+            onClick={() => {setAvailable(value); setSelection(null); clearError();}}>{value} dk</button>)}
         </div>
       </div>
       <p>{estimate === null ? task.planned_minutes ? 'Planladığın süre doldu. Görev hâlâ açık.' : 'Bu göreve süre belirlemedin.'
         : 'Tahmini kalan süre ' + estimate + ' dk.'} Sayaç bittiğinde görevi kendin tamamlarsın.</p>
       <div className={styles.actions}>
         {options.length > 1 && <button type="button" className={styles.other}
-          onClick={() => {setSelection(options[(index + 1) % options.length].task.id); setError('');}}>
+          onClick={() => {setSelection(options[(index + 1) % options.length].task.id); clearError();}}>
           Başka görev <span>{index + 1}/{options.length}</span><ArrowRight size={15} aria-hidden="true"/>
         </button>}
-        <button className="button primary" type="button" disabled={busy} onClick={() => void start()}
+        <button className="button primary" type="button" disabled={busy} onClick={() => void start(suggestion)}
           aria-label={minutes + ' dk çalış · ' + task.title + ' için ' + minutes + ' dakikalık sayacı başlat'}>
           <Play size={15} aria-hidden="true"/>{minutes} dk çalış
         </button>

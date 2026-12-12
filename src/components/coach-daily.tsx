@@ -7,6 +7,7 @@ import {ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, Ch
 import {timeProgress} from '@/lib/progress';
 import {duration} from '@/lib/ui';
 import {intentions,rhythms,type CoachBlock,type CoachPlan,type focusCourses,type Preferences} from '@/lib/coach-plan';
+import {CoachOrbit} from './coach-orbit';
 import styles from './coach.module.css';
 
 type EditorProps={
@@ -223,6 +224,7 @@ export function CoachDaily(props:DailyProps){
                 <button className={styles.alternate} onClick={()=>{setChoice(null);skip(selected);}}><RefreshCw size={18}/>Başka öneri</button></>:
                 <button className={styles.primary} onClick={onReport}>Haftama göz at<ArrowRight size={16}/></button>}
           </div>
+          <CoachOrbit/>
         </div>
         {skipped>0&&<button className={styles.undo} onClick={()=>{setChoice(null);undo();}}><RotateCcw size={15}/>Atladıklarımı geri getir ({skipped})</button>}
         {selected&&<Brief key={selected.key} block={selected} canPlan={canPlan} onPlan={onPlan} onTopic={onTopic} edit={()=>{

@@ -1,0 +1,99 @@
+.sky {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  isolation:isolate;
+  z-index:-1;
+  pointer-events:none;
+  content-visibility:auto;
+  background:
+    radial-gradient(ellipse at 68% 40%,#13367085,transparent 52%),
+    radial-gradient(ellipse at 91% 88%,#40247170,transparent 51%),
+    linear-gradient(115deg,#0e243c,#0a1631 59%,#0a0e28);
+}
+.stars,.glow,.planet,.rings,.dial {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+}
+.stars {
+  background:url('/coach-stars.svg') repeat right center;
+  mask-image:linear-gradient(90deg,transparent 18%,#000 66%);
+}
+.system {
+  position:absolute;
+  width:min(52.5cqw,var(--orbit-max,490px));
+  aspect-ratio:1;
+  top:50%;
+  left:76%;
+  translate:-50% -50%;
+}
+.glow {
+  background:
+    radial-gradient(closest-side at 37% 34%,#76faff9c,#52cdff47 53%,transparent 82%),
+    radial-gradient(closest-side at 66% 67%,#e07bff8c,#9952ff40 54%,transparent 80%),
+    radial-gradient(closest-side,#3762ee98 15%,#2540d938 65%,transparent);
+}
+.planet {
+  inset:29%;
+  width:42%;
+  height:42%;
+  border-radius:50%;
+  background:#182954 url('/coach-planet.webp') center / cover;
+  box-shadow:0 0 22px #6c92ff85,-5px -6px 30px #57deff50,7px 5px 31px #a060ff55;
+}
+.dial {color:#97cffd;rotate:-65deg}
+.rings {filter:drop-shadow(0 1px 4px #6989ffb8)}
+.fast {--period:16s;--lead:-6s;--start:135deg}
+.slow {--period:24s;--lead:-22s;--start:-30deg}
+.revolve,.stabilize {
+  transform-origin:0 0;
+}
+.revolve {transform:rotate(var(--start))}
+.stabilize {transform:rotate(calc(-1 * var(--start)))}
+.motion {
+  display:none;
+  position:absolute;
+  top:14px;
+  right:14px;
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  align-items:center;
+  justify-content:center;
+  border:1px solid #cee9ff40;
+  background:#0e193a9c;
+  color:#d4edff;
+}
+.motion:hover,.motion:focus-visible {border-color:#8cdeff;background:#18365e;color:white}
+@keyframes spin {from {transform:rotate(0)} to {transform:rotate(1turn)}}
+@keyframes breathe {to {opacity:.58;scale:1.08}}
+@keyframes drift {to {opacity:.64;translate:-8px 4px}}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :global([data-simple=false][data-reduced=false]) .motion {display:flex}
+  :global([data-simple=false][data-reduced=false]) .sky {
+    & .revolve {animation:spin var(--period) linear var(--lead) infinite}
+    & .stabilize {animation:spin var(--period) linear var(--lead) infinite reverse}
+    & .dial {animation:spin 96s linear infinite reverse}
+    & .glow {animation:breathe 6s ease-in-out infinite alternate}
+    & .stars {animation:drift 12s ease-in-out infinite alternate}
+    &[data-paused=true] * {animation-play-state:paused}
+  }
+}
+@container feature (max-width:570px) {
+  .system {left:78%;top:40%;width:55cqw}
+  .motion {top:8px;right:8px}
+  .stars {background-size:385px auto}
+}
+@container feature (max-width:430px) {
+  .system {left:81%;top:88px;width:55cqw}
+  .motion {width:32px;height:32px}
+}
+@container feature (max-width:330px) {
+  .system {left:84%;width:51cqw}
+}
+:global([data-simple=true]) .sky {display:none}
+@media (forced-colors:active) {
+  .sky,.motion {display:none}
+}

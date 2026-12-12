@@ -13,6 +13,7 @@ import {blockFields, blockTask, coachPlan, completedToday, defaults, focusCourse
   type CheckIn, type CoachBlock, type Preferences} from '@/lib/coach-plan';
 import {coachWeek} from '@/lib/coach-week';
 import {useCoachMedicine} from './use-coach-medicine';
+import {CoachOrbit} from './coach-orbit';
 import {CoachDaily} from './coach-daily';
 import {CoachBalance} from './coach-balance';
 import {CoachEvidence} from './coach-evidence';
@@ -209,6 +210,7 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
         <div className={styles.kicker}><MessageCircle size={20}/>Koça sor</div>
         <h2>Bugün neye ihtiyacın var?</h2>
         <p>Vaktini, çalışmak istediğin dersi ya da nasıl hissettiğini yaz.</p>
+        <CoachOrbit/>
       </div>
       <div className={styles.conversation}>
         <form onSubmit={event=>{event.preventDefault();if(question.trim())ask(question);}}>

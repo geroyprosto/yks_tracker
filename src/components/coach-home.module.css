@@ -14,8 +14,10 @@
   border: 1px solid #ffffff38;
   border-radius: 18px;
   background:
-    linear-gradient(90deg, #0c293df5 6%, #0c293dd9 42%, #0c293d9e 64%, #0c293d12 88%),
-    url('/coach-valley.svg') right 49% / auto 195% no-repeat #0c293d;
+    linear-gradient(90deg,#0d2039 3%,#0d2039ed 35%,#0d20396b 73%,#0d203945),
+    url('/coach-planet.webp') 71% 25% / 144px auto no-repeat,
+    radial-gradient(ellipse at 70% 110%,#745fe4a1,transparent 55%),
+    url('/coach-stars.svg') center / 380px auto #0a1631;
   box-shadow: 0 3px 9px #071d3114;
   color: white;
   text-align: left;
@@ -79,6 +81,6 @@
   .link strong { grid-column: 2 / -1; justify-self: start; }
 }
 @media (max-width: 480px) {
-  .link { padding: 14px; gap: 10px; }
+  .link { padding: 14px; gap: 10px; background-position:center, right -30px center, center, center; }
 }
 @media (prefers-reduced-motion: reduce) { .link { transition: none; } }

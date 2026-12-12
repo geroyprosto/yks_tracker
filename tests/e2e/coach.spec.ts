@@ -333,3 +333,42 @@ test('local questions adapt the schedule and only the selected focus is submitte
   await expect.poll(()=>requests.length).toBe(1);
   expect(requests[0]).toEqual({action:'report',request_id:expect.any(String),focus:'results',start_date:'2026-12-06',end_date:today});
 });
+
+test('coach orbit respects motion and display preferences without blocking the start button',async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.emulateMedia({reducedMotion:'no-preference',forcedColors:'none'});
+  const state=fixture();
+  state.settings!.reduced_motion=false;
+  const requests=await open(page,state);
+  const session=page.getByRole('region',{name:'Sıradaki çalışma'});
+  const orbit=session.locator('[data-coach-orbit]');
+  const start=session.getByRole('button',{name:/dk başla/});
+  const moving=()=>orbit.evaluate(node=>node.getAnimations({subtree:true})
+    .some(animation=>animation instanceof CSSAnimation&&animation.playState==='running'));
+  await expect(orbit).toBeVisible();
+  await expect(orbit).toHaveAttribute('aria-hidden','true');
+  await expect(orbit).toHaveCSS('pointer-events','none');
+  await expect.poll(moving).toBe(true);
+  await start.click({trial:true});
+  await session.getByRole('button',{name:'Animasyonu duraklat'}).click();
+  await expect.poll(moving).toBe(false);
+  await page.reload();
+  const play=session.getByRole('button',{name:'Animasyonu oynat'});
+  await expect(play).toBeVisible();
+  await expect.poll(moving).toBe(false);
+  await play.click();
+  await expect.poll(moving).toBe(true);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(session.getByRole('button',{name:'Animasyonu duraklat'})).toBeHidden();
+  await expect.poll(moving).toBe(false);
+  await page.emulateMedia({reducedMotion:'no-preference',forcedColors:'active'});
+  await expect(orbit).toBeHidden();
+  await start.click({trial:true});
+  await page.emulateMedia({forcedColors:'none'});
+  await page.evaluate(()=>localStorage.setItem('yksim-simple','true'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-simple','true');
+  await start.click({trial:true});
+  await expect(orbit).toBeHidden();
+  expect(requests).toHaveLength(0);
+});

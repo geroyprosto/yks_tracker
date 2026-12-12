@@ -64,7 +64,7 @@
         <summary>Görev ekle</summary>
         <form id="task-form">
           <label>Görev adı<input id="task-title" type="text" required maxlength="240" autocomplete="off"></label>
-          <label>Plan tarihi<input id="task-date" type="date" required></label>
+          <label>Plan tarihi<input id="task-date" type="date" max="9999-12-26" required></label>
           <button type="submit">Cihaza kaydet</button>
         </form>
       </details>
@@ -221,7 +221,7 @@
           if (canEdit && item.progress < 1 && item.id && (item.queued || Number.isInteger(item.revision)) &&
               !failedTasks.has(item.id)) {
             const complete = taskButton('Tamamla', () =>
-              changeTask(owner => taskQueue.complete(owner, item.id), 'Tamamlama işlemi bu cihazda kaydedildi.'));
+              changeTask(owner => taskQueue.complete(owner, item.id, item.revision), 'Tamamlama işlemi bu cihazda kaydedildi.'));
             complete.setAttribute('aria-label', title + ' görevini tamamla');
             row.append(complete);
           }
@@ -259,6 +259,13 @@
       const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
         Number.isFinite(Date.parse(value + 'T00:00:00Z'));
       const validSubject = value => value === null || typeof value === 'string';
+      function updatePlanDate() {
+        let format;
+        try { format = new Intl.DateTimeFormat('sv-SE', {timeZone: snapshot?.timezone || 'Europe/Istanbul'}); }
+        catch { format = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Istanbul'}); }
+        taskDate.min = format.format(new Date());
+        if (!taskDate.value) taskDate.value = taskDate.min;
+      }
       function validSnapshot(saved, owner) {
         return saved && saved.version === 1 && saved.owner === owner && typeof saved.savedAt === 'string' &&
           Number.isFinite(Date.parse(saved.savedAt)) &&
@@ -289,10 +296,7 @@
             queueView = null;
             taskNotice.textContent = 'Cihazdaki bekleyen işlemler okunamadı. Son güncellemedeki kayıtlarını görüntüleyebilirsin.';
           }
-          if (!taskDate.value) {
-            const today = new Date();
-            taskDate.value = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-          }
+          updatePlanDate();
           renderQueue();
           renderRecords();
           workspace.hidden = false;
@@ -309,6 +313,9 @@
       topicQuery.addEventListener('input', refreshWorkspace);
       taskForm.addEventListener('submit', async event => {
         event.preventDefault();
+        // A form left open past midnight must not create an already expired task.
+        updatePlanDate();
+        if (!taskDate.reportValidity()) return;
         const title = taskTitle.value.trim();
         const date = taskDate.value;
         if (!title) { taskTitle.focus(); return; }

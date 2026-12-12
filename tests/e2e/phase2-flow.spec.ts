@@ -1,3 +1,5 @@
+import {randomUUID} from 'node:crypto';
+import {optimisticCommand} from '../../src/lib/optimistic-command';
 import {expect,test,type Page} from '@playwright/test';
 import {emptyState,type AppState,type ExamRecord} from '../../src/lib/domain/types';
 
@@ -9,7 +11,18 @@ function state():AppState{
  ]}];
  return value;
 }
-async function open(page:Page,value:AppState){
+async function open(page:Page,value:AppState,requests:Record<string,unknown>[]){
+ await page.route('**/api/command',route=>{
+  const command=route.request().postDataJSON();
+  requests.push(command);
+  const id=command.payload.id ?? randomUUID();
+  // Keep subsequent state reads consistent with the minimal receipt.
+  const updated=optimisticCommand(value,command.type,command.payload,id,now);
+  if(!updated)throw new Error('Unexpected mock command: '+command.type);
+  Object.assign(value,updated);
+  const receipt={ok:true,id,request_id:command.request_id,replayed:false};
+  return route.fulfill({json:route.request().headers().prefer==='return=minimal' ? receipt : {...receipt,state:value}});
+ });
  await page.clock.setFixedTime(new Date(now));
  await page.route('**/api/state',route=>route.fulfill({json:value}));
  await page.route('**/api/calendar/today',route=>route.fulfill({json:{connected:false,date:'2026-09-24',timezone:'Europe/Istanbul',events:[],refreshedAt:null}}));
@@ -29,8 +42,7 @@ test('exam form calculates net and a score from subject answers without a blank 
   reported_total_net:40+index,total_net:40+index,total_net_source:'reported' as const,
   revision:1,created_at:now,updated_at:now,
  }));
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Sınav Sonuçları');
+ await open(page,value,requests);await navigate(page,'Sınav Sonuçları');
  await expect(page.getByRole('button',{name:'PDF yükle'})).toHaveCount(0);
  await page.getByRole('button',{name:'Deneme ekle'}).click();
  const dialog=page.getByRole('dialog',{name:'Yeni deneme ekle'});
@@ -62,8 +74,7 @@ test('exam form calculates net and a score from subject answers without a blank 
 
 test('exam form blocks correct and wrong totals above a subject question count',async({page})=>{
  const value=state();const requests:Record<string,unknown>[]=[];
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Sınav Sonuçları');
+ await open(page,value,requests);await navigate(page,'Sınav Sonuçları');
  await page.getByRole('button',{name:'Deneme ekle'}).click();
  const dialog=page.getByRole('dialog',{name:'Yeni deneme ekle'});
  await dialog.getByLabel('Türkçe doğru').fill('40');
@@ -81,8 +92,7 @@ test('AYT Sayısal uses the section question counts for unanswered questions and
   {key:'kimya',label:'Kimya',question_count:13},
   {key:'biyoloji',label:'Biyoloji',question_count:13},
  ]});
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Sınav Sonuçları');
+ await open(page,value,requests);await navigate(page,'Sınav Sonuçları');
  await page.getByRole('button',{name:'Deneme ekle'}).click();
  const dialog=page.getByRole('dialog',{name:'Yeni deneme ekle'});
  await dialog.locator('.exam-editor-top select').selectOption('AYT_SAYISAL');
@@ -110,8 +120,7 @@ test('editing a complete exam recalculates subject answers and preserves net-onl
  };
  value.exams=[complete,{...complete,id:'legacy',name:'Eski net sonucu',exam_date:'2026-09-23',
   results:[{section_key:'turkce',correct:null,wrong:null,blank:null,net:20},{section_key:'matematik',correct:null,wrong:null,blank:null,net:20}]}];
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Sınav Sonuçları');
+ await open(page,value,requests);await navigate(page,'Sınav Sonuçları');
  await page.getByRole('button',{name:'Tam sonuç düzenle'}).click();
  const completeDialog=page.getByRole('dialog',{name:'Denemeyi düzenle'});
  await expect(completeDialog.getByLabel('Türkçe doğru')).toHaveValue('28');
@@ -148,13 +157,13 @@ test('editing one old net-only subject keeps the other subject and recorded scor
   results:[{section_key:'turkce',correct:null,wrong:null,blank:null,net:20},{section_key:'matematik',correct:null,wrong:null,blank:null,net:15}],
   reported_total_net:null,total_net:35,total_net_source:'sections',revision:1,created_at:now,updated_at:now,
  }];
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Sınav Sonuçları');
+ await open(page,value,requests);await navigate(page,'Sınav Sonuçları');
  await page.getByRole('button',{name:'Eski ders netleri düzenle'}).click();
  const dialog=page.getByRole('dialog',{name:'Denemeyi düzenle'});
  await dialog.getByLabel('Türkçe doğru').fill('10');
  await dialog.getByLabel('Türkçe yanlış').fill('5');
  await dialog.getByRole('button',{name:'Denemeyi kaydet'}).click();
+ await expect(dialog).not.toBeVisible();
  expect(requests[0].payload).toMatchObject({
   results:[{section_key:'turkce',correct:10,wrong:5},{section_key:'matematik',net:15}],
   reported_total_net:null,
@@ -170,8 +179,7 @@ test('replacing an old overall net requires complete subject answers',async({pag
   notes:'',score:300,rank:null,source_document_id:null,import_metadata:null,results:[],
   reported_total_net:35,total_net:35,total_net_source:'reported',revision:1,created_at:now,updated_at:now,
  }];
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Sınav Sonuçları');
+ await open(page,value,requests);await navigate(page,'Sınav Sonuçları');
  await page.getByRole('button',{name:'Eski toplam net düzenle'}).click();
  const dialog=page.getByRole('dialog',{name:'Denemeyi düzenle'});
  await dialog.getByLabel('Türkçe doğru').fill('10');
@@ -180,6 +188,7 @@ test('replacing an old overall net requires complete subject answers',async({pag
  expect(requests).toHaveLength(0);
  await dialog.getByLabel('Matematik doğru').fill('0');
  await dialog.getByRole('button',{name:'Denemeyi kaydet'}).click();
+ await expect(dialog).not.toBeVisible();
  expect(requests).toHaveLength(1);
  expect(requests[0].payload).toMatchObject({reported_total_net:null,
   results:[{section_key:'turkce',correct:10,wrong:0},{section_key:'matematik',correct:0,wrong:0}]});
@@ -188,8 +197,7 @@ test('replacing an old overall net requires complete subject answers',async({pag
 
 test('journal saves original writing without filling optional fields or analysis checkboxes',async({page})=>{
  const value=state();const requests:Record<string,unknown>[]=[];
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Günlüğüm');
+ await open(page,value,requests);await navigate(page,'Günlüğüm');
  await page.getByLabel('Bugün aklında neler kaldı?').fill('  Kendi cümlem.\nİkinci satır.  ');
  await expect(page.getByRole('checkbox',{name:/Analize dahil etme/})).toHaveCount(0);
  await expect(page.getByText('Gelecekteki AI analiziyle paylaşılabilecek alanlar')).toHaveCount(0);
@@ -205,8 +213,7 @@ test('editing an old journal removes stale legacy share keys without showing sha
  value.journal_entries=[{id:'old-journal',journal_date:'2026-09-24',original_text:'Önceki not',
   structured_fields:{mood:'iyi'},exclude_from_analysis:false,ai_shared_fields:['original_text','mood'],
   revision:1,created_at:now,updated_at:now}];
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Günlüğüm');
+ await open(page,value,requests);await navigate(page,'Günlüğüm');
  await page.getByLabel('Ruh hâli').fill('');
  await page.getByRole('button',{name:'Günlüğü kaydet'}).click();
  expect(requests[0]).toMatchObject({type:'journal.update',payload:{id:'old-journal',ai_shared_fields:['original_text']}});
@@ -220,12 +227,7 @@ test('account settings keep journal analysis on by default and let the owner tur
   difficulty_factors:{easy:1,medium:1.25,hard:1.5},weekday_targets:Array(7).fill(360),
   theme:'ocean',appearance:'dark',reduced_motion:false,simple_view:false,
   journal_analysis_enabled:true,revision:1};
- await page.route('**/api/command',route=>{
-  const request=route.request().postDataJSON();requests.push(request);
-  value.settings={...value.settings!,journal_analysis_enabled:request.payload.enabled,revision:2};
-  return route.fulfill({json:{ok:true,state:value}});
- });
- await open(page,value);await navigate(page,'Ayarlar');
+ await open(page,value,requests);await navigate(page,'Ayarlar');
  await page.getByRole('button',{name:'Hesap',exact:true}).click();
  const toggle=page.getByRole('checkbox',{name:'Günlük kayıtlarını AI analizlerinde kullan'});
  await expect(toggle).toBeChecked();
@@ -237,8 +239,7 @@ test('account settings keep journal analysis on by default and let the owner tur
 
 test('study report marks a day explicitly and opens its matching journal date',async({page})=>{
  const value=state();const requests:Record<string,unknown>[]=[];
- await page.route('**/api/command',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
- await open(page,value);await navigate(page,'Çalışma İstatistikleri');
+ await open(page,value,requests);await navigate(page,'Çalışma İstatistikleri');
  await page.locator('.stats-chart-time .stats-bar').nth(2).click();
  await page.getByRole('button',{name:'Dinlenme günü'}).click();
  expect(requests).toHaveLength(1);
@@ -249,12 +250,11 @@ test('study report marks a day explicitly and opens its matching journal date',a
 
 test('journal AI suggestion stays a review draft until explicit save',async({page})=>{
  const value=state();const commands:Record<string,unknown>[]=[];const suggestions:Record<string,unknown>[]=[];
- await page.route('**/api/command',route=>{commands.push(route.request().postDataJSON());return route.fulfill({json:{ok:true,state:value}})});
  await page.route('**/api/journal/suggest',route=>{
   suggestions.push(route.request().postDataJSON());
   return route.fulfill({json:{ok:true,fields:{wake_at:'07:30',mood:'İyi'},usage:{input_tokens:80,output_tokens:40,estimated_cost_usd:0.003}}});
  });
- await open(page,value);await navigate(page,'Günlüğüm');
+ await open(page,value,commands);await navigate(page,'Günlüğüm');
  const original='07:30 uyandım. Ruh hâlim İyi.';
  await page.getByLabel('Bugün aklında neler kaldı?').fill(original);
  await page.getByRole('button',{name:'AI ile öner'}).click();

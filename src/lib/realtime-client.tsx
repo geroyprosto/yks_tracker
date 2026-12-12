@@ -18,10 +18,15 @@ export function useStudyRealtime({enabled,onDirty,onReconnect}:{enabled:boolean;
     let version:string|null|undefined;
     let lastRepair=Date.now();
     let initialized=false;
+    let resumedDuringCheck=false;
     const visible=()=>!stopped&&navigator.onLine&&document.visibilityState==='visible';
     const repair=()=>{lastRepair=Date.now();(callbacks.current.onReconnect??callbacks.current.onDirty)();};
     const check=async(resuming=false)=>{
-      if(!visible()||active)return;
+      if(!visible())return;
+      // A tab can regain focus while the version probe is still in flight.
+      // Reuse that request but remember to refresh even on an unchanged version.
+      if(active){if(resuming)resumedDuringCheck=true;return;}
+      resumedDuringCheck=false;
       clearTimeout(timer);
       const controller=new AbortController();active=controller;
       const timeout=setTimeout(()=>controller.abort(),10_000);
@@ -38,17 +43,17 @@ export function useStudyRealtime({enabled,onDirty,onReconnect}:{enabled:boolean;
             repair();
           }else if(version!==body.version){
             lastRepair=Date.now();callbacks.current.onDirty();
-          }else if(resuming||Date.now()-lastRepair>=REPAIR_INTERVAL)repair();
+          }else if(resuming||resumedDuringCheck||Date.now()-lastRepair>=REPAIR_INTERVAL)repair();
           version=body.version;
         }else if(body.enabled===false){
           setStatus('disabled');interval=FALLBACK_INTERVAL;version=undefined;
-          if(resuming||Date.now()-lastRepair>=FALLBACK_INTERVAL)repair();
+          if(resuming||resumedDuringCheck||Date.now()-lastRepair>=FALLBACK_INTERVAL)repair();
         }else throw new Error('Invalid version response');
         initialized=true;
       }catch{
         if(!visible()||active!==controller)return;
         setStatus('error');interval=FALLBACK_INTERVAL;version=undefined;
-        if(resuming||Date.now()-lastRepair>=FALLBACK_INTERVAL)repair();
+        if(resuming||resumedDuringCheck||Date.now()-lastRepair>=FALLBACK_INTERVAL)repair();
       }finally{
         clearTimeout(timeout);
         if(active===controller){active=null;if(visible())timer=setTimeout(()=>void check(),interval);}

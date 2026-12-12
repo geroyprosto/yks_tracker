@@ -20,13 +20,14 @@ async function taskProgressPage(page: Page, initialProgress = .2) {
     priority: 'normal', position: 0, notes: '', study_type: 'Tekrar', steps: [],
     revision: 1, created_at: timestamp, updated_at: timestamp,
   }];
+  await page.route('**/api/realtime?*', route => route.fulfill({json: {enabled: false}}));
   await page.route('**/api/state', route => route.fulfill({ json: state }));
   await page.route('**/api/command', async route => {
-    const body = route.request().postDataJSON() as { type: string; payload: { progress?: number } };
+    const body = route.request().postDataJSON() as { request_id: string; type: string; payload: { progress?: number } };
     expect(body.type).toBe('task.update');
     state.tasks[0].progress = body.payload.progress ?? 0;
     state.tasks[0].revision++;
-    await route.fulfill({ json: { ok: true, state } });
+    await route.fulfill({ json: { ok: true, id: state.tasks[0].id, request_id: body.request_id, replayed: false, state } });
   });
   await page.goto('/');
   const ring = page.getByRole('img', { name: 'Görevler: %' + Math.round(initialProgress * 100) });

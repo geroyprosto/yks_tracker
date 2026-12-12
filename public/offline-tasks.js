@@ -26,12 +26,37 @@
   function keys() {
     return Array.from({length:localStorage.length}, (_, i) => localStorage.key(i)).filter(name => name?.startsWith(prefix));
   }
+  function validDay(date) {
+    return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().slice(0,10) === date;
+  }
+  function decodeJob(raw, owner, slot) {
+    if (raw === null) return null;
+    let job;
+    try { job = JSON.parse(raw); } catch { /* Keep the original entry until explicitly dismissed. */ }
+    if (job?.owner === owner && job.slot === slot && Number.isFinite(job.time) &&
+        typeof job.requestId === 'string' && job.requestId && typeof job.title === 'string' &&
+        ((job.type === 'create' && validDay(job.date) && !job.dependsOn) ||
+         (job.type === 'complete' && typeof job.id === 'string' &&
+           (job.dependsOn ? job.dependsOn === job.id : Number.isSafeInteger(job.revision) && job.revision > 0)))) return job;
+    // One damaged entry must never hide or stall unrelated tasks. Its contents
+    // may belong to another account, so neither display nor transmit them.
+    return {owner, slot, time:0, type:'invalid', requestId:'invalid:' + slot, title:'Okunamayan görev işlemi',
+      error:{message:'Bu cihazdaki işlem bozuk veya eksik. Diğer görevlerin eşitlenmeye devam eder.'}};
+  }
   function jobs(owner) {
     const mine = prefix + owner + ':';
-    return keys().filter(name => name.startsWith(mine)).map(name => JSON.parse(localStorage.getItem(name)))
-      .filter(job => job?.owner === owner).sort((a,b) => a.time - b.time || a.slot.localeCompare(b.slot));
+    const list = keys().filter(name => name.startsWith(mine))
+      .map(name => decodeJob(localStorage.getItem(name), owner, name.slice(mine.length))).filter(Boolean);
+    const parents = new Set(list.filter(job => job.type === 'create').map(job => job.slot));
+    for (const job of list) {
+      if (job.dependsOn && !parents.has(job.dependsOn)) {
+        job.error = {message:'Bu işlem için gereken görev cihazda bulunamadı.'};
+      }
+    }
+    return list.sort((a,b) => a.time - b.time || a.slot.localeCompare(b.slot));
   }
-  function read(job) { return JSON.parse(localStorage.getItem(key(job))); }
+  function read(job) { return decodeJob(localStorage.getItem(key(job)), job.owner, job.slot); }
   function put(job) {
     try { localStorage.setItem(key(job), JSON.stringify(job)); }
     catch { throw new Error('Görev bu cihaza kaydedilemedi. Tarayıcıdaki boş alanı ve site verisi izinlerini kontrol et.'); }
@@ -76,8 +101,10 @@
       if (!owner || !copy) return {tasks:[], pending:0, failed:[]};
       const result = [...(tasks || copy.tasks)], failed = [], list = jobs(owner);
       for (const job of list.filter(item => item.type === 'create')) {
+        const steps = Array.isArray(job.details?.steps) ? job.details.steps : [];
+        const progress = steps.length ? steps.filter(step => step?.completed === true).length / steps.length : 0;
         result.push({id:job.slot, title:job.title, date:job.date, subject:job.details?.subject || '',
-          revision:0, progress:job.completed ? 1 : 0, queued:true});
+          revision:0, progress:job.completed ? 1 : progress, queued:true});
       }
       for (const job of list) {
         if (job.error) failed.push({requestId:job.requestId, taskId:job.id || job.slot, title:job.title,
@@ -94,8 +121,7 @@
   async function create(owner, {title, date, details}) {
     title = typeof title === 'string' ? title.trim() : '';
     if (!title || title.length > 240) throw new Error('1–240 karakterlik bir görev adı yaz.');
-    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
-        new Date(date).toISOString().slice(0,10) !== date) throw new Error('Geçerli bir plan tarihi seç.');
+    if (!validDay(date)) throw new Error('Geçerli bir plan tarihi seç.');
     return locked(copyKey, () => {
       writable(owner);
       const slot = crypto.randomUUID();
@@ -104,21 +130,25 @@
       return slot;
     });
   }
-  async function complete(owner, id) {
+  async function complete(owner, id, expectedRevision) {
     return locked(copyKey, () => {
       const copy = writable(owner), list = jobs(owner);
       if (list.some(job => job.type === 'complete' && job.id === id && !job.error)) return;
       if (list.some(job => job.error && (job.id === id || job.slot === id))) throw new Error('Önce bu görevin eşitleme uyarısını çöz.');
       const parent = list.find(job => job.type === 'create' && job.slot === id);
       const task = copy.tasks.find(row => row.id === id);
-      if (parent?.completed || task?.progress === 1) return;
-      if (!parent && (!task || !(task.revision > 0))) throw new Error('Bu görev için güncel bir çevrimdışı kopya gerekiyor.');
+      const revision = expectedRevision ?? task?.revision;
+      if (!parent && (!task || !Number.isSafeInteger(revision) || revision < 1)) throw new Error('Bu görev için güncel bir çevrimdışı kopya gerekiyor.');
+      // Another tab can install a newer copy after this tab rendered its button.
+      // Never silently complete steps that were not visible when it was clicked.
+      if (!parent && revision < task.revision) throw new Error('Görev başka bir sekmede değişti. Güncel hâlini kontrol edip yeniden dene.');
+      if (parent?.completed || (task?.progress === 1 && revision === task.revision)) return;
       if (parent && !parent.attempted) {
         put({...parent, completed:true});
       } else {
         const slot = crypto.randomUUID();
         put({owner, slot, requestId:slot, time:Date.now(), type:'complete', id,
-          title:parent?.title ?? task.title, ...(parent ? {dependsOn:parent.slot} : {revision:task.revision})});
+          title:parent?.title ?? task.title, ...(parent ? {dependsOn:parent.slot} : {revision})});
       }
       announce(changed, owner);
     });
@@ -131,8 +161,9 @@
     localStorage.setItem(copyKey, JSON.stringify(copy));
   }
   function validTask(task) {
-    return Boolean(task && typeof task.id === 'string' && Number.isInteger(task.revision) && task.revision > 0 &&
-      typeof task.title === 'string' && typeof task.date === 'string' && Number.isFinite(task.progress));
+    return Boolean(task && typeof task.id === 'string' && task.id && Number.isSafeInteger(task.revision) && task.revision > 0 &&
+      typeof task.title === 'string' && validDay(task.date) && (task.subject === null || typeof task.subject === 'string') &&
+      Number.isFinite(task.progress) && task.progress >= 0 && task.progress <= 1);
   }
   function body(job) {
     const envelope = {owner:job.owner, request_id:job.requestId, type:job.type};
@@ -174,7 +205,8 @@
         await locked(copyKey, () => pauseForSignIn(job,savedAt));
         return;
       }
-      if (response.ok && (result?.ok !== true || result.request_id !== job.requestId || !validTask(result.task))) return;
+      if (response.ok && (result?.ok !== true || result.request_id !== job.requestId || !validTask(result.task) ||
+          (job.type === 'complete' && (result.task.id !== job.id || result.task.progress !== 1)))) return;
       await locked(copyKey, () => {
         const copy = snapshot(owner), current = read(job);
         if (!copy || !current || current.requestId !== job.requestId || (current.error && !response.ok)) return;

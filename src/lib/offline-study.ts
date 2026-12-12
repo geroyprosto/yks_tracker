@@ -7,7 +7,7 @@ import {localDate} from './ui';
 
 export const offlineStudyKey = 'yksim-offline-study-v1';
 const ownerCookie = 'yksim-offline-owner=';
-const shellCache = 'yksim-shell-v4';
+const shellCache = 'yksim-shell-v5';
 
 function deviceOwner() {
   return document.cookie.split(';').map(part => part.trim())
@@ -41,6 +41,18 @@ export function offlineStudySavedAt(owner?: string | null) {
   } catch { return null; }
 }
 
+// A session may expire between a local edit and its upload. Only the verified
+// student may see a reminder, and opting back in must precede any upload.
+export function pausedOfflineTaskCount(owner: string | null) {
+  try {
+    if (!owner) return 0;
+    const marker = deviceOwner();
+    if (marker && marker !== owner) return 0;
+    const count = offlineJobKeys(owner).length;
+    return count && marker && storedCopy()?.owner === owner ? 0 : count;
+  } catch { return 0; }
+}
+
 export async function discardUnboundOfflineStudy() {
   try {
     if (!localStorage.getItem(offlineStudyKey)) return;
@@ -61,7 +73,7 @@ export function projectOfflineStudy(state: AppState, owner: string) {
   const yks = profile?.yks_goal ?? true;
   const tasksEnabled = profile?.modules.tasks !== false;
   return {
-    version: 1, owner, savedAt, tasksEnabled,
+    version: 1, owner, savedAt, tasksEnabled, timezone: state.settings?.timezone ?? 'Europe/Istanbul',
     tasks: (tasksEnabled ? state.tasks : []).filter(task => isRetainedTask(task, today)).map(offlineTaskProjection(education)),
     topics: (yks ? state.topics : []).filter(topic => topic.exam !== 'TYT' || !isExcludedTytSubject(topic.subject))
       .map(topic => ({name: topic.name, subject: [topic.exam, topic.subject].filter(Boolean).join(' · '), mastery: topic.mastery})),
@@ -156,7 +168,9 @@ export async function removeOfflineStudy(owner: string, confirmPending?: () => b
 
 async function cachedShellIsControlled() {
   const controller = navigator.serviceWorker.controller;
-  if (!controller || !await caches.match('/offline.html', {cacheName: shellCache})) return false;
+  if (!controller) return false;
+  const assets = await Promise.all(['/offline.html', '/offline-tasks.js'].map(path => caches.match(path, {cacheName: shellCache})));
+  if (!assets.every(Boolean)) return false;
   return new Promise<boolean>(resolve => {
     const {port1, port2} = new MessageChannel();
     const finish = (ready: boolean) => {clearTimeout(timeout); port1.close(); resolve(ready);};
@@ -173,6 +187,7 @@ export async function offlineShellReady(waitForUpdate = false) {
     if (await cachedShellIsControlled()) return true;
     if (!waitForUpdate) return false;
     const registration = await navigator.serviceWorker.getRegistration();
+    navigator.serviceWorker.controller?.postMessage('yksim-offline-restore-v1');
     if (registration && !registration.installing) void registration.update().catch(() => {});
     // A returning phone may still be controlled by the previous worker while the update installs.
     const until = Date.now() + 10_000;

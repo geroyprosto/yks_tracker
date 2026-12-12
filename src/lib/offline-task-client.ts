@@ -1,6 +1,6 @@
 type TaskOutbox = {
   create(owner: string, input: {title: string; date: string; details?: Record<string, unknown>}): Promise<string>;
-  complete(owner: string, id: string): Promise<void>;
+  complete(owner: string, id: string, expectedRevision?: unknown): Promise<void>;
   view(owner: string): {pending: number; failed: unknown[]};
   start(): () => void;
 };

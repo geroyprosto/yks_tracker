@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {expect, test, type Page} from '@playwright/test';
 import {emptyState, type AppState} from '../../src/lib/domain/types';
 import {defaultModules, type CourseExamResult, type EducationState} from '../../src/lib/education';
@@ -17,92 +18,103 @@ function fixture(): AppState {
 }
 type Request = {request_id: string; type: string; payload: {rows?: Omit<CourseExamResult, 'id' | 'term_id' | 'course_name' | 'revision' | 'created_at' | 'updated_at'>[]; id?: string; expected_revision?: number; score?: number}};
 
-async function openResults(page: Page, state: AppState, failFirst = false) {
-  const sent: Request[] = [], handled = new Set<string>();
+type Transport = {loseFirstResponse?: boolean; holdResponse?: Promise<void>; failRefresh?: () => boolean};
+
+async function openResults(page: Page, state: AppState, transport: Transport = {}) {
+  const sent: Request[] = [], receipts = new Map<string, string>();
   await page.clock.setFixedTime(new Date(stamp));
-  await page.route('**/api/state', route => route.fulfill({json: state}));
+  await page.route('**/api/state', route => {
+    if (sent.length && transport.failRefresh?.()) {
+      return route.fulfill({status: 503, json: {error: {message: 'Geçici okuma hatası'}}});
+    }
+    return route.fulfill({json: state});
+  });
   await page.route('**/api/education', async route => {
+    const education = state.education!;
+    if (route.request().method() === 'GET') return route.fulfill({json: education});
     const request = route.request().postDataJSON() as Request;
     sent.push(request);
-    const education = state.education!;
-    if (!handled.has(request.request_id)) {
+    // Education commands return authoritative rows with their server-assigned IDs.
+    expect(route.request().headers().prefer).not.toBe('return=minimal');
+    const replayed = receipts.has(request.request_id);
+    if (!replayed) {
       if (request.type === 'results.batch') {
-        education.results.push(...request.payload.rows!.map((row, index) => ({...row, id: `${request.request_id}-${index}`, term_id: termId, course_name: education.courses.find(course => course.id === row.course_id)!.name, revision: 1, created_at: stamp, updated_at: stamp})));
+        const additions = request.payload.rows!.map(row => ({...row, id: randomUUID(), term_id: termId,
+          course_name: education.courses.find(course => course.id === row.course_id)!.name,
+          revision: 1, created_at: stamp, updated_at: stamp}));
+        education.results.push(...additions);
+        receipts.set(request.request_id, additions.at(-1)!.id);
       } else if (request.type === 'result.update') {
         const result = education.results.find(record => record.id === request.payload.id)!;
+        expect(request.payload.expected_revision).toBe(result.revision);
         Object.assign(result, request.payload, {revision: result.revision + 1});
+        receipts.set(request.request_id, result.id);
       } else throw new Error(`Unexpected education command: ${request.type}`);
-      handled.add(request.request_id);
     }
-    if (failFirst && sent.length === 1) {await route.fulfill({status: 503, json: {error: {message: 'Sentetik yanıt kaybı'}}}); return;}
-    await route.fulfill({json: {ok: true, state: education}});
+    if (transport.loseFirstResponse && sent.length === 1) {
+      return route.fulfill({status: 503, json: {error: {message: 'Sentetik yanıt kaybı'}}});
+    }
+    await transport.holdResponse;
+    const result = {id: receipts.get(request.request_id), request_id: request.request_id, replayed};
+    await route.fulfill({json: {ok: true, result, state: education}});
   });
   await page.goto('/');
   await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Sınav Sonuçları', exact: true}).click();
   return sent;
 }
 
-test('school result is shown while the save request is still pending', async ({page}) => {
-  const state = fixture();
-  await page.clock.setFixedTime(new Date(stamp));
-  await page.route('**/api/state', route => route.fulfill({json: state}));
+test('pending school batch keeps its draft until the server confirms the new result IDs', async ({page}) => {
   let finish!: () => void;
-  const held = new Promise<void>(resolve => {finish = resolve;});
-  let prefer = '';
-  await page.route('**/api/education', async route => {
-    if (route.request().method() === 'GET') return route.fulfill({json: state.education});
-    prefer = route.request().headers()['prefer'] ?? '';
-    const command = route.request().postDataJSON() as Request;
-    await held;
-    state.education!.results.push({...command.payload.rows![0], id: 'saved-result', term_id: termId,
-      course_name: 'Matematik', revision: 1, created_at: stamp, updated_at: stamp});
-    await route.fulfill({json: {ok: true, result: {id: 'saved-result', request_id: command.request_id, replayed: false}}});
-  });
-  await page.goto('/');
-  await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Sınav Sonuçları', exact: true}).click();
+  const holdResponse = new Promise<void>(resolve => {finish = resolve;});
+  const sent = await openResults(page, fixture(), {holdResponse});
   await page.getByRole('button', {name: 'Hızlı sonuç girişini aç'}).click();
-  await page.getByLabel('Matematik puanı', {exact: true}).fill('72');
-  await page.getByRole('button', {name: 'Tümünü kaydet', exact: true}).click();
-  await expect(page.getByRole('button', {name: /Matematik 1 sonuç 72 \/ 100/})).toBeVisible();
-  expect(prefer).toBe('return=minimal');
-  finish();
+  const score = page.getByLabel('Matematik puanı', {exact: true});
+  await score.fill('72');
+  try {
+    await page.getByRole('button', {name: 'Tümünü kaydet', exact: true}).click();
+    await expect.poll(() => sent.length).toBe(1);
+    await expect(page.locator('.sync-status')).toHaveAttribute('data-pending-commands', '1');
+    await expect(score).toHaveValue('72');
+    await expect(score).toBeDisabled();
+    await expect(page.getByRole('button', {name: /^Matematik 0 sonuç/})).toBeVisible();
+    await expect(page.getByRole('status')).toHaveCount(0);
+  } finally {finish();}
   await expect(page.locator('.sync-status')).toContainText('Hesabın güncel');
+  await expect(score).toHaveValue('');
   await expect(page.getByRole('button', {name: /Matematik 1 sonuç 72 \/ 100/})).toBeVisible();
+  expect(sent).toHaveLength(1);
 });
 
-test('a failed background refresh reuses the saved batch identity on retry', async ({page}) => {
-  const state = fixture(), sent: Request[] = [];
-  await page.clock.setFixedTime(new Date(stamp));
-  await page.route('**/api/state', route => route.fulfill({json: state}));
-  let failRefresh = true;
-  await page.route('**/api/education', async route => {
-    if (route.request().method() === 'GET') {
-      if (failRefresh) {failRefresh = false; return route.fulfill({status: 503, json: {error: {message: 'Geçici hata'}}});}
-      return route.fulfill({json: state.education});
-    }
-    const command = route.request().postDataJSON() as Request;
-    sent.push(command);
-    if (sent.length === 1) state.education!.results.push({...command.payload.rows![0], id: 'saved-result',
-      term_id: termId, course_name: 'Matematik', revision: 1, created_at: stamp, updated_at: stamp});
-    return route.fulfill({json: {ok: true, result: {id: 'saved-result', request_id: command.request_id,
-      replayed: sent.length > 1}}});
-  });
-  await page.goto('/');
-  await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Sınav Sonuçları', exact: true}).click();
+test('a failed background refresh retries the state read without resending a confirmed batch', async ({page}) => {
+  const state = fixture();
+  let failReads = true, failedReads = 0;
+  const sent = await openResults(page, state, {failRefresh: () => {
+    if (failReads) failedReads++;
+    return failReads;
+  }});
   await page.getByRole('button', {name: 'Hızlı sonuç girişini aç'}).click();
   await page.getByLabel('Matematik puanı', {exact: true}).fill('72');
   await page.getByRole('button', {name: 'Tümünü kaydet', exact: true}).click();
-  await expect(page.getByRole('alert').filter({hasText: 'Kayıt tamamlandı, ancak görünüm güncellenemedi.'})).toBeVisible();
-  await page.getByLabel('Matematik puanı', {exact: true}).fill('72');
-  await page.getByRole('button', {name: 'Tümünü kaydet', exact: true}).click();
+  await expect(page.getByRole('status')).toContainText('1 sınav sonucu birlikte kaydedildi.');
+  const retry = page.getByRole('button', {name: 'Görünümü yeniden dene', exact: true});
+  await expect(retry).toBeVisible({timeout: 8000});
+  expect(failedReads).toBe(3);
+  await expect(page.locator('.sync-status')).toContainText('Görünüm güncel değil');
+  const result = page.getByRole('button', {name: /Matematik 1 sonuç 72 \/ 100/});
+  await expect(result).toBeVisible();
+  failReads = false;
+  await retry.click();
   await expect(page.locator('.sync-status')).toContainText('Hesabın güncel');
-  expect(sent).toHaveLength(2);
-  expect(sent[1].request_id).toBe(sent[0].request_id);
+  await expect(retry).toHaveCount(0);
+  await expect(result).toBeVisible();
+  expect(sent).toHaveLength(1);
   expect(state.education!.results).toHaveLength(1);
 });
 
 test('quick table skips blanks, keeps zero/decimal, Enter advances, failed response retries one atomic request', async ({page}) => {
-  const state = fixture(), sent = await openResults(page, state, true);
+  let finish!: () => void;
+  const holdResponse = new Promise<void>(resolve => {finish = resolve;});
+  const state = fixture(), sent = await openResults(page, state, {loseFirstResponse: true, holdResponse});
   // University students can now open the optional medical topic catalog without a YKS goal.
   await expect(page.getByRole('navigation',{name:'Ana gezinme'}).getByRole('button', {name: 'Konularım', exact: true})).toBeVisible();
   const entryToggle = page.getByRole('button', {name: 'Hızlı sonuç girişini aç'});
@@ -118,9 +130,16 @@ test('quick table skips blanks, keeps zero/decimal, Enter advances, failed respo
   await expect(page.getByLabel('Bilişim puanı', {exact: true})).toBeFocused();
   await page.getByLabel('Bilişim puanı', {exact: true}).fill('87,5');
   await page.getByRole('button', {name: 'Tümünü kaydet', exact: true}).click();
-  await expect(page.getByText('Kayıt doğrulanamadı.', {exact: false})).toBeVisible();
-  await expect(page.getByLabel('Bilişim puanı', {exact: true})).toHaveValue('87,5');
-  await page.getByRole('button', {name: 'Tümünü kaydet', exact: true}).click();
+  try {
+    // The queue retries a transient failure with the original ID. Hold the replay
+    // response until we verify that no draft was lost or submitted a second time.
+    await expect.poll(() => sent.length).toBe(2);
+    await expect(page.getByLabel('Bilişim puanı', {exact: true})).toHaveValue('87,5');
+    await expect(page.getByLabel('Matematik puanı', {exact: true})).toHaveValue('0');
+    await expect(page.getByLabel('Bilişim puanı', {exact: true})).toBeDisabled();
+    expect(sent[1]).toEqual(sent[0]);
+    expect(state.education!.results).toHaveLength(2);
+  } finally {finish();}
   await expect(page.getByRole('status')).toContainText('2 sınav sonucu birlikte kaydedildi.');
   expect(sent).toHaveLength(2);
   expect(sent[0].request_id).toBe(sent[1].request_id);

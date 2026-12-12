@@ -63,7 +63,7 @@ async function expectAccountSettings(page: Page) {
 
 async function openProfile(page: Page) {
   const menu = page.getByRole('button', { name: 'Menüyü aç', exact: true });
-  if (await menu.isVisible()) await menu.click();
+  if ((page.viewportSize()?.width ?? 1440) <= 760) await menu.click();
   await page.locator('.profile-button').click();
   await expectAccountSettings(page);
 }

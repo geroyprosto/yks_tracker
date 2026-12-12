@@ -3,41 +3,31 @@
 import {useMemo, useRef, useState} from 'react';
 import {ArrowUpRight, CalendarDays, ChartNoAxesCombined, ChevronDown, PenLine, Plus, Trash2} from 'lucide-react';
 import type {AppState, ExamFormat, ExamRecord} from '@/lib/domain/types';
-import {examRange, examSeries, examValue, type ExamGrouping, type ExamPeriod} from '@/lib/exam-analysis';
+import {examRange, examRangeError, examSeries, examValue, type ExamGrouping, type ExamPeriod} from '@/lib/exam-analysis';
+import {activeBranchSeries, branchSeries, comparableExams} from '@/lib/exam-comparison';
 import {calculateExamResults, calculatePerformanceScore, type AnswerCounts} from '@/lib/exam-results';
 import {formatDay, localDate, type CommandFn} from '@/lib/ui';
 import {Card, Empty} from './primitives';
 import {Modal} from './modal';
 import {MonthlyExamChart} from './monthly-exam-chart';
 import {ExamPlot} from './exam-plot';
+import {ExamComparison} from './exam-comparison';
 import styles from './exams-analysis.module.css';
 
 const tr = (value: number) => new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 2}).format(value);
 const codes = [['TYT', 'TYT genel'], ['AYT_SAYISAL', 'AYT sayısal'], ['BRANCH', 'Branş denemesi']] as const;
 type EditorResult = {section_key: string; correct: number; wrong: number; blank?: number} | {section_key: string; net: number};
-type SubjectOption = {value: string; label: string; sectionKey: string};
-
-const branchSubjectValue = (label: string) => `branch:${label.trim().toLocaleLowerCase('tr-TR')}`;
+type SubjectOption = {value: string; label: string};
 
 function subjectOptions(exams: ExamRecord[], formats: ExamFormat[], format: ExamRecord['format_code']): SubjectOption[] {
   const options = new Map<string, SubjectOption>();
-  if (format === 'BRANCH') {
-    for (const exam of exams) {
-      if (exam.format_code !== 'BRANCH') continue;
-      const label = exam.format_snapshot.sections.find(section => section.key === 'branch')?.label.trim();
-      if (!label) continue;
-      const value = branchSubjectValue(label);
-      if (!options.has(value)) options.set(value, {value, label, sectionKey: 'branch'});
-    }
-    return [...options.values()].sort((a, b) => a.label.localeCompare(b.label, 'tr'));
-  }
   const snapshots = [
     ...formats.filter(item => item.code === format).sort((a, b) => b.version - a.version),
     ...exams.filter(item => item.format_code === format).map(item => item.format_snapshot),
   ];
   for (const snapshot of snapshots) {
     for (const section of snapshot.sections) {
-      if (!options.has(section.key)) options.set(section.key, {value: section.key, label: section.label, sectionKey: section.key});
+      if (!options.has(section.key)) options.set(section.key, {value: section.key, label: section.label});
     }
   }
   return [...options.values()];
@@ -48,36 +38,43 @@ export function Exams({state, command, busy, preview = false, initialDate}: {
 }) {
   const exams = state.exams;
   const formats = state.exam_formats;
+  const detailsTab = useRef<HTMLButtonElement>(null);
+  const today = localDate(undefined, state.settings?.timezone);
   const [analysisView, setAnalysisView] = useState<'monthly' | 'details'>(initialDate ? 'details' : 'monthly');
   const [editing, setEditing] = useState<ExamRecord | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<ExamRecord | null>(null);
-  const [format, setFormat] = useState<'TYT' | 'AYT_SAYISAL' | 'BRANCH'>('TYT');
+  const [format, setFormat] = useState<ExamRecord['format_code']>(() =>
+    exams.find(exam => exam.exam_date === initialDate)?.format_code ?? 'TYT');
   const [period, setPeriod] = useState<ExamPeriod>(initialDate ? 'custom' : 'two-months');
-  const [customStart, setCustomStart] = useState(initialDate ?? localDate());
-  const [customEnd, setCustomEnd] = useState(initialDate ?? localDate());
+  const [customStart, setCustomStart] = useState(initialDate ?? today);
+  const [customEnd, setCustomEnd] = useState(initialDate ?? today);
   const [grouping, setGrouping] = useState<ExamGrouping>('exam');
   const [subject, setSubject] = useState('total');
-  const subjects = useMemo(() => subjectOptions(exams, formats, format), [exams, formats, format]);
-  const [previousSubjects, setPreviousSubjects] = useState(subjects);
-  if (subjects !== previousSubjects) {
-    setPreviousSubjects(subjects);
-    if (subject !== 'total' && !subjects.some(item => item.value === subject)) setSubject('total');
-  }
-  const selectedSubject = subjects.find(item => item.value === subject);
+  const [comparison, setComparison] = useState<{latestId: string; priorId: string} | null>(null);
+  const branches = useMemo(() => branchSeries(exams), [exams]);
+  const subjects = useMemo(() => format === 'BRANCH' ? branches : subjectOptions(exams, formats, format),
+    [branches, exams, formats, format]);
+  const {start, end} = examRange(period, today, customStart, customEnd);
+  const rangeError = period === 'custom' ? examRangeError(customStart, customEnd) : '';
+  const branch = format === 'BRANCH' ? activeBranchSeries(branches, subject, start, end) : undefined;
+  const selectedSubject = branch ?? subjects.find(item => item.value === subject);
   const activeSubject = selectedSubject?.value ?? 'total';
-  const sectionKey = selectedSubject?.sectionKey ?? 'total';
-  const selectedExams = format === 'BRANCH' && selectedSubject
-    ? exams.filter(item => item.format_code === 'BRANCH' && branchSubjectValue(item.format_snapshot.sections.find(section => section.key === 'branch')?.label ?? '') === activeSubject)
-    : exams;
-  const {start, end} = examRange(period, localDate(), customStart, customEnd);
-  const filtered = selectedExams.filter(item => item.format_code === format && item.exam_date >= start && item.exam_date <= end);
+  const sectionKey = format === 'BRANCH' ? 'total' : activeSubject;
+  const selectedExams = format === 'BRANCH' ? branch?.exams ?? [] : exams;
+  const filtered = rangeError ? [] : selectedExams.filter(item => item.format_code === format && item.exam_date >= start && item.exam_date <= end);
   const examCount = filtered.filter(item => examValue(item, sectionKey, 'net') !== null).length;
-  const points = examSeries(selectedExams, {
+  const points = rangeError ? [] : examSeries(selectedExams, {
     format, publisher: '', section: sectionKey, measure: 'net', grouping, start, end,
   });
   const valid = points.filter(point => point.value !== null);
   const latest = valid.at(-1);
-  const previous = valid.at(-2);
+  const comparable = grouping === 'exam' ? comparableExams(filtered, sectionKey) : [];
+  const [latestExam, ...earlier] = comparable;
+  const baseline = earlier.find(exam => comparison?.latestId === latestExam.id && comparison.priorId === exam.id) ?? earlier[0];
+  const prior = grouping === 'exam' ? baseline && examValue(baseline, sectionKey, 'net') : valid.at(-2)?.value;
+  const changeLabel = grouping !== 'exam' ? 'Önceki ortalamaya göre'
+    : baseline === earlier[0] ? 'Önceki sonuca göre' : 'Seçili denemeye göre';
+  const change = latest?.value == null || prior == null ? null : latest.value - prior;
 
   return <div className="exam-page">
     <div className="exam-intro">
@@ -99,22 +96,45 @@ export function Exams({state, command, busy, preview = false, initialDate}: {
           event.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="exam-' + next + '-panel"]')?.focus();
         }}>
           <button type="button" role="tab" id="exam-monthly-tab" aria-controls="exam-monthly-panel" aria-selected={analysisView === 'monthly'} tabIndex={analysisView === 'monthly' ? 0 : -1} onClick={() => setAnalysisView('monthly')}>Aylık görünüm</button>
-          <button type="button" role="tab" id="exam-details-tab" aria-controls="exam-details-panel" aria-selected={analysisView === 'details'} tabIndex={analysisView === 'details' ? 0 : -1} onClick={() => setAnalysisView('details')}>Ayrıntılı analiz</button>
+          <button ref={detailsTab} type="button" role="tab" id="exam-details-tab" aria-controls="exam-details-panel" aria-selected={analysisView === 'details'} tabIndex={analysisView === 'details' ? 0 : -1} onClick={() => setAnalysisView('details')}>Ayrıntılı analiz</button>
         </div>
         <div className={styles.panel} role="tabpanel" id="exam-monthly-panel" aria-labelledby="exam-monthly-tab" hidden={analysisView !== 'monthly'}>
-          <MonthlyExamChart exams={exams} preview={preview} onOpen={() => setAnalysisView('details')}/>
+          <MonthlyExamChart exams={exams} preview={preview} today={today} branches={branches} onOpen={selection => {
+            setFormat(selection.format);
+            setSubject(selection.subject);
+            setPeriod(selection.start.slice(0, 7) === today.slice(0, 7) ? 'month' : 'custom');
+            setCustomStart(selection.start);
+            setCustomEnd(selection.end);
+            setGrouping('exam');
+            setAnalysisView('details');
+            detailsTab.current?.focus();
+          }}/>
         </div>
         <div className={styles.panel} role="tabpanel" id="exam-details-panel" aria-labelledby="exam-details-tab" hidden={analysisView !== 'details'}>
           <Card className="ambient-card exam-chart-card" title="Net gelişimi" eyebrow="DENEME ANALİZİ" action={<ChartNoAxesCombined size={18}/> }>
             <div className="exam-filters">
               <label>Tür<select value={format} onChange={event => {setFormat(event.target.value as typeof format); setSubject('total');}}>{codes.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
-              <label>Ders<select value={activeSubject} onChange={event => setSubject(event.target.value)}><option value="total">Toplam net</option>{subjects.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+              <label>Ders<select value={activeSubject} onChange={event => setSubject(event.target.value)} disabled={format === 'BRANCH' && !branch}>
+                {format !== 'BRANCH' ? <option value="total">Toplam net</option> : !branch && <option value="total">Branş kaydı yok</option>}
+                {subjects.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select></label>
               <label>Dönem<select value={period} onChange={event => setPeriod(event.target.value as ExamPeriod)}><option value="week">Bu hafta</option><option value="month">Bu ay</option><option value="two-months">Son iki ay</option><option value="all">Tüm geçmiş</option><option value="custom">Özel aralık</option></select></label>
               <label>Gösterim<select value={grouping} onChange={event => setGrouping(event.target.value as ExamGrouping)}><option value="exam">Tek denemeler</option><option value="week">Haftalık ortalama</option><option value="month">Aylık ortalama</option></select></label>
             </div>
-            {period === 'custom' && <div className="exam-dates"><label>Başlangıç<input type="date" value={customStart} onChange={event => setCustomStart(event.target.value)}/></label><label>Bitiş<input type="date" value={customEnd} onChange={event => setCustomEnd(event.target.value)}/></label></div>}
-            <div className="exam-chart-summary"><div><span>Son net</span><strong>{latest?.value === null || latest?.value === undefined ? '—' : tr(latest.value)}</strong></div><div><span>Önceki sonuca göre</span><strong>{latest?.value === null || latest?.value === undefined || previous?.value === null || previous?.value === undefined ? '—' : (latest.value - previous.value >= 0 ? '+' : '') + tr(latest.value - previous.value)}</strong></div><div><span>Deneme sayısı</span><strong>{examCount}</strong></div></div>
-            {valid.length ? <ExamPlot key={[format, activeSubject, grouping, start, end].join('|')} points={points} measure="net" exams={filtered} grouping={grouping} sectionLabel={selectedSubject ? `${selectedSubject.label} net` : 'Toplam net'}/> : <Empty icon={<ChartNoAxesCombined/>} title="Bu seçimde sonuç yok" text={selectedSubject ? 'Bu dersin netlerini görmek için denemelerindeki ders sonuçlarını gir.' : 'İlk denemeni eklediğinde net grafiğin burada oluşacak.'}/>}
+            {period === 'custom' && <div className="exam-dates">
+              <label>Başlangıç<input type="date" aria-invalid={!!rangeError} value={customStart} onChange={event => setCustomStart(event.target.value)}/></label>
+              <label>Bitiş<input type="date" aria-invalid={!!rangeError} value={customEnd} onChange={event => setCustomEnd(event.target.value)}/></label>
+            </div>}
+            {rangeError ? <p className="soft-copy" role="alert">{rangeError}</p> : <>
+              <div className="exam-chart-summary" aria-live="polite">
+                <div><span>{grouping === 'exam' ? 'Son net' : 'Son ortalama'}</span><strong>{latest?.value == null ? '—' : tr(latest.value)}</strong></div>
+                <div><span>{changeLabel}</span><strong>{change === null ? '—' : (change > 0 ? '+' : '') + tr(change)}</strong></div>
+                <div><span>Deneme sayısı</span><strong>{examCount}</strong></div>
+              </div>
+              {valid.length ? <ExamPlot key={[format, activeSubject, grouping, start, end].join('|')} points={points} measure="net" exams={filtered} grouping={grouping} sectionLabel={selectedSubject ? `${selectedSubject.label} net` : 'Toplam net'}/> : <Empty icon={<ChartNoAxesCombined/>} title="Bu seçimde sonuç yok" text={selectedSubject ? 'Bu dersin netlerini görmek için denemelerindeki ders sonuçlarını gir.' : 'İlk denemeni eklediğinde net grafiğin burada oluşacak.'}/>}
+              {baseline && <ExamComparison latest={latestExam} earlier={earlier} prior={baseline} section={sectionKey}
+                onSelect={priorId => setComparison({latestId: latestExam.id, priorId})}/>}
+            </>}
           </Card>
         </div>
       </div>
@@ -122,13 +142,13 @@ export function Exams({state, command, busy, preview = false, initialDate}: {
         {exams.length === 0 ? <Empty icon={<ChartNoAxesCombined/>} title="Henüz deneme kaydı yok" text="Derslerinin doğru ve yanlışlarını girerek ilk denemeni kaydet."/> : <div className="exam-records">{[...exams].sort((a, b) => b.exam_date.localeCompare(a.exam_date) || b.created_at.localeCompare(a.created_at)).map(exam => <article className="exam-record" key={exam.id}><div className="exam-record-main"><span className="exam-record-date">{formatDay(exam.exam_date, {day: 'numeric', month: 'short', year: 'numeric'})}</span><strong>{exam.name}</strong><small>{exam.format_snapshot.label}</small></div><div className="exam-record-score"><strong>{exam.total_net === null ? '—' : tr(exam.total_net)}</strong><span>toplam net</span>{exam.total_net !== null && exam.format_snapshot.total_questions > 0 && <small>{tr(calculatePerformanceScore(exam.total_net, exam.format_snapshot.total_questions))} deneme puanı</small>}{exam.score !== null && <small>{tr(exam.score)} kayıtlı puan</small>}</div><div className="exam-record-actions"><button className="icon-button" aria-label={exam.name + ' düzenle'} onClick={() => setEditing(exam)} disabled={busy || preview}><PenLine size={16}/></button><button className="icon-button" aria-label={exam.name + ' sil'} onClick={() => setDeleting(exam)} disabled={busy || preview}><Trash2 size={16}/></button></div></article>)}</div>}
       </Card>
     </div>
-    {editing !== undefined && <ExamEditor key={editing?.id ?? 'new'} record={editing} formats={formats} examCount={preview ? 0 : exams.length} busy={busy} onClose={() => setEditing(undefined)} onSave={async (type, payload) => {if (await command(type, payload)) setEditing(undefined);}}/>}
+    {editing !== undefined && <ExamEditor key={editing?.id ?? 'new'} record={editing} formats={formats} today={today} examCount={preview ? 0 : exams.length} busy={busy} onClose={() => setEditing(undefined)} onSave={async (type, payload) => {if (await command(type, payload)) setEditing(undefined);}}/>}
     {deleting && <Modal title="Denemeyi sil" onClose={() => setDeleting(null)}><div className="exam-delete-dialog"><p><strong>{deleting.name}</strong> kaydı ve grafiklerdeki sonucu silinecek.</p><div className="form-actions"><button className="button secondary" onClick={() => setDeleting(null)}>Vazgeç</button><button className="button primary" disabled={busy} onClick={async () => {if (await command('exam.delete', {id: deleting.id, expected_revision: deleting.revision})) setDeleting(null);}}>Kaydı sil</button></div></div></Modal>}
   </div>;
 }
 
-function ExamEditor({record, formats, examCount, busy, onClose, onSave}: {
-  record: ExamRecord | null; formats: ExamFormat[]; examCount: number; busy: boolean;
+function ExamEditor({record, formats, today, examCount, busy, onClose, onSave}: {
+  record: ExamRecord | null; formats: ExamFormat[]; today: string; examCount: number; busy: boolean;
   onClose: () => void; onSave: (type: string, payload: Record<string, unknown>) => Promise<void>;
 }) {
   const submitting = useRef(false);
@@ -136,7 +156,7 @@ function ExamEditor({record, formats, examCount, busy, onClose, onSave}: {
   const [formatCode, setFormatCode] = useState<'TYT' | 'AYT_SAYISAL' | 'BRANCH'>(record?.format_code ?? 'TYT');
   const [branchSubject, setBranchSubject] = useState(record?.format_code === 'BRANCH' ? record.format_snapshot.sections[0]?.label ?? '' : '');
   const [branchCount, setBranchCount] = useState(record?.format_code === 'BRANCH' ? String(record.format_snapshot.total_questions) : '40');
-  const [examDate, setExamDate] = useState(record?.exam_date ?? localDate());
+  const [examDate, setExamDate] = useState(record?.exam_date ?? today);
   const [answers, setAnswers] = useState<Record<string, {correct: string; wrong: string}>>(() => Object.fromEntries(
     (record?.results ?? []).filter(row => row.correct !== null && row.wrong !== null).map(row => [row.section_key, {correct: String(row.correct), wrong: String(row.wrong)}]),
   ));

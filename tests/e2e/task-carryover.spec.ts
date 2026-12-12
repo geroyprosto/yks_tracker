@@ -377,3 +377,95 @@ test('task tabs and expanded completed details fit a narrow mobile viewport', as
   await expect(page.getByRole('button', {name: 'Tamamlamayı geri al'})).toBeVisible();
   await expectNoHorizontalOverflow();
 });
+
+async function openExpiredCompletedTask(page: Page) {
+  await page.clock.setFixedTime(new Date(stamp));
+  const state = {...emptyState(true), authenticated: true};
+  state.tasks = [
+    task('today', 'Bugünün görevi', monday, 0, 5),
+    {...task('expired', 'Eski tekrar', sunday, 1), revision: 7, steps: [
+      {id: 'read', title: 'Notları oku', completed: true},
+      {id: 'solve', title: 'Testi çöz', completed: true},
+    ]},
+  ];
+  const commands: TaskCommand[] = [];
+  await page.route('**/api/command', route => {
+    const command: TaskCommand = route.request().postDataJSON();
+    commands.push(command);
+    if (command.type === 'task.update') {
+      state.tasks = state.tasks.map(item => {
+        if (item.id !== command.payload.id) return item;
+        const updated = {...item, ...command.payload, revision: item.revision + 1};
+        if (updated.steps.length) updated.progress = updated.steps.filter(s => s.completed).length / updated.steps.length;
+        return updated;
+      });
+    }
+    return route.fulfill({json: commandReceipt(command, state)});
+  });
+  await openTasks(page, state);
+  return commands;
+}
+
+test('undoing an expired archive task requires confirmation and moves it to the end of today in one update', async ({page}) => {
+  const commands = await openExpiredCompletedTask(page);
+  await page.getByRole('tab', {name: 'Tamamlananlar'}).click();
+  await page.getByTestId('completed-course').locator(':scope > summary').click();
+  await page.getByTestId('completed-task').locator(':scope > summary').click();
+  const undo = page.getByRole('button', {name: 'Tamamlamayı geri al'});
+  const dialog = page.getByRole('dialog', {name: 'Görevi yeniden aç'});
+  await undo.click();
+  await dialog.getByRole('button', {name: 'Vazgeç'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('checkbox', {name: 'Testi çöz'})).toBeChecked();
+  expect(commands).toHaveLength(0);
+  await undo.click();
+  await dialog.getByRole('button', {name: 'Bugüne taşı ve yeniden aç'}).click();
+  await expect.poll(() => commands).toMatchObject([{type: 'task.update', payload: {
+    id: 'expired', expected_revision: 7, plan_date: monday, position: 6, progress: 0,
+    steps: [{id: 'read', completed: false}, {id: 'solve', completed: false}],
+  }}]);
+  await expect(page.getByLabel('Plan tarihi')).toHaveValue(monday);
+  await expect(page.locator('.task-item h3')).toHaveText(['Bugünün görevi', 'Eski tekrar']);
+  await expect(page.getByRole('checkbox', {name: 'Notları oku'})).not.toBeChecked();
+  expect(commands).toHaveLength(1);
+});
+
+test('reopening one step from a past plan preserves the other completed steps', async ({page}) => {
+  const commands = await openExpiredCompletedTask(page);
+  await page.getByLabel('Plan tarihi').fill(sunday);
+  const step = page.getByRole('checkbox', {name: 'Testi çöz'});
+  await step.click();
+  const dialog = page.getByRole('dialog', {name: 'Görevi yeniden aç'});
+  await expect(dialog).toBeVisible();
+  expect(commands).toHaveLength(0);
+  await dialog.getByRole('button', {name: 'Bugüne taşı ve yeniden aç'}).click();
+  await expect.poll(() => commands).toMatchObject([{type: 'task.update', payload: {
+    id: 'expired', expected_revision: 7, plan_date: monday, position: 6,
+    steps: [{id: 'read', completed: true}, {id: 'solve', completed: false}],
+  }}]);
+  await expect(page.getByLabel('Plan tarihi')).toHaveValue(monday);
+  await expect(page.getByRole('checkbox', {name: 'Notları oku'})).toBeChecked();
+  await expect(step).not.toBeChecked();
+  await expect(page.locator('[data-task-id="expired"]')).toContainText('%50 tamamlandı');
+  expect(commands).toHaveLength(1);
+});
+
+test('adding an unfinished step to an expired completed task defaults the reopened plan to today', async ({page}) => {
+  const commands = await openExpiredCompletedTask(page);
+  await page.getByLabel('Plan tarihi').fill(sunday);
+  await page.getByRole('button', {name: 'Eski tekrar düzenle'}).click();
+  const edit = page.getByRole('dialog', {name: 'Görevi düzenle'});
+  await edit.getByRole('button', {name: 'Alt adım ekle'}).click();
+  await edit.getByLabel('3. alt adım').fill('Yanlışları incele');
+  await expect(edit.getByLabel('Görev günü')).toHaveValue(monday);
+  expect(commands).toHaveLength(0);
+  await edit.getByRole('button', {name: 'Görevi kaydet'}).click();
+  await expect.poll(() => commands).toMatchObject([{type: 'task.update', payload: {
+    id: 'expired', expected_revision: 7, plan_date: monday, position: 6,
+    steps: [{id: 'read', completed: true}, {id: 'solve', completed: true}, {title: 'Yanlışları incele', completed: false}],
+  }}]);
+  await expect(edit).toBeHidden();
+  await expect(page.getByLabel('Plan tarihi')).toHaveValue(monday);
+  await expect(page.getByRole('checkbox', {name: 'Yanlışları incele'})).not.toBeChecked();
+  expect(commands).toHaveLength(1);
+});

@@ -19,6 +19,14 @@ export function examRange(period:ExamPeriod,today:string,customStart?:string,cus
  const start=period==='week'?monday(today):period==='month'?monthStart(today):period==='two-months'?monthStart(shift(monthStart(today),-1)):period==='custom'?customStart||today:'0001-01-01';
  return {start,end};
 }
+export function examRangeError(start: string, end: string) {
+  for (const value of [start, end]) {
+    const date = day(value);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '0001-01-01' || !Number.isFinite(date.getTime()) ||
+      date.toISOString().slice(0, 10) !== value) return 'Başlangıç ve bitiş için geçerli birer tarih seç.';
+  }
+  return start > end ? 'Bitiş tarihi başlangıçtan önce olamaz.' : '';
+}
 export function examValue(exam:ExamRecord,sectionKey:string,measure:ExamMeasure):number|null{
  const result=sectionKey==='total'?null:exam.results.find(item=>item.section_key===sectionKey);
  if(measure==='net')return sectionKey==='total'?exam.total_net:result?.net??null;
@@ -34,19 +42,49 @@ export function examValue(exam:ExamRecord,sectionKey:string,measure:ExamMeasure)
  if(exam.duration_minutes===null||sectionKey!=='total')return null;
  return exam.duration_minutes*60/questions;
 }
-export function examSeries(exams:ExamRecord[],options:{format:string;publisher:string;section:string;measure:ExamMeasure;grouping:ExamGrouping;start:string;end:string}):ExamPoint[]{
- const selected=exams.filter(exam=>exam.format_code===options.format&&(!options.publisher||exam.publisher===options.publisher)&&exam.exam_date>=options.start&&exam.exam_date<=options.end).sort((a,b)=>a.exam_date.localeCompare(b.exam_date)||a.created_at.localeCompare(b.created_at));
- if(options.grouping==='exam')return selected.map(exam=>({key:exam.id,label:label(exam.exam_date,'exam'),value:examValue(exam,options.section,options.measure),count:examValue(exam,options.section,options.measure)===null?0:1,date:exam.exam_date}));
- if(!selected.length&&options.start==='0001-01-01')return [];
- const from=options.start==='0001-01-01'?(selected[0]?.exam_date??options.end):options.start;
- const first=options.grouping==='week'?monday(from):monthStart(from);
- const last=options.grouping==='week'?monday(options.end):monthStart(options.end);
- const byBucket=new Map<string,number[]>();
- for(const exam of selected){const value=examValue(exam,options.section,options.measure);if(value===null)continue;const key=options.grouping==='week'?monday(exam.exam_date):monthStart(exam.exam_date);const bucket=byBucket.get(key)??[];bucket.push(value);byBucket.set(key,bucket)}
- const points:ExamPoint[]=[];
- for(let cursor=first;cursor<=last;cursor=options.grouping==='week'?shift(cursor,7):nextMonth(cursor)){
-  const values=byBucket.get(cursor)??[];
-  points.push({key:cursor,label:label(cursor,options.grouping),date:cursor,value:values.length?values.reduce((sum,value)=>sum+value,0)/values.length:null,count:values.length});
- }
- return points;
+export function examSeries(exams: ExamRecord[], options: {
+  format: string; publisher: string; section: string; measure: ExamMeasure; grouping: ExamGrouping; start: string; end: string;
+}): ExamPoint[] {
+  if (examRangeError(options.start, options.end)) return [];
+  const selected = exams.filter(exam => exam.format_code === options.format &&
+    (!options.publisher || exam.publisher === options.publisher) &&
+    exam.exam_date >= options.start && exam.exam_date <= options.end)
+    .sort((a, b) => a.exam_date.localeCompare(b.exam_date) || a.created_at.localeCompare(b.created_at));
+  if (options.grouping === 'exam') return selected.map(exam => {
+    const value = examValue(exam, options.section, options.measure);
+    return {key: exam.id, label: label(exam.exam_date, 'exam'), value, count: value === null ? 0 : 1, date: exam.exam_date};
+  });
+  if (!selected.length && options.start === '0001-01-01') return [];
+  const bucketStart = options.grouping === 'week' ? monday : monthStart;
+  const first = bucketStart(options.start === '0001-01-01' ? selected[0].exam_date : options.start);
+  const last = bucketStart(options.end);
+  const byBucket = new Map<string, number[]>();
+  for (const exam of selected) {
+    const value = examValue(exam, options.section, options.measure);
+    if (value === null) continue;
+    const key = bucketStart(exam.exam_date);
+    const bucket = byBucket.get(key) ?? [];
+    bucket.push(value);
+    byBucket.set(key, bucket);
+  }
+  const points: ExamPoint[] = [];
+  // A partially typed year can span millennia. Collapse long empty runs without connecting the line across them.
+  const occupied = [...byBucket.keys()];
+  let next = 0;
+  let cursor = first;
+  while (cursor <= last) {
+    const values = byBucket.get(cursor) ?? [];
+    const nextDate = occupied[next] ?? last;
+    if (!values.length && day(nextDate).getTime() - day(cursor).getTime() > 366 * 86400000) {
+      points.push({key: cursor, label: '…', date: cursor, value: null, count: 0});
+      cursor = nextDate;
+      continue;
+    }
+    if (values.length) next++;
+    points.push({key: cursor, label: label(cursor, options.grouping), date: cursor,
+      value: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null, count: values.length});
+    if (cursor === last) break;
+    cursor = options.grouping === 'week' ? shift(cursor, 7) : nextMonth(cursor);
+  }
+  return points;
 }

@@ -1,6 +1,6 @@
 'use client';
 import {useEffect, useState, useSyncExternalStore} from 'react';
-import {offlineShellReady, offlineStudyKey, offlineStudySavedAt, removeOfflineStudy} from '@/lib/offline-study';
+import {offlineShellReady, offlineStudyKey, offlineStudySavedAt, pausedOfflineTaskCount, removeOfflineStudy} from '@/lib/offline-study';
 import {Card} from './primitives';
 
 function subscribe(change: () => void) {
@@ -25,6 +25,30 @@ export function OfflineSummaryLink({owner}: {owner: string | null}) {
 }
 
 type Props = {owner: string | null; enable: () => Promise<void>};
+
+export function OfflineRecoveryNotice({owner, enable}: Props) {
+  const count = useSyncExternalStore(subscribe, () => pausedOfflineTaskCount(owner), () => 0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!count) return null;
+
+  const resume = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try { await enable(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Çevrimdışı erişim açılamadı.'); }
+    finally { setBusy(false); }
+  };
+
+  return <div className="notice" style={{flexWrap:'wrap'}}>
+    <span role="status">Bu cihazda hesabına ait {count} görev işlemi bekliyor. Eşitlemek için çevrimdışı erişimi yeniden aç.</span>
+    <button className="button secondary" type="button" disabled={busy} onClick={resume}>
+      {busy ? 'Hazırlanıyor…' : 'Erişimi aç ve eşitle'}
+    </button>
+    {error && <span className="error-text" role="alert">{error}</span>}
+  </div>;
+}
 export function OfflineStudySettings({owner, enable}: Props) {
   const savedAt = useOfflineCopy(owner);
   const hasCopy = Boolean(savedAt);

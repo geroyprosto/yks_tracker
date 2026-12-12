@@ -8,6 +8,7 @@ test('authenticated practice form creates, edits, and deletes a record with revi
   const day = '2026-09-24';
   const mathematicsId = '10000000-0000-4000-8000-000000000101';
   const biologyId = '10000000-0000-4000-8000-000000000102';
+  const practiceId = '10000000-0000-4000-8000-000000000103';
   const education = emptyEducation();
   education.can_commit = true;
   education.profile = { education_level: 'graduate', yks_goal: true, grade: null, department: '', university_year: '', yks_track: 'undecided', modules: { ...defaultModules }, active_term_id: null, onboarding_completed_at: stamp, revision: 1 };
@@ -20,10 +21,10 @@ test('authenticated practice form creates, edits, and deletes a record with revi
   await page.clock.setFixedTime(new Date(stamp));
   await page.route('**/api/state', route => route.fulfill({ json: state }));
   await page.route('**/api/command', async route => {
-    const request = route.request().postDataJSON() as { type: string; payload: Record<string, unknown> };
+    const request = route.request().postDataJSON() as { request_id: string; type: string; payload: Record<string, unknown> };
     sent.push(request);
     if (request.type === 'practice.create') {
-      state.practice_entries = [{ id: 'mock-practice-1', practice_date: String(request.payload.practice_date), course_id: mathematicsId, exam: 'TYT', subject: 'Matematik', question_count: Number(request.payload.question_count), test_count: Number(request.payload.test_count), revision: 1, created_at: stamp, updated_at: stamp } as AppState['practice_entries'][number]];
+      state.practice_entries = [{ id: practiceId, practice_date: String(request.payload.practice_date), course_id: mathematicsId, exam: 'TYT', subject: 'Matematik', question_count: Number(request.payload.question_count), test_count: Number(request.payload.test_count), revision: 1, created_at: stamp, updated_at: stamp }];
     } else if (request.type === 'practice.update') {
       const current = state.practice_entries[0];
       state.practice_entries = [{ ...current, practice_date: String(request.payload.practice_date), course_id: biologyId, exam: 'AYT', subject: 'Biyoloji', question_count: Number(request.payload.question_count), test_count: Number(request.payload.test_count), revision: 2, updated_at: stamp }];
@@ -33,7 +34,9 @@ test('authenticated practice form creates, edits, and deletes a record with revi
       await route.abort();
       throw new Error('Unexpected command: ' + request.type);
     }
-    await route.fulfill({ json: { ok: true, state } });
+    const receipt = { ok: true, id: practiceId, request_id: request.request_id, replayed: false };
+    const minimal = route.request().headers().prefer === 'return=minimal';
+    await route.fulfill({ json: minimal ? receipt : { ...receipt, state } });
   });
 
   await page.goto('/');
@@ -67,7 +70,7 @@ test('authenticated practice form creates, edits, and deletes a record with revi
   await dialog.getByRole('button', { name: 'Kaydet', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   expect(sent).toHaveLength(2);
-  expect(sent[1]).toMatchObject({ type: 'practice.update', payload: { id: 'mock-practice-1', expected_revision: 1, practice_date: day, course_id: biologyId, question_count: 60, test_count: 4 } });
+  expect(sent[1]).toMatchObject({ type: 'practice.update', payload: { id: practiceId, expected_revision: 1, practice_date: day, course_id: biologyId, question_count: 60, test_count: 4 } });
   await expect(metrics.nth(0).locator('strong')).toHaveText('60');
   await expect(metrics.nth(1).locator('strong')).toHaveText('4');
   await expect(page.locator('.practice-subject-row')).toContainText('Biyoloji');
@@ -78,7 +81,7 @@ test('authenticated practice form creates, edits, and deletes a record with revi
   await dialog.getByRole('button', { name: 'Kaydı sil', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   expect(sent).toHaveLength(3);
-  expect(sent[2]).toMatchObject({ type: 'practice.delete', payload: { id: 'mock-practice-1', expected_revision: 2 } });
+  expect(sent[2]).toMatchObject({ type: 'practice.delete', payload: { id: practiceId, expected_revision: 2 } });
   expect(Object.keys(sent[2].payload).sort()).toEqual(['expected_revision', 'id']);
   await expect(metrics.nth(0).locator('strong')).toHaveText('0');
   await expect(metrics.nth(1).locator('strong')).toHaveText('0');

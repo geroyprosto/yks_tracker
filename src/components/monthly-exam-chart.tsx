@@ -4,9 +4,11 @@ import {useId, useMemo, useState} from 'react';
 import {ArrowUpRight, ChevronLeft, ChevronRight} from 'lucide-react';
 import type {ExamFormatCode, ExamRecord} from '@/lib/domain/types';
 import {monthlyExamSeries, type MonthlyExamPoint} from '@/lib/monthly-exam-series';
-import {formatDay, localDate} from '@/lib/ui';
+import {activeBranchSeries, type BranchSeries} from '@/lib/exam-comparison';
+import {formatDay} from '@/lib/ui';
 import {Card} from './primitives';
 import {ChartPoint, useChartTooltip, type ChartDetail} from './chart-tooltip';
+import styles from './exams-analysis.module.css';
 
 const formats: {code: ExamFormatCode; label: string}[] = [
   {code: 'TYT', label: 'TYT'},
@@ -121,17 +123,28 @@ function MonthlyPlot({points, month, exams, format}: {points: MonthlyExamPoint[]
   </div>;
 }
 
-export function MonthlyExamChart({exams, preview, onOpen}: {exams: ExamRecord[]; preview: boolean; onOpen: () => void}) {
-  const currentMonth = localDate().slice(0, 7);
+export function MonthlyExamChart({exams, preview, today, branches, onOpen}: {
+  exams: ExamRecord[]; preview: boolean; today: string; branches: BranchSeries[];
+  onOpen: (selection: {format: ExamFormatCode; subject: string; start: string; end: string}) => void;
+}) {
+  const currentMonth = today.slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
   const [format, setFormat] = useState<ExamFormatCode>(() => exams.find(exam => exam.exam_date.startsWith(`${currentMonth}-`))?.format_code ?? 'TYT');
-  const points = useMemo(() => monthlyExamSeries(exams, month, format), [exams, month, format]);
+  const [subject, setSubject] = useState('');
+  const start = `${month}-01`;
+  const end = month === currentMonth ? today : new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10);
+  const branch = format === 'BRANCH' ? activeBranchSeries(branches, subject, start, end) : undefined;
+  const candidates = format === 'BRANCH' ? branch?.exams : exams;
+  const selectedExams = useMemo(() => (candidates ?? []).filter(exam =>
+    exam.format_code === format && exam.exam_date >= start && exam.exam_date <= end),
+  [candidates, format, start, end]);
+  const points = useMemo(() => monthlyExamSeries(selectedExams, month, format), [selectedExams, month, format]);
   const resultCount = points.reduce((sum, point) => sum + point.count, 0);
   const first = points[0], latest = points.at(-1);
   const change = first && latest && first !== latest ? latest.net - first.net : null;
-  const unplottedCount = exams.filter(exam => exam.format_code === format && exam.exam_date.startsWith(`${month}-`) && exam.total_net === null).length;
+  const unplottedCount = selectedExams.filter(exam => exam.total_net === null).length;
 
-  return <Card className="ambient-card monthly-exam-chart-card" title="Aylık deneme gelişimin" eyebrow={preview ? 'ÖRNEK ÖNİZLEME · NET ANALİZİ' : 'DENEME ANALİZİ · NET GELİŞİMİ'} action={<button className="monthly-exam-open" type="button" onClick={onOpen}>Tüm analiz<ArrowUpRight size={15}/></button>}>
+  return <Card className="ambient-card monthly-exam-chart-card" title="Aylık deneme gelişimin" eyebrow={preview ? 'ÖRNEK ÖNİZLEME · NET ANALİZİ' : 'DENEME ANALİZİ · NET GELİŞİMİ'} action={<button className="monthly-exam-open" type="button" onClick={() => onOpen({format, subject: branch?.value ?? 'total', start, end})}>Tüm analiz<ArrowUpRight size={15}/></button>}>
     <div className="monthly-exam-controls">
       <div className="monthly-exam-month" aria-label="Grafik ayı">
         <button type="button" aria-label="Önceki ay" onClick={() => setMonth(value => shiftMonth(value, -1))}><ChevronLeft size={17}/></button>
@@ -142,12 +155,17 @@ export function MonthlyExamChart({exams, preview, onOpen}: {exams: ExamRecord[];
         <select value={format} onChange={event => setFormat(event.target.value as ExamFormatCode)}>{formats.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>
       </label>
     </div>
+    {branch && <label className={styles.branch}>Branş
+      <select value={branch.value} onChange={event => setSubject(event.target.value)}>
+        {branches.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
+      </select>
+    </label>}
     <div className="monthly-exam-summary" aria-live="polite">
       <div><span>Son net</span><strong>{latest ? netNumber.format(latest.net) : '—'}</strong></div>
       <div><span>İlk sonuca göre</span><strong className={change === null ? '' : change >= 0 ? 'is-positive' : 'is-negative'}>{change === null ? '—' : `${change > 0 ? '+' : ''}${netNumber.format(change)}`}</strong></div>
       <div><span>Bu ay</span><strong>{resultCount} <small>deneme</small></strong></div>
     </div>
-    <MonthlyPlot key={`${month}-${format}`} points={points} month={month} exams={exams} format={format}/>
-    <p className="monthly-exam-note">Ayrıntı için bir noktaya gel veya dokun. Her nokta bir günün net ortalamasıdır; boş günler sıfır sayılmaz.{unplottedCount ? ` Toplam neti olmayan ${unplottedCount} kayıt çizilmedi.` : ''}{format === 'BRANCH' ? ' Farklı soru sayılı branş denemelerini ayrı değerlendir.' : ''}</p>
+    <MonthlyPlot key={`${month}-${format}-${branch?.value}`} points={points} month={month} exams={selectedExams} format={format}/>
+    <p className="monthly-exam-note">Ayrıntı için bir noktaya gel veya dokun. Her nokta bir günün net ortalamasıdır. Boş günler sıfır sayılmaz.{unplottedCount ? ` Toplam neti olmayan ${unplottedCount} kayıt çizilmedi.` : ''}{branch && ' Yalnızca aynı derse ve soru sayısına ait denemeler gösterilir.'}</p>
   </Card>;
 }

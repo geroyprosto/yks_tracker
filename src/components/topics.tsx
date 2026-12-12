@@ -1,24 +1,42 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
-import {ArrowUpRight,BookOpen,Check,ChevronDown,Search} from 'lucide-react';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {ArrowUpRight,CalendarPlus,Bookmark,BookOpen,Check,ChevronDown,Search,X} from 'lucide-react';
 import type {AppState,Topic} from '@/lib/domain/types';
-import {masteryLabels,type CommandFn,duration} from '@/lib/ui';
+import {ReviewTaskDialog} from './tasks';
+import {isRetainedTask} from '@/lib/task-lifetime';
+import {formatDay,localDate,masteryLabels,type CommandFn,duration} from '@/lib/ui';
 import {isExcludedTytSubject} from '@/lib/topic-visibility';
+import {filterTopicMap,indexTopicMap,topicParentOptions} from '@/lib/topic-map';
 import {Card,Empty,AddButton} from './primitives';
 import {Modal} from './modal';
 import styles from './topics.module.css';
 
 const shortMasteryLabels=['Başlanmadı','Öğreniyorum','Anlatım bitti','Soru çözüyorum','Hâkimim'];
 
-export function Topics({state,command,busy}:{state:AppState;command:CommandFn;busy:boolean}){
+export function Topics({state,command,busy,initialTopicId}:{state:AppState;command:CommandFn;busy:boolean;initialTopicId?:string}){
  const [query,setQuery]=useState('');
  const [exam,setExam]=useState('all');
  const [level,setLevel]=useState('all');
+ const [planning,setPlanning]=useState<Topic|null>(null);
+ const [reviewOnly,setReviewOnly]=useState(false);
+ const [topicId,setTopicId]=useState(initialTopicId);
+ const searchInput=useRef<HTMLInputElement>(null);
+ const reviewFilter=useRef<HTMLButtonElement>(null);
+ const linkedTopic=useRef<HTMLButtonElement>(null);
  const [selected,setSelected]=useState<Topic|null|false>(false);
  const [openMasteryId,setOpenMasteryId]=useState<string|null>(null);
  const [openGroups,setOpenGroups]=useState<Record<string,boolean>>({});
  const [subjectError,setSubjectError]=useState('');
  const openTrigger=useRef<HTMLButtonElement|null>(null);
+
+ useEffect(()=>{
+  if(!topicId)return;
+  const frame=requestAnimationFrame(()=>{
+   linkedTopic.current?.focus({preventScroll:true});
+   linkedTopic.current?.scrollIntoView({block:'center'});
+  });
+  return ()=>cancelAnimationFrame(frame);
+ },[topicId]);
 
  useEffect(()=>{
   if(!openMasteryId)return;
@@ -39,25 +57,40 @@ export function Topics({state,command,busy}:{state:AppState;command:CommandFn;bu
   };
  },[openMasteryId]);
 
- const visibleTopics=state.topics.filter(t=>t.exam!=='TYT'||!isExcludedTytSubject(t.subject));
- const topics=visibleTopics.filter(t=>(exam==='all'||t.exam===exam)&&(level==='all'||t.mastery===Number(level))&&[t.name,t.subject].join(' ').toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')));
+ const canPlan=state.authenticated&&(state.education?.profile?.modules.tasks??true);
+ const today=localDate(new Date(),state.settings?.timezone);
+ const planned=useMemo(()=>{
+   const next=new Map<string,string>();
+   for(const task of state.tasks){
+     if(!task.topic_id||task.progress===1||!isRetainedTask(task,today))continue;
+     const previous=next.get(task.topic_id);
+     if(!previous||task.plan_date<previous)next.set(task.topic_id,task.plan_date);
+   }
+   return next;
+ },[state.tasks,today]);
+ const topicMap=useMemo(()=>indexTopicMap(state.topics),[state.topics]);
+ const {visibleTopics,completedTopics,reviewTotal}=topicMap;
+ const {groups:topicGroups,count,active,reviewCount}=filterTopicMap(topicMap,{exam,level,query,reviewOnly,topicId});
+ const searchValue=topicId?visibleTopics.find(t=>t.id===topicId)?.name??'':query;
  const totalTopics=visibleTopics.length;
- const completedTopics=visibleTopics.filter(t=>t.mastery===4).length;
  const hasLegacyTopics=visibleTopics.some(t=>t.source.startsWith('Düzenlenebilir başlangıç listesi'));
  const completionPercent=totalTopics===0?0:completedTopics===totalTopics?100:Math.min(99,Math.round(completedTopics/totalTopics*100));
- const topicGroupsMap=new Map<string,{key:string;exam:Topic['exam'];subject:string;total:number;completed:number;topics:Topic[]}>();
- for(const topic of visibleTopics){
-  const key=topic.exam+'|'+topic.subject;
-  const group=topicGroupsMap.get(key)??{key,exam:topic.exam,subject:topic.subject,total:0,completed:0,topics:[]};
-  group.total++;
-  if(topic.mastery===4)group.completed++;
-  topicGroupsMap.set(key,group);
+ function resetFilters(){
+  setTopicId(undefined);
+  setQuery('');
+  setExam('all');
+  setLevel('all');
+  setReviewOnly(false);
+  setOpenMasteryId(null);
+  searchInput.current?.focus();
  }
- for(const topic of topics)topicGroupsMap.get(topic.exam+'|'+topic.subject)?.topics.push(topic);
- const topicGroups=[...topicGroupsMap.values()].filter(group=>group.topics.length>0).sort((a,b)=>a.exam===b.exam?a.subject.localeCompare(b.subject,'tr'):a.exam==='TYT'?-1:1);
- const autoExpandGroups=query.trim().length>0||level!=='all'||exam!=='all';
+ function toggleReview(topic:Topic){
+  if(reviewOnly)reviewFilter.current?.focus({preventScroll:true});
+  void command('topic.update',{id:topic.id,expected_revision:topic.revision,review_requested:!topic.review_requested});
+ }
 
  return <>
+ {planning&&canPlan&&<ReviewTaskDialog key={planning.id} state={state} topic={planning} command={command} busy={busy} onClose={()=>setPlanning(null)}/>}
  <section className={styles.completionCard} aria-labelledby="topic-completion-title">
   <div className={styles.completionHeader}>
    <div className={styles.completionCopy}>
@@ -72,25 +105,64 @@ export function Topics({state,command,busy}:{state:AppState;command:CommandFn;bu
   </div>
   <div className={styles.completionFooter}><span>TYT + AYT toplamı · arama ve filtrelerden bağımsız</span><span>{totalTopics===0?'Henüz konu yok':totalTopics-completedTopics+' konu kaldı'}</span></div>
  </section>
- <div className="toolbar"><div className="toolbar-group"><div className="search-input"><Search size={17}/><input aria-label="Konu ara" placeholder="Ders veya konu ara…" value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label="Sınav" value={exam} onChange={e=>setExam(e.target.value)}><option value="all">TYT + AYT</option><option>TYT</option><option>AYT</option></select><select aria-label="Öğrenme düzeyi filtresi" value={level} onChange={e=>setLevel(e.target.value)}><option value="all">Tüm düzeyler</option>{masteryLabels.map((s,i)=><option key={s} value={i}>{s}</option>)}</select></div><AddButton onClick={()=>{setSubjectError('');setSelected(null)}}>Konu ekle</AddButton></div>
  <div className="notice"><BookOpen size={18}/><span>{hasLegacyTopics?'Önceki plandan kalan başlıklar işaretlendi ve kayıtlı ilerlemen korundu. 2027 kapsamı kesinleştiğinde konu listeni gözden geçir.':'Konu başlıkları kaynak listelerden derlendi. 2027 kapsamı kesinleştiğinde konu listeni gözden geçir.'}</span></div>
- <Card className={topics.length===0?'ambient-card':''} title="Konu haritan" action={<span className="pill">{topics.length} başlık</span>}>
-  {topics.length===0?<Empty icon={<BookOpen size={28}/>} title={visibleTopics.length===0?'Konu haritanı oluştur':'Eşleşen konu yok'} text={visibleTopics.length===0?'Hesap kurulumu ve başlangıç kataloğu yüklemesinden sonra derslerin burada görünecek. Kendi başlıklarını da ekleyebilirsin.':'Arama veya filtreleri değiştirerek başka konuları görebilirsin.'}/>:
+ <Card title="Konu haritan" action={<AddButton onClick={()=>{setSubjectError('');setSelected(null)}}>Konu ekle</AddButton>}>
+  <div className={styles.filters} role="group" aria-label="Konu filtreleri">
+   <div className="search-input">
+    <Search size={17} aria-hidden="true"/>
+    <input ref={searchInput} aria-label="Konu ara" placeholder="Sınav, ders veya konu ara…" value={searchValue}
+     onFocus={event=>{if(topicId)event.currentTarget.select()}}
+     onChange={event=>{setTopicId(undefined);setQuery(event.target.value)}}/>
+   </div>
+   <select aria-label="Sınav" value={exam} onChange={e=>setExam(e.target.value)}>
+    <option value="all">TYT + AYT</option><option>TYT</option><option>AYT</option>
+   </select>
+   <select aria-label="Öğrenme düzeyi filtresi" value={level} onChange={e=>setLevel(e.target.value)}>
+    <option value="all">Tüm düzeyler</option>{masteryLabels.map((s,i)=><option key={s} value={i}>{s}</option>)}
+   </select>
+  </div>
+  <div className={styles.filterSummary}>
+   <button type="button" ref={reviewFilter} className={styles.reviewFilter} aria-pressed={reviewOnly} onClick={()=>setReviewOnly(!reviewOnly)}>
+    <Bookmark size={15} aria-hidden="true" fill={reviewOnly?'currentColor':'none'}/>Tekrar listem <span>{reviewCount}</span>
+   </button>
+   {active&&<button type="button" className={styles.reset} aria-label="Filtreleri temizle" onClick={resetFilters}><X size={14} aria-hidden="true"/>Temizle</button>}
+   <span className={styles.resultCount} role="status">{count} başlık</span>
+  </div>
+  {totalTopics===0?<Empty icon={<BookOpen size={28}/>} title="Konu haritanı oluştur" text="Hesap kurulumu ve başlangıç kataloğu yüklemesinden sonra derslerin burada görünecek. Kendi başlıklarını da ekleyebilirsin."/>:
+   reviewOnly&&reviewTotal===0?<Empty icon={<Bookmark size={28}/>} title="Tekrar listen boş" text="Yeniden çalışmak istediğin konuları yanlarındaki yer imiyle bu listeye ekleyebilirsin."/>:
+   count===0?<Empty icon={<Search size={28}/>} title="Eşleşen konu yok" text="Aramayı veya filtreleri değiştirerek başka konuları görebilirsin."/>:
   <div className={styles.topicGroups}>{topicGroups.map((group,index)=>{
-   const defaultOpen=autoExpandGroups||index===0;
-   const groupViewKey=autoExpandGroups?[exam,level,query.trim().toLocaleLowerCase('tr'),group.key].join('|'):group.key;
+   const defaultOpen=active||index===0;
+   const groupViewKey=active?JSON.stringify([exam,level,query,reviewOnly,topicId,group.key]):group.key;
    const isOpen=openGroups[groupViewKey]??defaultOpen;
    const groupPercent=group.completed===group.total?100:Math.min(99,Math.round(group.completed/group.total*100));
    return <section className={styles.groupSection} key={group.key}>
     <h3 className={styles.groupHeading}><button type="button" className={styles.groupToggle} aria-expanded={isOpen} aria-controls={'topic-group-'+index} onClick={()=>setOpenGroups(current=>({...current,[groupViewKey]:!(current[groupViewKey]??defaultOpen)}))}>
      <span className={styles.groupExam}>{group.exam}</span>
-     <span className={styles.groupInfo}><strong>{group.subject}</strong><small>{group.completed} / {group.total} tamamlandı{topics.length!==totalTopics?' · '+group.topics.length+' gösteriliyor':''}</small></span>
+     <span className={styles.groupInfo}><strong>{group.subject}</strong><small>{group.completed} / {group.total} tamamlandı{count!==totalTopics?' · '+group.topics.length+' gösteriliyor':''}</small></span>
      <span className={styles.groupMeter} aria-hidden="true"><span style={{width:groupPercent+'%'}}/></span>
      <ChevronDown className={styles.groupChevron} size={17} aria-hidden="true"/>
     </button></h3>
-    <div className={styles.groupBody} id={'topic-group-'+index} hidden={!isOpen}>{group.topics.map(t=>
-   <div className="topic-row" key={t.id}>
-    <div><div className={styles.topicMeta}><span className="eyebrow">{t.exam} · {t.subject}</span>{t.source.startsWith('Düzenlenebilir başlangıç listesi')&&<span className={styles.legacyBadge}>Önceki plan</span>}</div><button className="topic-name" disabled={busy} onClick={()=>{setSubjectError('');setSelected(t)}}>{t.name}<ArrowUpRight size={15}/></button>{t.parent_id&&<small>Alt konu</small>}</div>
+    <div className={styles.groupBody} id={'topic-group-'+index} hidden={!isOpen}>{isOpen&&group.topics.map(t=>
+   <div className={'topic-row '+styles.topicRow} key={t.id}>
+    <div className={styles.topicCopy}>
+     <div className={styles.topicMeta}><span className="eyebrow">{t.exam} · {t.subject}</span>{t.source.startsWith('Düzenlenebilir başlangıç listesi')&&<span className={styles.legacyBadge}>Önceki plan</span>}</div>
+     <button ref={topicId===t.id?linkedTopic:undefined} className="topic-name" disabled={busy} onClick={()=>{setSubjectError('');setSelected(t)}}>{t.name}<ArrowUpRight size={15}/></button>
+     {t.parent_id&&<small>Alt konu</small>}
+     {t.review_requested&&canPlan&&<div className={styles.plan}>
+      <button type="button" className="text-button" aria-label={t.name+' için tekrar planla'}
+       disabled={busy} onClick={()=>setPlanning(t)}><CalendarPlus size={15}/>Tekrar planla</button>
+      {planned.has(t.id)&&<small>Açık görev · {formatDay(planned.get(t.id)!,{day:'numeric',month:'short',year:'numeric'})}</small>}
+     </div>}
+     {t.review_requested&&t.next_step.trim()&&<p className={styles.nextStep}><strong>Sonraki adım</strong> {t.next_step}</p>}
+    </div>
+    <button type="button" className={styles.reviewAction} data-saved={t.review_requested}
+     disabled={busy||!state.authenticated} onClick={()=>toggleReview(t)}
+     title={t.review_requested?'Tekrar listesinden çıkar':'Tekrar listesine ekle'}
+     aria-label={t.name+(t.review_requested?' tekrar listesinden çıkar':' tekrar listesine ekle')}>
+     <Bookmark size={16} aria-hidden="true" fill={t.review_requested?'currentColor':'none'}/>
+     <span>{t.review_requested?'Listemde':'Tekrara ekle'}</span>
+    </button>
     <div className={styles.masteryControl} data-topic-mastery-control data-level={t.mastery}>
      <button type="button" className={styles.masteryTrigger} aria-label={`${t.name} öğrenme düzeyi: ${masteryLabels[t.mastery]}`} aria-expanded={openMasteryId===t.id} aria-controls={openMasteryId===t.id?`mastery-options-${t.id}`:undefined} disabled={busy} onClick={e=>{openTrigger.current=e.currentTarget;setOpenMasteryId(current=>current===t.id?null:t.id)}}>
       <span className={styles.masteryDot}/><span className={styles.masteryLabel}>{shortMasteryLabels[t.mastery]??masteryLabels[t.mastery]}</span><ChevronDown size={15} aria-hidden="true"/>
@@ -104,14 +176,58 @@ export function Topics({state,command,busy}:{state:AppState;command:CommandFn;bu
    </div>
   )}</div></section>})}</div>}
  </Card>
- {selected!==false&&<Modal title={selected?selected.name:'Yeni konu'} onClose={()=>setSelected(false)}><form className="form-grid" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);if(f.get('exam')==='TYT'&&isExcludedTytSubject(String(f.get('subject')??''))){setSubjectError('TYT Tarih, Felsefe ve Din Kültürü konuları bu sayfada gösterilmiyor. Başka bir ders seç.');return;}setSubjectError('');const data={name:f.get('name'),exam:f.get('exam'),subject:f.get('subject'),parent_id:f.get('parent_id')||null,mastery:Number(f.get('mastery')),notes:f.get('notes'),source:f.get('source'),next_step:f.get('next_step'),review_requested:f.get('review_requested')==='on'};if(await command(selected?'topic.update':'topic.create',selected?{...data,id:selected.id,expected_revision:selected.revision}:data))setSelected(false)}}>
- <label className="span-2">Konu adı<input name="name" required defaultValue={selected?.name??''} autoFocus/></label><label>Sınav<select name="exam" defaultValue={selected?.exam??'TYT'} onChange={()=>setSubjectError('')}><option>TYT</option><option>AYT</option></select></label><label>Ders<input name="subject" required defaultValue={selected?.subject??''} placeholder="Matematik" onChange={()=>setSubjectError('')}/>{subjectError&&<small className={styles.subjectError} role="alert">{subjectError}</small>}</label>
- <label className="span-2">Üst konu<select name="parent_id" defaultValue={selected?.parent_id??''}><option value="">Ana konu</option>{visibleTopics.filter(t=>t.id!==selected?.id).map(t=><option key={t.id} value={t.id}>{t.exam} / {t.subject} / {t.name}</option>)}</select></label>
+ {selected!==false&&<Modal title={selected?selected.name:'Yeni konu'} onClose={()=>setSelected(false)}>
+ <form className="form-grid" onSubmit={async e=>{
+  e.preventDefault();
+  const f=new FormData(e.currentTarget);
+  if(f.get('exam')==='TYT'&&isExcludedTytSubject(String(f.get('subject')??''))){
+   setSubjectError('TYT Tarih, Felsefe ve Din Kültürü konuları bu sayfada gösterilmiyor. Başka bir ders seç.');
+   return;
+  }
+  setSubjectError('');
+  const data={
+   name:f.get('name'),exam:f.get('exam'),subject:f.get('subject'),parent_id:f.get('parent_id')==='root'?null:f.get('parent_id'),
+   mastery:Number(f.get('mastery')),notes:f.get('notes'),source:f.get('source'),next_step:f.get('next_step'),
+   review_requested:f.get('review_requested')==='on',
+  };
+  if(await command(selected?'topic.update':'topic.create',selected?{...data,id:selected.id,expected_revision:selected.revision}:data))setSelected(false);
+ }}>
+ <label className="span-2">Konu adı<input name="name" required maxLength={240} defaultValue={selected?.name??''} autoFocus/></label>
+ <TopicPlacement topics={visibleTopics} selected={selected} defaultExam={exam==='AYT'?'AYT':'TYT'} error={subjectError} clearError={()=>setSubjectError('')}/>
  <label className="span-2">Öğrenme düzeyi<select name="mastery" defaultValue={selected?.mastery??0}>{masteryLabels.map((s,i)=><option key={s} value={i}>{s}</option>)}</select></label>
- <label className="span-2">Kaynaklar<input name="source" defaultValue={selected?.source??''}/></label><label className="span-2">Notlar<textarea name="notes" rows={3} defaultValue={selected?.notes??''}/></label><label className="span-2">Sonraki adım<input name="next_step" defaultValue={selected?.next_step??''}/></label><label className="checkbox-label span-2"><input name="review_requested" type="checkbox" defaultChecked={selected?.review_requested??false}/>Tekrar kuyruğuna işaretle (öğrenme düzeyini değiştirmez)</label>
+ <label className="span-2">Kaynaklar<input name="source" maxLength={1000} defaultValue={selected?.source??''}/></label><label className="span-2">Notlar<textarea name="notes" rows={3} maxLength={10000} defaultValue={selected?.notes??''}/></label><label className="span-2">Sonraki adım<input name="next_step" maxLength={1000} defaultValue={selected?.next_step??''}/></label><label className="checkbox-label span-2"><input name="review_requested" type="checkbox" defaultChecked={selected?.review_requested??false}/>Tekrar listeme ekle (öğrenme düzeyini değiştirmez)</label>
  {selected&&<div className="span-2 topic-details"><p>Kaydedilen net süre: <strong>{duration(state.sessions.filter(s=>s.topic_id===selected.id).reduce((a,s)=>a+s.accumulated_seconds,0))}</strong></p><h3>Düzey geçmişi</h3>{state.topic_history.filter(h=>h.topic_id===selected.id).length===0?<p>Henüz düzey değişikliği yok.</p>:state.topic_history.filter(h=>h.topic_id===selected.id).map(h=><p key={h.id}>{masteryLabels[h.old_mastery]} → {masteryLabels[h.new_mastery]} · {new Date(h.changed_at).toLocaleDateString('tr-TR')}</p>)}</div>}
  <div className="form-actions span-2"><button type="button" className="button secondary" onClick={()=>setSelected(false)}>Vazgeç</button><button className="button primary" disabled={busy||!state.authenticated}>Kaydet</button></div>
  </form></Modal>}
+ </>;
+}
+
+function TopicPlacement({topics,selected,defaultExam,error,clearError}:{
+ topics:Topic[];selected:Topic|null;defaultExam:Topic['exam'];error:string;clearError:()=>void;
+}){
+ const [exam,setExam]=useState<string>(selected?.exam??defaultExam);
+ const [subject,setSubject]=useState(selected?.subject??'');
+ const [parent,setParent]=useState(selected?.parent_id??'root');
+ const subjects=[...new Set(topics.filter(t=>t.exam===exam).map(t=>t.subject))].sort((a,b)=>a.localeCompare(b,'tr'));
+ const options=topicParentOptions(topics,exam,subject,selected?.id);
+ const needsChoice=parent!=='root'&&!options.some(t=>t.id===parent);
+ return <>
+  <label>Sınav<select name="exam" value={exam} onChange={e=>{setExam(e.target.value);clearError()}}>
+   <option>TYT</option><option>AYT</option>
+  </select></label>
+  <label>Ders<input name="subject" required maxLength={120} list="topic-subjects" value={subject}
+   placeholder="Matematik" onChange={e=>{setSubject(e.target.value);clearError()}}/>
+   {error&&<small className={styles.subjectError} role="alert">{error}</small>}
+  </label>
+  <datalist id="topic-subjects">{subjects.map(name=><option key={name} value={name}/>)}</datalist>
+  <label className="span-2">Üst konu
+   <select name="parent_id" required value={needsChoice?'':parent} onChange={e=>setParent(e.target.value)}>
+    {needsChoice&&<option value="" disabled>Üst konuyu yeniden seç</option>}
+    <option value="root">Ana konu</option>
+    {options.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+   </select>
+   {needsChoice&&<small className={styles.subjectError} role="status">Önceki üst konu bu derste kullanılamıyor. Ana konu veya uygun bir üst konu seç.</small>}
+  </label>
  </>;
 }
 

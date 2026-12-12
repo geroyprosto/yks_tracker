@@ -12,7 +12,7 @@ type Row = typeof row;
 type Action = {owner:string; request_id:string; type:'create'|'complete'; completed?:boolean; id?:string; expected_revision?:number};
 interface Queue {
   create(owner:string, data: typeof input & {details?:object}): Promise<string>;
-  complete(owner:string, id:string): Promise<void>;
+  complete(owner:string, id:string, expectedRevision?:number): Promise<void>;
   view(owner:string): {pending:number; failed:{requestId:string;retryableConflict:boolean}[]; tasks:Row[]};
   sync(owner?:string):Promise<void>;
   reapply(owner:string, request:string):Promise<void>;
@@ -89,6 +89,80 @@ test('transport retry freezes request content, then maps a dependent completion 
   assert.notEqual(d.requests[2].request_id,d.requests[1].request_id);
   assert.equal(reopened.view(owner).pending,0);
   assert.equal(reopened.view(owner).tasks[0].progress,1);
+});
+
+test('a partially done draft retains step progress and sends all task fields without exposing notes in its summary', async () => {
+  const d = device(), q = d.tab().queue;
+  const details = {
+    subject:'Matematik', exam:'TYT', difficulty:'hard', priority:'high', planned_minutes:55, notes:'Yalnızca görevde',
+    steps:[{id:crypto.randomUUID(),title:'İlk adım',completed:true}, {id:crypto.randomUUID(),title:'Tekrar',completed:false}],
+  };
+  const id = await q.create(owner, {...input, details});
+  const reopened = d.tab().queue;
+  assert.equal(reopened.view(owner).tasks[0].progress, 0.5);
+  assert.equal('notes' in reopened.view(owner).tasks[0], false);
+  await reopened.complete(owner,id,0);
+  d.network.onLine = true;
+  await reopened.sync(owner);
+  assert.deepEqual(d.requests, [{owner, request_id:id, type:'create', ...input, completed:true, details}]);
+  assert.equal(reopened.view(owner).pending,0);
+});
+
+test('a button with a stale revision never checks off a newer local copy from another tab', async () => {
+  const d = device([{...row,revision:3}]), q = d.tab().queue;
+  await assert.rejects(q.complete(owner,row.id,2), /başka bir sekmede/);
+  assert.equal(q.view(owner).pending,0);
+  assert.equal(q.view(owner).tasks[0].progress,0);
+  await q.complete(owner,row.id,3);
+  d.network.onLine = true;
+  d.respond(async action => accepted(action,{...row,revision:4,progress:1}));
+  await q.sync(owner);
+  assert.equal(d.requests.length,1);
+  assert.equal(d.requests[0].expected_revision,3);
+});
+
+test('a damaged or misfiled local operation remains recoverable without blocking healthy tasks', async () => {
+  const d = device([row]), q = d.tab().queue;
+  const id = await q.create(owner,input);
+  const prefix = 'yksim-offline-task-v1:' + owner + ':';
+  const malformed = prefix + crypto.randomUUID();
+  const other = prefix + crypto.randomUUID();
+  const unrelated = JSON.stringify({owner:'student-b',type:'create',title:'Başka bir öğrenciye ait'});
+  d.values.set(malformed, '{');
+  d.values.set(other, unrelated);
+  assert.equal(q.view(owner).failed.length,2);
+  assert.equal(q.view(owner).pending,1);
+  assert.equal(q.view(owner).tasks.length,2);
+  assert.ok(!JSON.stringify(q.view(owner)).includes('Başka bir öğrenciye ait'));
+  d.network.onLine = true;
+  d.respond(async action => accepted(action,{...row,id:'second-task'}));
+  await q.sync(owner);
+  assert.equal(d.requests.length,1);
+  assert.equal(d.requests[0].request_id,id);
+  assert.equal(q.view(owner).pending,0);
+  assert.equal(d.values.get(malformed),'{');
+  assert.equal(d.values.get(other),unrelated);
+  for (const failure of q.view(owner).failed) await q.dismiss(owner,failure.requestId);
+  assert.equal(q.view(owner).failed.length,0);
+  assert.equal(q.view(owner).tasks.length,2);
+});
+
+test('a mismatched or malformed completion receipt leaves both the task and its retry identity intact', async () => {
+  const d = device([row]), q = d.tab().queue;
+  await q.complete(owner,row.id);
+  const snapshot = d.values.get(copyKey);
+  d.network.onLine = true;
+  for (const patch of [{id:'other-task'}, {date:'2026-02-31'}, {progress:0}, {subject:undefined}]) {
+    d.respond(async action => accepted(action,{...row,revision:2,progress:1,...patch} as Row));
+    await q.sync(owner);
+    assert.equal(q.view(owner).pending,1);
+    assert.equal(d.values.get(copyKey),snapshot);
+  }
+  d.respond(async action => accepted(action,{...row,revision:2,progress:1}));
+  await q.sync(owner);
+  assert.equal(new Set(d.requests.map(action => action.request_id)).size,1);
+  assert.equal(q.view(owner).pending,0);
+  assert.equal(q.view(owner).tasks[0].progress,1);
 });
 
 test('saved edits from another device require explicit reapplication against their new revision', async () => {

@@ -39,7 +39,7 @@ Eski açık sekmelerin kendi kanalına yaptığı SSE isteği yetki kontrolünde
 | Sürüm değişti | Durum yenilemesi. |
 | Sürüm değişmedi | Yaklaşık beş dakikada bir onarım okuması. |
 | Redis kapalı veya kontrol hatası | Yaklaşık 120 saniyelik kontrol/onarım aralığı. |
-| Sekme tekrar görünür veya bağlantı geri geldi | Hemen kontrol ve onarım okuması. |
+| Sekme yeniden görünür, odaklanır veya bağlantı geri gelir | Sürüm kontrolü ve ardından güncel kayıtlar istenir. Kontrol zaten sürüyorsa aynı istek kullanılır. Sürüm değişmese bile dönüşteki kayıt okuması korunur. |
 | Gizli sekme veya çevrimdışı durum | Zamanlayıcı durur, etkin istek iptal edilir. |
 
 Her HTTP kontrolünün istemcide 10 saniye zaman aşımı vardır. Redis istemcisi 500 ms ile sınırlıdır ve otomatik yeniden deneme yapmaz. Cevap sonrası işte Auth doğrulaması ve yayın için ayrıca süre sınırları bulunur. İstemcinin `connected` durumu son sürüm kontrolünün başarısını ifade eder; açık sunucu bağlantısı anlamına gelmez.

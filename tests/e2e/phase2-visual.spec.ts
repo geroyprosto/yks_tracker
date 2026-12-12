@@ -63,6 +63,7 @@ test('Phase 2 pages fit six themes at desktop and mobile widths', async ({ page 
   page.on('console', message => { if (message.type() === 'error') errors.push('console: ' + message.text()); });
   const state = visualState();
   await page.clock.setFixedTime(new Date(now));
+  await page.route('**/api/realtime?*', route => route.fulfill({json: {enabled: false}}));
   await page.route('**/api/state', route => route.fulfill({ json: state }));
   await page.route('**/api/analysis', route => route.fulfill({ json: { ok: true, configured: false, scheduler_ready: false, schedule: null, reports: [], limits: { monthly_requests: 0, monthly_usd: 0 }, used: { requests: 0, estimated_cost_usd: 0 } } }));
   await page.route('**/api/calendar/today', route => route.fulfill({ json: { connected: false, date: '2026-09-24', timezone: 'Europe/Istanbul', events: [], refreshedAt: null } }));

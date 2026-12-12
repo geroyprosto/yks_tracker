@@ -14,7 +14,8 @@ test('topic mastery control shows all stages and saves the selected stage',async
  await page.route('**/api/calendar/today',route=>route.fulfill({json:{connected:false,date:'2026-09-24',timezone:'Europe/Istanbul',events:[],refreshedAt:null}}));
  await page.route('**/api/command',route=>{
   requests.push(route.request().postDataJSON());
-  return route.fulfill({json:{ok:true,state:{...state,topics:[{...topic,mastery:3,revision:2}]}}});
+  state.topics=[{...topic,mastery:3,revision:2}];
+  return route.fulfill({json:{ok:true,id:topic.id,request_id:requests[0].request_id,replayed:false,state}});
  });
  await page.goto('/');
  await page.getByRole('navigation',{name:'Ana gezinme'}).getByRole('button',{name:'Konularım'}).click();

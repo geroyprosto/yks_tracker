@@ -153,12 +153,12 @@ test('timer finish closes and updates study time before its delayed save respons
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   let request!: { request_id: string; type: string; payload: { id: string; expected_revision: number } };
-  let prefer = '';
+  let prefer: string | undefined;
   let writes = 0;
   await page.route('**/api/command', async route => {
     writes++;
     request = route.request().postDataJSON();
-    prefer = route.request().headers()['prefer'] ?? '';
+    prefer = route.request().headers()['prefer'];
     await held;
     state.sessions[0] = {
       ...state.sessions[0], status: 'finished', active_since: null,
@@ -166,6 +166,7 @@ test('timer finish closes and updates study time before its delayed save respons
     };
     state.intervals[0] = { ...state.intervals[0], ended_at: timerFinishTime.toISOString() };
     state.server_now = timerFinishTime.toISOString();
+    // Timer writes request canonical timestamps. A receipt alone must trigger a state read.
     await route.fulfill({ json: { ok: true, id: state.sessions[0].id, request_id: request.request_id, replayed: false } });
   });
   await page.goto('/');
@@ -182,7 +183,7 @@ test('timer finish closes and updates study time before its delayed save respons
     await expect(page.locator('.sync-status')).toContainText('Kaydediliyor');
     await expect.poll(() => writes).toBe(1);
     expect(request).toMatchObject({ type: 'timer.finish', payload: { id: 'active-session', expected_revision: 1 } });
-    expect(prefer).toBe('return=minimal');
+    expect(prefer).toBeUndefined();
   } finally {
     release();
   }
@@ -192,7 +193,7 @@ test('timer finish closes and updates study time before its delayed save respons
   expect(writes).toBe(1);
 });
 
-test('elapsed countdown settles immediately from state without posting timer.finish', async ({ page }) => {
+test('elapsed countdown finishes immediately and reconciles one finish request with server auto-settlement', async ({ page }) => {
   await page.clock.setFixedTime(timerInitialTime);
   const state = runningTimerState();
   const startedAt = new Date(timerInitialTime.getTime() - 59 * 60_000).toISOString();
@@ -220,9 +221,9 @@ test('elapsed countdown settles immediately from state without posting timer.fin
     await held;
     await route.fulfill({ json: settled });
   });
-  let writes = 0;
+  const writes: unknown[] = [];
   await page.route('**/api/command', route => {
-    writes++;
+    writes.push(route.request().postDataJSON());
     return route.fulfill({ status: 409, json: { ok: false, error: { code: 'INVALID_TRANSITION', message: 'Sayaç zaten bitti.' } } });
   });
   await page.goto('/');
@@ -238,14 +239,18 @@ test('elapsed countdown settles immediately from state without posting timer.fin
     await expect(dialog).not.toBeVisible();
     await expect(time.locator('.metric-detail')).toContainText('1 sa 0 dk');
     await expect(page.locator('.focus-card-status')).toContainText('Başlamaya hazır');
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toMatchObject({type:'timer.finish', payload:{id:'active-session', expected_revision:1}});
     await expect.poll(() => reads).toBeGreaterThan(initialReads);
-    expect(writes).toBe(0);
+    await expect(page.getByRole('alert').filter({hasText:'Sayaç zaten bitti.'})).toHaveCount(0);
   } finally {
     release();
   }
   await expect(page.locator('.sync-status')).toContainText('Hesabın güncel');
   await expect(time.locator('.metric-detail')).toContainText('1 sa 0 dk');
-  expect(writes).toBe(0);
+  await expect(page.locator('.focus-card-status')).toContainText('Başlamaya hazır');
+  await expect(page.getByRole('alert').filter({hasText:'Sayaç zaten bitti.'})).toHaveCount(0);
+  expect(writes).toHaveLength(1);
 });
 
 test('near-expiry countdown stays finished when the server settles before a held finish command', async ({ page }) => {
@@ -455,7 +460,16 @@ test("mocked authenticated state refresh preserves local unsynced appearance cho
   const state = authenticatedState();
   state.settings = { display_name: "Sümeyra", exam_year: 2027, exam_date: null, target_rank: null, timezone: "Europe/Istanbul", daily_target_minutes: 360, task_share: .7, difficulty_factors: { easy: 1, medium: 1.25, hard: 1.5 }, weekday_targets: [360, 360, 360, 360, 360, 360, 360], theme: "ocean", appearance: "dark", reduced_motion: false, simple_view: false, revision: 1 };
   await mockState(page, state);
+  let finishProbe!: () => void;
+  const held = new Promise<void>(resolve => {finishProbe = resolve;});
+  let checks = 0;
+  await page.route("**/api/realtime?*", async route => {
+    checks++;
+    await held;
+    await route.fulfill({json:{enabled:false}});
+  });
   await page.goto("/");
+  await expect.poll(() => checks).toBe(1);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ocean");
   await page.getByRole("navigation", { name: "Ana gezinme" }).getByRole("button", { name: "Ayarlar", exact: true }).click();
   await page.getByRole("button", { name: "Mercan / Gül", exact: true }).click();
@@ -463,7 +477,9 @@ test("mocked authenticated state refresh preserves local unsynced appearance cho
   await page.getByRole("checkbox", { name: /Sade görünüm/ }).check();
   const refreshed = page.waitForResponse("**/api/state");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  finishProbe();
   await refreshed;
+  expect(checks).toBe(1);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "rose");
   await expect(page.locator("html")).toHaveAttribute("data-reduced", "true");
   await expect(page.locator("html")).toHaveAttribute("data-simple", "true");

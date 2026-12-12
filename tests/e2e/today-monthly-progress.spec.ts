@@ -25,7 +25,11 @@ test('monthly progress lives in Exams and Today task actions still raise the rin
   await page.route('**/api/calendar/today', route => route.fulfill({ json: {
     connected: false, date: '2026-09-24', timezone: 'Europe/Istanbul', events: [], refreshedAt: null,
   } }));
-  await page.route('**/api/command', route => route.fulfill({ json: { ok: true, state: completed } }));
+  await page.route('**/api/command', route => {
+    initial.tasks = completed.tasks;
+    const {request_id, payload} = route.request().postDataJSON();
+    return route.fulfill({ json: {ok:true, id:payload.id, request_id, replayed:false, state:completed} });
+  });
   await page.goto('/');
 
   await expect(page.locator('.monthly-exam-chart-card')).toHaveCount(0);

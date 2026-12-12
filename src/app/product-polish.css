@@ -19,6 +19,13 @@ input, select, textarea { font-size: 16px; }
   border-color: transparent;
   box-shadow: none;
 }
+
+/* Keep recovery actions reachable when the connection drops on a phone. */
+@media (max-width: 640px) {
+  main#main > .notice:has(.button) { flex-wrap: wrap; }
+  main#main > .notice:has(.button) > span { flex: 1 1 75%; min-width: 0; overflow-wrap: anywhere; }
+  main#main > .notice .button, .modal-error .button { max-width: 100%; white-space: normal; }
+}
 .sidebar .nav-item.active::before, .sidebar .nav-item.active::after { display: none; }
 .sidebar .nav-item.active .nav-dot { background: var(--primary); box-shadow: none; }
 .sidebar .nav-item { font-size: 15px; }

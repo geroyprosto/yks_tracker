@@ -4,7 +4,8 @@ test.use({serviceWorkers: 'allow'});
 
 async function openControlledDashboard(page: Page) {
   await page.goto('/');
-  await expect(page.getByRole('navigation', {name: 'Ana gezinme'})).toBeVisible();
+  const name = (page.viewportSize()?.width ?? 1440) <= 760 ? 'Mobil gezinme' : 'Ana gezinme';
+  await expect(page.getByRole('navigation', {name})).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
 }
 
@@ -82,7 +83,11 @@ test('manual retry reloads the attempted page even when its URL contains a fragm
   await page.goto('/?connection-test=manual#retained');
   await expect(page.getByRole('heading', {name: 'Siteye şu an ulaşılamıyor.'})).toBeVisible();
   unavailable = false;
+  const reload = page.waitForEvent('framenavigated', frame => frame === page.mainFrame());
   await page.getByRole('link', {name: 'Yeniden dene'}).click();
+  await reload;
+  // Only the offline retry timer needs to be frozen. Hydration needs a running clock.
+  await page.clock.resume();
 
   await expect(page.getByRole('navigation', {name: 'Ana gezinme'})).toBeVisible();
   await expect(page).toHaveURL(/\/\?connection-test=manual#retained$/);

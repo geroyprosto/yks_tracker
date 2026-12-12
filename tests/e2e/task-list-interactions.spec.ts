@@ -212,7 +212,7 @@ test.describe('touch task ordering', () => {
     await page.goto('/');
     await navigateToTasks(page);
     const handle = page.getByRole('button', {name: 'Görev 1 sürükleyerek taşı', exact: true});
-    const points = await dragCoordinates(handle, row(page, 'task-2'));
+    let points = await dragCoordinates(handle, row(page, 'task-2'));
     const cdp = await page.context().newCDPSession(page);
     const touchPoint = (y: number) => [{id: 1, x: points.x, y, radiusX: 2, radiusY: 2, force: 1}];
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: touchPoint(points.y)});
@@ -221,6 +221,8 @@ test.describe('touch task ordering', () => {
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []});
     await expect(titles(page)).toHaveText(['Görev 1', 'Görev 2', 'Görev 3']);
     expect(commands).toHaveLength(0);
+    // An edge drag may have scrolled the list before the pointer was canceled.
+    points = await dragCoordinates(handle, row(page, 'task-2'));
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: touchPoint(points.y)});
     for (let step = 1; step <= 10; step++) {
       const y = points.y + (points.targetY - points.y) * step / 10;

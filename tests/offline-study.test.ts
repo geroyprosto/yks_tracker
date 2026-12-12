@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test, type TestContext} from 'node:test';
 import {emptyState, type AppState, type ExamRecord, type Task, type Topic} from '../src/lib/domain/types';
-import {discardUnboundOfflineStudy, enableOfflineStudy, offlineStudyKey, offlineStudySavedAt, projectOfflineStudy, removeOfflineStudy, storeConfirmedOfflineStudy} from '../src/lib/offline-study';
+import {discardUnboundOfflineStudy, enableOfflineStudy, offlineStudyKey, offlineStudySavedAt, pausedOfflineTaskCount, projectOfflineStudy, removeOfflineStudy, storeConfirmedOfflineStudy} from '../src/lib/offline-study';
 
 const owner = 'student-a';
 const state: AppState = {
@@ -14,7 +14,7 @@ const state: AppState = {
 
 test('offline study data mirrors visible YKS fields and preserves zero scores and progress units', () => {
   assert.deepEqual(projectOfflineStudy(state, owner), {
-    version:1, owner, savedAt:'2026-12-04T12:00:00.000Z', tasksEnabled:true,
+    version:1, owner, savedAt:'2026-12-04T12:00:00.000Z', tasksEnabled:true, timezone:'Europe/Istanbul',
     tasks:[{id:'task-a', revision:3, title:'Problemler', date:'2026-12-04', subject:'TYT · Matematik', progress:0.5}],
     topics:[{name:'Kümeler', subject:'TYT · Matematik', mastery:2}],
     exams:[{name:'Deneme 1', date:'2026-12-03', net:0}],
@@ -30,6 +30,8 @@ function browser(t: TestContext) {
     document:{configurable:true, value:cookie},
     window:{configurable:true, value:Object.assign(new EventTarget(), {location:new URL('https://example.test')})},
     localStorage:{configurable:true, value:{
+      get length() { return values.size; },
+      key:(index: number) => [...values.keys()][index] ?? null,
       getItem:(key: string) => values.get(key) ?? null,
       setItem:(key: string, value: string) => values.set(key, value),
       removeItem:(key: string) => values.delete(key),
@@ -44,6 +46,28 @@ function browser(t: TestContext) {
   });
   return {cookie, values};
 }
+
+test('a returning student can detect only their own paused operations before opting back in', async t => {
+  const {cookie, values} = browser(t);
+  const verify = t.mock.method(globalThis, 'fetch', async () => Response.json({ok:true, maxAge:43200}));
+  values.set('yksim-offline-task-v1:' + owner + ':entry', 'unread');
+  values.set('yksim-offline-task-v1:student-c:entry','unread');
+  assert.equal(pausedOfflineTaskCount(null),0);
+  assert.equal(pausedOfflineTaskCount('student-b'),0);
+  assert.equal(pausedOfflineTaskCount(owner),1);
+  assert.equal(verify.mock.callCount(),0);
+  cookie.cookie = 'yksim-offline-owner=student-c';
+  assert.equal(pausedOfflineTaskCount(owner),0);
+  cookie.cookie = '';
+  await enableOfflineStudy(state);
+  assert.equal(pausedOfflineTaskCount(owner),0);
+  assert.equal(verify.mock.callCount(),1);
+  assert.equal(await removeOfflineStudy(owner, () => false),false);
+  assert.ok(offlineStudySavedAt(owner));
+  assert.equal(await removeOfflineStudy(owner, () => true),true);
+  assert.equal(pausedOfflineTaskCount(owner),0);
+  assert.equal(pausedOfflineTaskCount('student-c'),1);
+});
 
 test('copy mutations require device opt-in, a matching verified owner and a current read', async t => {
   const {cookie, values} = browser(t);

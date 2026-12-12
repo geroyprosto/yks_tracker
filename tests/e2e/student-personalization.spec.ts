@@ -64,10 +64,13 @@ test('a delayed state GET cannot replace a newer atomic education result',async(
  await course.click();
  const results=page.getByRole('region',{name:'Matematik sınav sonuçları'});
  await expect(results).toContainText('72 / 100');expect(requests).toHaveLength(1);
- const received=page.waitForResponse(response=>response.request()===staleRoute.request());
+ // The dashboard now aborts the superseded GET before dispatching the write.
+ // A response event is never emitted for an aborted request.
  await staleRoute.fulfill({json:stale});
- await (await received).finished();
- // Let React process the old response, rather than asserting before it arrives.
+ const response=await staleRoute.request().response();
+ if(response) await response.finished();
+ else expect(staleRoute.request().failure()?.errorText).toContain('ABORTED');
+ // Allow a delivered stale response to reach React before checking the score.
  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve())));
  await expect(results).toContainText('72 / 100');
  await expect(page.getByRole('button',{name:'Matematik Vize 2026-09-27 sonucunu düzenle'})).toHaveCount(1);

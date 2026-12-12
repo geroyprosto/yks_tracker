@@ -10,10 +10,18 @@ Hesap rolü `student`, `teacher` veya `admin`; erişim durumu ayrıca saklanır.
 
 Öğrenci panelindeki Bugün, Görevlerim, Konularım, Sınav Sonuçları, Çalışma İstatistikleri, Arkadaşlar, Günlüğüm, Analiz ve Ayarlar çoğunlukla aynı `/` sayfasındaki görünümlerdir. Her menü öğesi ayrı bir URL değildir.
 
+## Planlama ve arama
+
+- Üst çubuktaki **Ara** düğmesi veya Ctrl+K (Mac’te ⌘K) ile açık modüllerdeki sayfaları, görevleri ve YKS konularını ara. Türkçe harflerin düz klavye karşılıkları ve farklı kelime sıraları desteklenir. Ok tuşları seçim yapar, Enter açar, Escape kapatır. Görev kendi gününde, konu tek başına açılır. **Filtreleri temizle** tüm konulara döner. Arama tarayıcıda çalışır ve günlük ya da özel notları taramaz.
+- **Görevlerim** içinde gün seçerek o güne geç. Haftalık şeritte çubuklar planlanan dakikaları haftanın en yoğun gününe göre gösterir. Sayılar tamamlanan ve toplam görevlerdir. Devreden bir görev yalnız ilk plan gününde sayılır. Günlük hedef kıyaslaması en güncel plan sürümünü, yoksa profilin o gün için belirlediği süreyi kullanır.
+- Yeni görevde **Alt adımlar, zorluk ve notlar** bölümünü isteğe bağlı aç. **Görev günü** ile açık bir görevi bugüne veya ileri bir tarihe al. Görev kimliği, ilerleme ve alt adımlar korunur. Geçmiş bir günü görüntülerken yeni görev bugüne önerilir. Kaydetmeden önce tarihi değiştirebilirsin.
+- **Konularım** içinde yer imi ile konuları tekrar listene ekle. **Tekrar listem** sınav, ders araması ve düzey filtresiyle birlikte çalışır. **Tekrar planla** seçili konuya bağlı bir görev taslağı açar. Görev ancak kaydettiğinde oluşur. Konu düzeyi ve tekrar işareti değişmez. Üst konu seçimi aynı sınav ve dersle sınırlıdır. Bir konu kendisine veya alt konularına bağlanamaz.
+- **Sınav Sonuçları** içindeki aylık grafikten **Tüm analiz** görünümüne geçerken ay, sınav türü ve branş korunur. Tek deneme görünümünde son sonuç, aynı ölçekli önceki bir denemeyle karşılaştırılabilir. Branş grafikleri ders, soru sayısı ve yanlışın etkisine göre ayrılır. Eksik ders sonucu çizgiyle gösterilir ve fark hesaplanmaz.
+
 ## Temel çalışma kuralları
 
 - Görev, çalışma oturumu ve konu öğrenme düzeyi farklı kayıtlardır. Sayaç bitmesi görevi veya konuyu kendiliğinden tamamlamaz.
-- Görevlerim → Bekleyenler'deki görevi tutamacından Bugünün görevleri alanına veya Bugün sekmesine sürüklemek bugünkü planın sonuna taşır. Bugüne taşı düğmesi aynı işlemi klavye ve dokunmayla yapar; ilerleme ve alt adımlar korunur. Escape veya alan dışına bırakmak taşımayı iptal eder.
+- Gün içi sıralama için görev tutamacını sürükle veya yukarı ve aşağı düğmelerini kullan. Yüksek öncelikli açık görevler plandan sonra iki gün daha görünür. Diğer açık görevler plan gününün sonunda sona erer. Tamamlananlar arşivde kalır. Süresi dolmuş bir görevde tamamlamayı geri alırsan **Bugüne taşı ve yeniden aç** düğmesiyle onay vermen gerekir. Tek alt adımı açarsan diğer adımların işaretleri korunur. Düzenleme sırasında yeni alt adım eklersen görevin yeniden açılacağı günü seçebilirsin.
 - Görev ilerlemesi varsayılan olarak planlanan dakika × zorluk ağırlığı kullanır; kolay/orta/zor katsayıları 1 / 1,25 / 1,5'tir. Alt adımlar varsa tamamlanma oranı adımlardan hesaplanır.
 - Günlük birleşik ilerlemede varsayılan pay %70 görev ve %30 süredir. Mevcut bileşenlerin ağırlıkları normalize edilir; eksik veri sıfır kabul edilmez. Süre hedefini aşmak tamamlanmayan görevlerin payını kapatmaz.
 - Süre saniye, zaman damgası UTC olarak tutulur; gün sınırı ilgili saat dilimiyle hesaplanır. Yalnız tarih olan sınav günleri timestamp gibi kaydırılmaz.
@@ -37,7 +45,9 @@ Hesaplamalar [progress.ts](../src/lib/progress.ts), [timing.ts](../src/lib/timin
 
 ## Kalıcılık ve kullanılabilirlik
 
-Supabase gerçek hesaplar için kalıcı kaynaktır; Redis isteğe bağlı önbellek/değişiklik sinyalidir. Yerel PGlite demo bulut hesaplarına bağlanmaz. Tarayıcıda görünen iyimser değişiklik ile sunucunun onayladığı kayıt aynı durum değildir; kalıcı çevrimdışı yazma kuyruğu bulunmaz.
+Gerçek hesapların kalıcı kayıtları Supabase'dedir. Redis isteğe bağlı önbellek ve değişiklik sinyali sağlar. Yerel PGlite demo bulut hesaplarına bağlanmaz.
+
+**Ayarlar → Genel ayarlar → Hesap** üzerinden cihazda çevrimdışı erişimi açabilirsin. Bağlantı kesilince görev oluşturma ve tamamlama işlemleri bu tarayıcıda sıraya alınır. Sunucu doğrulayana kadar bekliyor olarak gösterilir. Bozuk bir işlem diğer görevleri engellemez. Eşitleme için bağlantı ve açık uygulama gerekir. Oturum kapanmışsa aynı hesapla giriş yapıp **Erişimi aç ve eşitle** ile devam edebilirsin. Yerel kopyayı silmeden önce bekleyen değişikliklerini kontrol et.
 
 Arka planda veya telefon kilitliyken alarmın tam zamanında çalışması garanti edilmez. Tema tercihi altı tema üzerinden yönetilir; renk kuralları [tasarım belgesindedir](reference/DESIGN.md).
 

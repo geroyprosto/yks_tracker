@@ -1,12 +1,15 @@
 // No private API, authenticated page or personal record is cached.
-const CACHE = 'yksim-shell-v4';
+const CACHE = 'yksim-shell-v5';
 const TASK_SCRIPT = '/offline-tasks.js';
+const SHELL_FILES = ['/offline.html', TASK_SCRIPT, '/icon-192.png', '/icon-512.png'];
 const RETRY_DELAYS = [300, 1000];
 
+function cacheShell() {
+  return caches.open(CACHE).then(cache => cache.addAll(SHELL_FILES));
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE)
-    .then(cache => cache.addAll(['/offline.html', TASK_SCRIPT, '/icon-192.png', '/icon-512.png']))
-    .then(() => self.skipWaiting()));
+  event.waitUntil(cacheShell().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -19,6 +22,9 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('message', event => {
   if (event.data === 'yksim-offline-ready-v1') event.ports[0]?.postMessage(CACHE);
+  // A browser can evict storage while leaving the current worker installed.
+  // Updating an unchanged worker would not run the install handler again.
+  if (event.data === 'yksim-offline-restore-v1') event.waitUntil(cacheShell());
 });
 
 async function navigate(request) {

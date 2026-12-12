@@ -1,3 +1,8 @@
+:global([data-theme=rose]) .balance {
+  --coach-accent: var(--coach-plan);
+  --coach-ink: var(--coach-plan);
+  --coach-soft: color-mix(in srgb, var(--coach-plan) 13%, var(--coach-panel));
+}
 .balance {
   --over-fill: #dd9343;
   --over-ink: color-mix(in srgb, var(--over-fill) 37%, var(--foreground));

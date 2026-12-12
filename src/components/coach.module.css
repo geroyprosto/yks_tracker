@@ -35,9 +35,82 @@
   --coach-line: color-mix(in srgb,var(--border) 78%,white);
 }
 .workspace[data-large=true] {--coach-scale:1.17}
+
+/* Rose keeps primary actions pink. Color follows the same purpose across views. */
+:global([data-theme=rose]) .workspace {
+  --coach-plan: #c8b8ff;
+  --coach-progress: #80e5c8;
+  --coach-sun: #ffda97;
+  --coach-panel: #302e39;
+  --coach-raised: #3a3744;
+  --coach-line: #4e495c;
+  --coach-track: #504d5e;
+  --coach-ink: #ffafc7;
+  --coach-soft: #453542;
+  --coach-shadow: 0 5px 18px #120f1b12, inset 0 1px #ffffff04;
+}
+:global([data-theme=rose][data-appearance=light]) .workspace {
+  --coach-plan: #6542b3;
+  --coach-progress: #116852;
+  --coach-sun: #895411;
+  --coach-panel: var(--surface);
+  --coach-raised: #f6f4fa;
+  --coach-line: #e1dee9;
+  --coach-track: #e5e2eb;
+  --coach-ink: #a42555;
+  --coach-soft: #fce9f0;
+  --coach-shadow: 0 4px 18px #2d26400a;
+}
+:global([data-theme=rose]) :is(.editor,.steps,.tools,.jump,.more,.list,.prompts,.typeSize,.next) {
+  --coach-ink: var(--coach-plan);
+  --coach-soft: color-mix(in srgb,var(--coach-plan) 14%,var(--coach-panel));
+}
+:global([data-theme=rose]) .goals {
+  --coach-accent: var(--coach-progress);
+  --coach-ink: var(--coach-progress);
+  --coach-soft: color-mix(in srgb,var(--coach-progress) 13%,var(--coach-panel));
+  --coach-track: color-mix(in srgb,var(--coach-progress) 18%,var(--coach-panel));
+  background:linear-gradient(120deg,color-mix(in srgb,var(--coach-progress) 7%,var(--coach-panel)),var(--coach-panel) 80%);
+  border-color:color-mix(in srgb,var(--coach-progress) 21%,var(--coach-panel));
+}
+:global([data-theme=rose]) .goalMeta svg {color:var(--coach-plan)}
+:global([data-theme=rose]) .goalMeta span:last-child svg {color:var(--coach-sun)}
+:global([data-theme=rose]) .editor {
+  background:linear-gradient(135deg,color-mix(in srgb,var(--coach-plan) 7%,var(--coach-panel)),var(--coach-panel) 55%);
+  border-color:color-mix(in srgb,var(--coach-plan) 22%,var(--coach-panel));
+}
+:global([data-theme=rose]) .steps li>span {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--coach-plan) 20%,transparent)}
+:global([data-theme=rose]) .reason {
+  background:color-mix(in srgb,var(--coach-sun) 6%,var(--coach-panel));
+  box-shadow:inset 3px 0 color-mix(in srgb,var(--coach-sun) 70%,transparent);
+}
+:global([data-theme=rose]) .reason svg {color:var(--coach-sun)}
+:global([data-theme=rose]) .next {
+  --ring-1:var(--coach-plan);
+  --ring-2:var(--coach-progress);
+  --ring-3:var(--coach-sun);
+}
+:global([data-theme=rose]) .tabs button[aria-pressed=true] {
+  background:linear-gradient(110deg,var(--primary),color-mix(in srgb,var(--primary) 72%,var(--coach-plan)));
+}
+:global([data-theme=rose]) .choices button[aria-pressed=true] {
+  color:var(--coach-ink);background:var(--coach-soft);border-color:var(--coach-plan);
+}
+:global([data-theme=rose]) .choices button[aria-pressed=true]:has(.bars) {
+  box-shadow:inset 0 -3px var(--coach-plan);
+}
+:global([data-theme=rose]) .choices button[aria-pressed=true]:not(:has(.bars)) {
+  color:var(--on-primary);background:var(--coach-plan);border-color:transparent;
+}
+:global([data-theme=rose]) .selects svg:first-child {color:var(--coach-plan)}
+:global([data-theme=rose]) .hint svg {color:var(--coach-progress)}
+:global([data-theme=rose]) .prompts button[aria-pressed=true] {border-color:var(--coach-plan)}
+:global([data-theme=rose]) .conversation form:focus-within {
+  border-color:var(--coach-plan);box-shadow:0 0 0 3px color-mix(in srgb,var(--coach-plan) 16%,transparent);
+}
+:global([data-theme=rose]) .question {color:var(--coach-plan);background:color-mix(in srgb,var(--coach-plan) 13%,var(--coach-panel))}
 .workspace:focus,.evidence:focus {outline:none}
 .workspace button {white-space:normal; font-family:inherit}
-.workspace button:focus-visible,.workspace summary:focus-visible {outline:3px solid var(--coach-ink);outline-offset:3px}
 .evidence,.editor {scroll-margin-block:90px}
 .header,.identity,.tabs,.tabs button,.line,.actions,.tools,.sceneActions,.metadata,.sectionHead,.kicker,
 .goalBody,.goalMeta,.goalMeta span,.update,.next summary,.current,.more,.notice,.ai,.privacy,.hint {display:flex;align-items:center;gap:10px}
@@ -48,7 +121,7 @@
   border:1px solid var(--coach-line);background:var(--coach-panel);font-weight:790;font-size:23px;
 }
 .typeSize span {font-size:18px}
-.typeSize[aria-pressed=true],.typeSize:hover {color:var(--coach-ink);background:var(--coach-soft);border-color:var(--coach-ink)}
+.typeSize[aria-pressed=true] {color:var(--coach-ink);background:var(--coach-soft);border-color:var(--coach-ink)}
 .identity {margin-right:auto}
 .identity {gap:13px}
 .identity h1 {font-size:calc(clamp(2rem,3.6cqw,2.75rem) * var(--coach-scale));line-height:1.12;letter-spacing:-.04em;font-weight:800}
@@ -62,7 +135,6 @@
 .tabs {order:1;padding:5px;gap:3px;background:var(--coach-panel);border:1px solid var(--coach-line);border-radius:17px;box-shadow:var(--coach-shadow)}
 .tabs button {justify-content:center;gap:8px;font-size:var(--coach-label);font-weight:700;line-height:1.35;min-height:48px;padding:10px clamp(10px,1.15cqw,17px);border:0;border-radius:12px;background:none;color:var(--coach-faint)}
 .tabs button span:last-child {display:none}
-.tabs button:hover,.square:hover,.secondary:hover,.prompts button:hover {background:var(--coach-raised);color:var(--foreground)}
 .tabs button[aria-pressed=true] {background:var(--coach-accent);color:var(--on-primary);box-shadow:0 2px 5px #081d3612}
 .notice {padding:12px 16px;border-radius:14px;background:var(--coach-soft);color:var(--coach-ink);font-size:var(--coach-label)}
 .notice button {display:grid;place-items:center;background:none;border:0;min-width:36px;min-height:36px;margin:-6px -7px -6px auto}
@@ -107,18 +179,13 @@
   min-height:50px;padding:10px 17px;border-radius:14px;font-size:var(--coach-text);line-height:1.35;font-weight:740;
 }
 .primary {background:var(--coach-accent);color:var(--on-primary)}
-.primary:not(:disabled):hover {background:var(--primary-strong)}
 .scene .primary {
   background:#ffdb94;color:#192c37;min-height:56px;padding-inline:23px;
   box-shadow:0 3px 12px #04162642;font-size:calc(1.1875rem * var(--coach-scale));font-weight:800;
 }
 .start {border-left:1px solid currentColor;padding-left:.6em;margin-left:.1em}
-.scene .primary:not(:disabled):hover {background:#ffe7b9}
 .alternate {color:#fff;background:#0a263dcc;border-color:#d3f3ff80;min-height:56px;font-size:var(--coach-label)}
-.alternate:hover {background:#173e59}
-.scene button:focus-visible {outline-color:white}
 .link,.undo,.jump {background:none;color:var(--coach-ink);padding:4px 0;min-height:42px;font-size:var(--coach-label)}
-.link:hover,.undo:hover,.jump:hover {text-decoration:underline;text-underline-offset:4px}
 .undo {margin:10px var(--coach-pad) 0}
 .square,.secondary {background:var(--coach-panel);color:var(--foreground);border-color:var(--coach-line)}
 .square {padding:0;min-width:42px;min-height:42px;border-radius:50%;color:var(--coach-faint);flex-shrink:0}
@@ -175,7 +242,6 @@
   background:var(--coach-panel);color:var(--coach-faint);border:1px solid var(--coach-line);
   font-weight:680;font-size:var(--coach-label);line-height:1.4;min-height:48px;padding:6px 1px;border-radius:11px;
 }
-.choices button:hover,.selects select:hover,.timeInput input:hover {border-color:color-mix(in srgb,var(--coach-accent) 48%,var(--coach-line))}
 .choices button[aria-pressed=true],.prompts button[aria-pressed=true] {background:var(--coach-soft);border-color:color-mix(in srgb,var(--coach-accent) 66%,var(--coach-line));color:var(--coach-ink)}
 .bars {display:inline-flex;gap:2px;align-items:flex-end}
 .bars i {width:3px;height:5px;background:currentColor;opacity:.23;border-radius:3px}
@@ -194,7 +260,6 @@
 .remember input {position:absolute;z-index:1;margin:0;opacity:0}
 .remember span {display:grid;place-items:center;border:1px solid var(--coach-faint);color:transparent}
 .remember input:checked+span {background:var(--coach-accent);color:var(--on-primary);border-color:var(--coach-accent)}
-.remember input:focus-visible+span {outline:2px solid var(--coach-ink);outline-offset:3px}
 .update .primary {flex:1}
 .update .square {border-radius:12px;min-width:43px;min-height:43px}
 .hint {align-items:flex-start;padding:15px 22px;background:var(--coach-raised);color:var(--coach-faint);font-size:var(--coach-caption)}
@@ -221,7 +286,6 @@
 .next .tools {margin-bottom:16px}
 .more {padding:20px var(--coach-pad);color:var(--coach-ink);text-align:left;font-weight:650}
 .more svg:last-child {margin-left:auto}
-.more:hover {border-color:var(--coach-accent)}
 .shortcut p {margin:10px 0}
 .shortcut button {display:flex}
 .list .line {flex-wrap:wrap;gap:5px 16px}
@@ -399,9 +463,69 @@
 @media (max-width:760px) {
   .workspace {--gap:16px;--coach-radius:19px;scroll-margin-top:15px}
 }
+/* Feedback is immediate on touch and with reduced motion. Do not move chart hit areas. */
+.workspace :is(button,summary,input,select):focus-visible {
+  outline:3px solid var(--coach-ink);outline-offset:3px;
+}
+.workspace .scene button:focus-visible {outline-color:#fff}
+.workspace .remember input:focus-visible+span {outline:3px solid var(--coach-ink);outline-offset:3px}
+.workspace button:enabled:active {filter:brightness(.87)}
+.workspace :is(.link,.jump,.undo,.next summary) {border-radius:9px}
+.workspace :is(.link,.jump,.undo) {text-underline-offset:5px}
+.workspace .choices button[aria-pressed=true] {font-weight:800}
+.workspace .choices button:not([aria-pressed=true]) {border-color:color-mix(in srgb,var(--coach-line) 86%,var(--coach-faint))}
+.workspace .choices button:focus-visible,.workspace .tabs button:focus-visible {outline-offset:2px}
+.timeInput input:focus,.selects select:focus {border-color:var(--coach-ink)}
+@media (hover:hover) and (pointer:fine) {
+  .workspace :is(.square,.secondary,.typeSize,.prompts button,.tabs button,.choices button):enabled:not([aria-pressed=true]):hover {
+    background-color:color-mix(in srgb,var(--coach-ink) 10%,var(--coach-panel));
+    color:var(--coach-ink);
+    border-color:color-mix(in srgb,var(--coach-ink) 60%,var(--coach-line));
+    box-shadow:0 3px 10px #140c2421;
+  }
+  .workspace :is(.tabs button,.choices button,.typeSize,.prompts button)[aria-pressed=true]:enabled:hover {
+    box-shadow:0 0 0 2px var(--coach-panel),0 0 0 4px color-mix(in srgb,var(--coach-ink) 62%,transparent);
+  }
+  .workspace .tabs button[aria-pressed=true]:enabled:hover {color:var(--on-primary);background-color:var(--primary-strong)}
+  .workspace .primary:enabled:hover {
+    background:var(--primary-strong);
+    box-shadow:0 5px 16px color-mix(in srgb,var(--coach-accent) 23%,transparent);
+  }
+  .workspace .scene .primary:enabled:hover {background:#ffe9b7;box-shadow:0 5px 19px #ffcb6852}
+  .workspace .alternate:hover {background:#224a62;border-color:#b8f4ea;color:#d8fff8}
+  .timeInput input:hover,.selects select:hover,.remember:hover span {border-color:var(--coach-ink)}
+  .remember:hover {color:var(--foreground)}
+  .workspace :is(.link,.jump,.undo):enabled:hover {
+    text-decoration:underline;color:var(--coach-ink);
+    background:var(--coach-soft);box-shadow:0 0 0 5px var(--coach-soft);
+  }
+  .more:hover {background-color:var(--coach-soft);border-color:var(--coach-ink)}
+}
 @media (prefers-reduced-motion:no-preference) {
-  :global([data-reduced=false]) .workspace button {transition:background-color .17s,border-color .17s,color .17s,box-shadow .17s}
-  :global([data-reduced=false]) .ring circle {transition:stroke-dasharray .45s}
+  :global([data-reduced=false][data-simple=false]) .workspace :is(button,summary,select,.timeInput input,.remember span) {
+    transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s,translate .16s ease-out,scale .1s,filter .12s;
+  }
+  :global([data-reduced=false][data-simple=false]) .workspace :is(button,summary) > svg {
+    transition:translate .19s ease-out,rotate .26s ease-out,scale .18s ease-out;
+  }
+  :global([data-reduced=false][data-simple=false]) .workspace :is(.primary,.alternate,.choices button,.tabs button,.prompts button,.square,.secondary,.typeSize):enabled:active {
+    scale:.965;translate:0 0;
+  }
+  :global([data-reduced=false][data-simple=false]) .ring circle {transition:stroke-dasharray .45s}
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :global([data-reduced=false][data-simple=false]) .workspace {
+    & :is(.primary,.alternate,.square,.typeSize,.tabs button,.choices button,.prompts button,.secondary):enabled:hover:not(:active) {translate:0 -2px}
+    & :is(.primary,.link,.secondary,.tabs button,.typeSize,.jump,.alternate,.square,.prompts button):enabled:hover > svg {scale:1.11}
+    & .alternate:hover > svg {rotate:100deg}
+    & .goalHeading .square:hover > svg,& .prompts button:hover > svg:last-child {translate:2px -2px}
+    & :is(.update,.tools,.sceneActions) button:enabled:hover:not(.alternate) > svg {translate:2px 0}
+    & .jump:hover > svg {translate:0 2px}
+    & .bars i {transform-origin:bottom;transition:scale .18s ease-out}
+    & .choices button:hover .bars i[data-on=true] {scale:1 1.23}
+    & .bars i:nth-child(2) {transition-delay:.04s}
+    & .bars i:nth-child(3) {transition-delay:.08s}
+  }
 }
 :global([data-simple=true]) .scene::before {display:none}
 :global([data-simple=true]) .scene h2,:global([data-simple=true]) .scene p {max-width:100%}

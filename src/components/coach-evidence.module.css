@@ -130,8 +130,18 @@
   background: var(--coach-accent);
   border-radius: 12px;
 }
-.actions .plan:hover { background: var(--primary-strong); }
-.actions button:not(.plan):hover { text-decoration: underline; text-underline-offset: 4px; }
+:global([data-theme=rose]) .actions { --coach-ink: var(--coach-plan); }
+@media (hover:hover) and (pointer:fine) {
+  .actions .plan:enabled:hover {
+    background: var(--primary-strong);
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--coach-accent) 24%, transparent);
+  }
+  .actions button:not(.plan):enabled:hover { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :global([data-reduced=false][data-simple=false]) .actions button:enabled:hover:not(:active) > svg { translate: 2px -2px; }
+  :global([data-reduced=false][data-simple=false]) .actions .plan:enabled:hover:not(:active) { translate: 0 -2px; }
+}
 .empty {
   --tone: var(--coach-accent);
   gap: 14px;

@@ -97,6 +97,43 @@ test('the larger reading size stays on this device across coach tabs and reloads
   expect(requests).toHaveLength(0);
 });
 
+for(const appearance of ['light','dark'] as const)test('rose coach distinguishes navigation, goals and plan choices in '+appearance,async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.addInitScript(mode=>localStorage.setItem('yksim-appearance',mode),appearance);
+  const state=fixture();
+  state.settings={...state.settings!,theme:'rose',appearance,reduced_motion:false};
+  const requests=await open(page,state);
+  await expect(page.locator('html')).toHaveAttribute('data-theme','rose');
+  await expect(page.locator('html')).toHaveAttribute('data-appearance',appearance);
+  const plan=page.getByRole('button',{name:'Bugünkü planım',exact:true});
+  const goal=page.getByRole('region',{name:'Günlük hedef'});
+  const selected=page.getByRole('button',{name:'60 dk',exact:true});
+  const shorter=page.getByRole('button',{name:'30 dk',exact:true});
+  const palette=await Promise.all([
+    plan.evaluate(el=>getComputedStyle(el).backgroundColor),
+    goal.locator('strong').first().evaluate(el=>getComputedStyle(el).color),
+    selected.evaluate(el=>getComputedStyle(el).backgroundColor),
+  ]);
+  expect(new Set(palette).size).toBe(3);
+  const initial=await shorter.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await shorter.hover();
+  await expect.poll(()=>shorter.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(initial);
+  await expect(shorter).toHaveAttribute('aria-pressed','false');
+  await expect(selected).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>shorter.evaluate(el=>getComputedStyle(el).translate)).not.toBe('none');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(shorter).toHaveCSS('translate','none');
+  await shorter.click();
+  await expect(shorter).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByLabel('Ayırabileceğim dakika')).toHaveValue('30');
+  await page.keyboard.press('Tab');
+  const next=page.getByRole('button',{name:'45 dk',exact:true});
+  await expect(next).toBeFocused();
+  await expect(next).toHaveCSS('outline-style','solid');
+  expect(requests).toHaveLength(0);
+});
+
 test('coach links to the supporting exam, skips a suggestion, previews linked steps and cancels without writing',async({page})=>{
   const requests=await open(page,fixture());
   const panel=page.getByRole('region',{name:'Sıradaki çalışma'});

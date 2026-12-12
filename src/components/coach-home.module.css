@@ -21,7 +21,7 @@
   text-align: left;
   transition: box-shadow .18s ease;
 }
-.link:hover { box-shadow: 0 0 0 2px var(--primary), 0 6px 16px #071d3121; }
+.link:active { filter: brightness(.88); }
 .link > svg { width: 27px; height: 27px; color: #b6ffec; }
 .link span {
   min-width: 0;
@@ -52,7 +52,14 @@
   box-shadow: 0 2px 6px #051d2f26;
 }
 .link strong svg { width: 19px; height: 19px; }
-.link:hover strong { background: #e5fff9; }
+@media (hover:hover) and (pointer:fine) {
+  .link:hover { box-shadow: 0 0 0 2px #85e5cb, 0 6px 16px #071d3121; }
+  .link:hover strong { background: #e5fff9; }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :global([data-reduced=false][data-simple=false]) .link strong svg { transition: translate .18s; }
+  :global([data-reduced=false][data-simple=false]) .link:hover strong svg { translate: 2px -2px; }
+}
 :global([data-simple=true]) .link { background-image: none; box-shadow: none; }
 @container coach-home (max-width: 410px) {
   .link > svg { display: none; }

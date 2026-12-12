@@ -93,13 +93,7 @@
 :global([data-theme=rose]) .tabs button[aria-pressed=true] {
   background:linear-gradient(110deg,var(--primary),color-mix(in srgb,var(--primary) 72%,var(--coach-plan)));
 }
-:global([data-theme=rose]) .choices button[aria-pressed=true] {
-  color:var(--coach-ink);background:var(--coach-soft);border-color:var(--coach-plan);
-}
-:global([data-theme=rose]) .choices button[aria-pressed=true]:has(.bars) {
-  box-shadow:inset 0 -3px var(--coach-plan);
-}
-:global([data-theme=rose]) .choices button[aria-pressed=true]:not(:has(.bars)) {
+:global([data-theme=rose]) .choices button[aria-pressed=true]:not([data-rhythm]) {
   color:var(--on-primary);background:var(--coach-plan);border-color:transparent;
 }
 :global([data-theme=rose]) .selects svg:first-child {color:var(--coach-plan)}
@@ -243,6 +237,21 @@
   font-weight:680;font-size:var(--coach-label);line-height:1.4;min-height:48px;padding:6px 1px;border-radius:11px;
 }
 .choices button[aria-pressed=true],.prompts button[aria-pressed=true] {background:var(--coach-soft);border-color:color-mix(in srgb,var(--coach-accent) 66%,var(--coach-line));color:var(--coach-ink)}
+/* Keep the planning hue while darkening the selection as the tempo rises. */
+.choices button[data-rhythm=light]  {--tempo-fill:#e9e2ff;--tempo-tone:92% .045}
+.choices button[data-rhythm=normal] {--tempo-fill:#b39af7;--tempo-tone:75% .13}
+.choices button[data-rhythm=deep]   {--tempo-fill:#5633a4;--tempo-tone:44% .16;--tempo-text:#fff}
+.choices button[data-rhythm][aria-pressed=true] {
+  background:var(--tempo-fill);
+  color:var(--tempo-text,#1c192b);
+  border-color:var(--coach-ink);
+  box-shadow:inset 0 -3px color-mix(in srgb,currentColor 22%,transparent);
+}
+@supports (color: oklch(from red l c h)) {
+  .choices button[data-rhythm][aria-pressed=true] {
+    background:oklch(from var(--coach-ink) var(--tempo-tone) h);
+  }
+}
 .bars {display:inline-flex;gap:2px;align-items:flex-end}
 .bars i {width:3px;height:5px;background:currentColor;opacity:.23;border-radius:3px}
 .bars i:nth-child(2) {height:9px}

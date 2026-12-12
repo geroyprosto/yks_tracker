@@ -41,7 +41,7 @@ function PlanEditor({courses,plan,allowExam,remembered,canRemember,apply,reset}:
       <div className={styles.line}><span>Tempo</span><small id={id}>En çok {ceiling} dk / oturum</small></div>
       <div className={styles.choices} role="group" aria-label="Tempo" aria-describedby={id}>
         {(Object.keys(rhythms) as Preferences['rhythm'][]).map((key,i)=><button type="button" key={key}
-          aria-pressed={rhythm===key} onClick={()=>setRhythm(key)}>
+          data-rhythm={key} aria-pressed={rhythm===key} onClick={()=>setRhythm(key)}>
           <span className={styles.bars} aria-hidden="true">{[0,1,2].map(n=><i key={n} data-on={n<=i}/>)}</span>
           {rhythms[key]}</button>)}
       </div>

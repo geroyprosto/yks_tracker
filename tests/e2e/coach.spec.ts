@@ -131,6 +131,31 @@ for(const appearance of ['light','dark'] as const)test('rose coach distinguishes
   const next=page.getByRole('button',{name:'45 dk',exact:true});
   await expect(next).toBeFocused();
   await expect(next).toHaveCSS('outline-style','solid');
+
+  const tempo=page.getByRole('group',{name:'Tempo',exact:true});
+  let previous=1;
+  for(const name of ['Hafif','Normal','Yoğun']){
+    const choice=tempo.getByRole('button',{name,exact:true});
+    await choice.click();
+    await expect(tempo.getByRole('button',{pressed:true})).toHaveAccessibleName(name);
+    const {fill,contrast}=await choice.evaluate(button=>{
+      const ctx=document.createElement('canvas').getContext('2d')!;
+      const luminance=(color:string)=>{
+        ctx.fillStyle=color;
+        ctx.fillRect(0,0,1,1);
+        const [r,g,b]=Array.from(ctx.getImageData(0,0,1,1).data,value=>value/255)
+          .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+        return .2126*r+.7152*g+.0722*b;
+      };
+      const style=getComputedStyle(button);
+      const fill=luminance(style.backgroundColor),text=luminance(style.color);
+      return {fill,contrast:(Math.max(fill,text)+.05)/(Math.min(fill,text)+.05)};
+    });
+    expect(fill,name).toBeLessThan(previous);
+    expect(contrast,name).toBeGreaterThanOrEqual(4.5);
+    previous=fill;
+  }
+  await expect(shorter).toHaveAttribute('aria-pressed','true');
   expect(requests).toHaveLength(0);
 });
 

@@ -102,7 +102,7 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
     saveCheck({day:today,minutes,baseline:plan.done,rhythm,focus,courseId});
     setSkipped([]);
     changeView('daily');
-    setNotice('Planın '+minutes+' net dakikaya göre güncellendi. Görevlerin değişmedi.');
+    setNotice(minutes+' dakikalık planın hazır.');
     if(key && remember!==undefined){
       try{
         if(remember)localStorage.setItem(key,JSON.stringify({rhythm,focus}));
@@ -162,29 +162,30 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
         remembered={Boolean(remembered)} canRemember={Boolean(key)} apply={apply} reset={reset} canStart={canStart} canPlan={canPlan}
         disabled={busy||starting} skipped={skipped.length} openTimer={openTimer} onSettings={onSettings} onTopic={onTopic}
         onReport={()=>changeView('report')} onStart={block=>void start(block)} onPlan={block=>preview(block,today)}
-        skip={block=>setSkipped([...skipped,block.key])} undo={()=>setSkipped([])} weeklySeconds={week.seconds} activeDays={week.activeDays}/>
-      <div ref={evidence} tabIndex={-1} className={styles.evidence}>
-        <CoachEvidence signals={signals} onTopic={onTopic} onExam={onExam} canPlan={canPlan} onPlan={signal=>{
-          const addition=additions.find(entry=>entry.block.key===signal.key);
-          const review=plan.reviews.find(item=>item.topic.id===signal.topicId);
-          const block=addition?.block??signalBlock(signal,20);
-          if(completedToday(state,block,today)){
-            setNotice('Bugün bu çalışmayı zaten kaydettin. Yeni bir görev eklemedim.');
-            workspace.current?.scrollIntoView({block:'start'});
-            return;
-          }
-          const date=review?review.slot?.date:addition?.date??balance.days.find(day=>!day.rest && !day.unknown &&
-            !((rest||active)&&day.date===today) && (day.capacity??0)-day.minutes>=block.minutes)?.date;
-          if(date)preview(block,date);
-          else{
-            const existing=blockTask(state,block,today);
-            if(existing)onTask(existing.id);
-            else{changeView('schedule');setNotice('Önümüzdeki 7 günde uygun bir süre bulamadım. Önce görev yükünü kontrol et.');}
-          }
-        }}/>
-      </div>
+        skip={block=>setSkipped([...skipped,block.key])} undo={()=>setSkipped([])} weeklySeconds={week.seconds} activeDays={week.activeDays}>
+        <div ref={evidence} tabIndex={-1} className={styles.evidence}>
+          <CoachEvidence signals={signals} onTopic={onTopic} onExam={onExam} canPlan={canPlan} onPlan={signal=>{
+            const addition=additions.find(entry=>entry.block.key===signal.key);
+            const review=plan.reviews.find(item=>item.topic.id===signal.topicId);
+            const block=addition?.block??signalBlock(signal,20);
+            if(completedToday(state,block,today)){
+              setNotice('Bugün bu çalışmayı zaten kaydettin. Yeni bir görev eklemedim.');
+              workspace.current?.scrollIntoView({block:'start'});
+              return;
+            }
+            const date=review?review.slot?.date:addition?.date??balance.days.find(day=>!day.rest && !day.unknown &&
+              !((rest||active)&&day.date===today) && (day.capacity??0)-day.minutes>=block.minutes)?.date;
+            if(date)preview(block,date);
+            else{
+              const existing=blockTask(state,block,today);
+              if(existing)onTask(existing.id);
+              else{changeView('schedule');setNotice('Önümüzdeki 7 günde uygun bir süre bulamadım. Önce görev yükünü kontrol et.');}
+            }
+          }}/>
+        </div>
+      </CoachDaily>
       {balance.suggestions.length>0&&<button className={styles.more} onClick={()=>changeView('schedule')}>
-        <CalendarDays size={18}/>Görevlerini dengelemek için {balance.suggestions.length} öneri var <ChevronRight size={16}/></button>}
+        <CalendarDays size={18}/>Haftanı dengele · {balance.suggestions.length} öneri <ChevronRight size={16}/></button>}
     </>}
     {view==='schedule'&&canPlan&&<>
       <CoachBalance state={state} today={today} plan={plan} command={command} busy={busy} onTask={onTask}/>

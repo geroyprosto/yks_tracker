@@ -69,8 +69,17 @@ test('the larger reading size stays on this device across coach tabs and reloads
   const requests=await open(page,fixture());
   const toggle=page.getByRole('button',{name:'Büyük yazı',exact:true});
   const session=page.getByRole('region',{name:'Sıradaki çalışma'});
-  const step=session.getByRole('listitem').first();
+  const steps=session.getByRole('button',{name:'Çalışma adımları',exact:true});
+  const step=session.locator('ol li').first();
+  const showSteps=async()=>{
+    await expect(steps).toHaveAttribute('aria-expanded','false');
+    await expect(step).toBeHidden();
+    await steps.click();
+    await expect(steps).toHaveAttribute('aria-expanded','true');
+    await expect(step).toBeVisible();
+  };
   const fontSize=()=>step.evaluate(node=>parseFloat(getComputedStyle(node).fontSize));
+  await showSteps();
   const standard=await fontSize();
   expect(standard).toBeGreaterThanOrEqual(17);
   await expect(toggle).toHaveAttribute('aria-pressed','false');
@@ -78,6 +87,7 @@ test('the larger reading size stays on this device across coach tabs and reloads
   expect(await fontSize()).toBeGreaterThan(standard+2);
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await showSteps();
   expect(await fontSize()).toBeGreaterThan(standard+2);
   const sections=page.getByRole('group',{name:'Koçluk bölümleri'});
   for(const name of ['7 günlük plan','Haftalık özet','Koça sor','Bugünkü planım']){
@@ -93,6 +103,7 @@ test('the larger reading size stays on this device across coach tabs and reloads
   await toggle.click();
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await showSteps();
   expect(await fontSize()).toBe(standard);
   expect(requests).toHaveLength(0);
 });
@@ -167,6 +178,56 @@ for(const {theme,appearance} of coachThemes)test(theme+' coach distinguishes nav
   expect(requests).toHaveLength(0);
 });
 
+test('selecting a study block changes the preview without starting a timer or editing the tasks',async({page})=>{
+  const state=fixture();
+  const exam:AppState['tasks'][number]={
+    id:'33333333-3333-4333-8333-333333333333',title:'TYT denemesi | Kesintisiz · 165 dk',plan_date:today,
+    exam:'TYT',subject:null,topic_id:null,resource:'',completion_criteria:'',planned_minutes:165,
+    difficulty:'medium',progress:0,weight_override:null,priority:'high',position:0,notes:'',
+    study_type:'Soru çözümü',steps:[],revision:1,created_at:now,updated_at:now,
+  };
+  state.tasks=[exam,{...exam,id:'44444444-4444-4444-8444-444444444444',title:'Paragraf soruları',
+    subject:'Türkçe',priority:'normal',planned_minutes:15,position:1}];
+  state.exams=[];
+  state.topics=[];
+  const requests=await open(page,state);
+  const session=page.getByRole('region',{name:'Sıradaki çalışma'});
+  const flow=page.getByRole('region',{name:'Sonraki adımlar'});
+  const blocks=flow.locator('button[aria-pressed]');
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.first()).toHaveAttribute('aria-pressed','true');
+  await expect(blocks.first()).toContainText('30 dk');
+  await expect(flow).not.toContainText('165 dk',{useInnerText:true});
+  await expect(session.getByRole('heading',{name:/TYT denemesi/})).toBeVisible();
+  await expect(session.getByRole('button',{name:'30 dk başla',exact:true})).toBeVisible();
+  await expect(session).not.toContainText('165 dk',{useInnerText:true});
+  await session.getByRole('button',{name:'Çalışma adımları',exact:true}).click();
+  await expect(session).toContainText('165 dk',{useInnerText:true});
+
+  await blocks.nth(1).click();
+  await expect(blocks.first()).toHaveAttribute('aria-pressed','false');
+  await expect(blocks.nth(1)).toHaveAttribute('aria-pressed','true');
+  await expect(session.getByRole('heading',{name:'Paragraf soruları',exact:true})).toBeVisible();
+  await expect(session.getByRole('button',{name:'15 dk başla',exact:true})).toBeVisible();
+  await expect(session).not.toContainText('165 dk',{useInnerText:true});
+  await blocks.first().click();
+  await expect(blocks.first()).toHaveAttribute('aria-pressed','true');
+  await expect(blocks.nth(1)).toHaveAttribute('aria-pressed','false');
+  await expect(session.getByRole('heading',{name:/TYT denemesi/})).toBeVisible();
+  await expect(session.getByRole('button',{name:'30 dk başla',exact:true})).toBeVisible();
+  expect(requests).toHaveLength(0);
+
+  await blocks.nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(blocks.nth(1)).toHaveAttribute('aria-pressed','true');
+  expect(requests).toHaveLength(0);
+  await session.getByRole('button',{name:'15 dk başla',exact:true}).click();
+  await expect.poll(()=>requests.length).toBe(1);
+  expect(requests[0]).toMatchObject({type:'timer.start',payload:{
+    title:state.tasks[1].title,task_id:state.tasks[1].id,target_seconds:900,
+  }});
+});
+
 test('coach links to the supporting exam, skips a suggestion, previews linked steps and cancels without writing',async({page})=>{
   const requests=await open(page,fixture());
   const panel=page.getByRole('region',{name:'Sıradaki çalışma'});
@@ -181,7 +242,15 @@ test('coach links to the supporting exam, skips a suggestion, previews linked st
   await expect(panel).toContainText('Yanlış analizi');
   await panel.getByRole('button',{name:/Atladıklarımı geri getir/}).click();
   await expect(panel).toContainText('Türev');
-  await page.getByRole('button',{name:/Matematik denemesini incele/}).click();
+  const priorities=page.getByRole('region',{name:'Önceliklerin'});
+  const details=priorities.getByRole('button',{name:/Matematik ayrıntıları/});
+  const review=priorities.getByRole('button',{name:/Matematik denemesini incele/});
+  await expect(details).toHaveAttribute('aria-expanded','false');
+  await expect(review).toBeHidden();
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded','true');
+  await expect(review).toBeVisible();
+  await review.click();
   await expect(page.getByRole('tab',{name:'Yanlış ve boşlar'})).toHaveAttribute('aria-selected','true');
   await expect(page.getByLabel('İncelenen deneme')).toHaveValue('relevant');
   expect(requests).toHaveLength(0);
@@ -214,6 +283,7 @@ test('mobile preferences are opt-in, scoped by account and removable, while the 
   const owner=state.offlineOwner;
   await page.getByLabel('Ayırabileceğim dakika').fill('12');
   await rhythm.click();
+  await page.getByLabel('Plan tercihleri',{exact:true}).click();
   await focus.selectOption('exam');
   await page.getByLabel(/bu cihazda hatırla/).check();
   await page.getByRole('button',{name:'Planı güncelle'}).click();

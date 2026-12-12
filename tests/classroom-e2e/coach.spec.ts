@@ -17,6 +17,7 @@ test('coach turns real exam evidence into one editable task, then starts its own
   await page.goto('/?page=coach');
   const panel=page.getByRole('region',{name:'Sıradaki çalışma'});
   await page.getByLabel('Ayırabileceğim dakika').fill('23');
+  await page.getByLabel('Plan tercihleri',{exact:true}).click();
   await page.getByLabel('Önceliğin').selectOption('exam');
   await page.getByRole('button',{name:'Planı güncelle'}).click();
   await expect(panel).toContainText('Yanlış analizi');
@@ -38,6 +39,7 @@ test('coach turns real exam evidence into one editable task, then starts its own
   expect(after.exams).toEqual(before.exams);
   await page.reload();
   await page.getByLabel('Ayırabileceğim dakika').fill('12');
+  await page.getByLabel('Plan tercihleri',{exact:true}).click();
   await page.getByLabel('Önceliğin').selectOption('finish');
   await page.getByRole('button',{name:'Planı güncelle'}).click();
   await expect(panel).toContainText(name);

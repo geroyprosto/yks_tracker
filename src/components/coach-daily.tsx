@@ -1,8 +1,8 @@
 'use client';
 
-import {useId,useRef,useState} from 'react';
-import {ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight,
-  CircleCheck, Clock3, Coffee, Flag, Gauge, Lightbulb, ListChecks, MoonStar, Play, Plus, RefreshCw, RotateCcw,
+import {useId,useRef,useState,type ReactNode} from 'react';
+import {ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight,
+  CircleCheck, CircleDot, Clock3, Coffee, Flag, Info, Lightbulb, ListChecks, MoonStar, Play, Plus, RefreshCw, RotateCcw,
   SlidersHorizontal, Sparkles, Target, Timer, Trophy} from 'lucide-react';
 import {timeProgress} from '@/lib/progress';
 import {duration} from '@/lib/ui';
@@ -22,11 +22,13 @@ function PlanEditor({courses,plan,allowExam,remembered,canRemember,apply,reset}:
   const [remember,setRemember]=useState(remembered);
   const ceiling=rhythm==='light'?15:rhythm==='deep'?50:plan.typical?.minutes??30;
   const id=useId();
+  const summaryId=useId();
+  const course=courses.find(item=>item.id===courseId);
   return <form className={styles.form} tabIndex={-1} aria-label="Planı düzenle" onSubmit={event=>{
     event.preventDefault();
     apply({rhythm,focus},Number(minutes),remember,courseId||undefined);
   }}>
-    <header className={styles.sectionHead}><SlidersHorizontal size={22}/><h2>Planı düzenle</h2></header>
+    <header className={styles.sectionHead}><h2>Planı düzenle</h2></header>
     <div className={styles.control}>
       <label className={styles.line}>Çalışma süren
         <span className={styles.timeInput}><input type="number" inputMode="numeric" aria-label="Ayırabileceğim dakika"
@@ -38,7 +40,7 @@ function PlanEditor({courses,plan,allowExam,remembered,canRemember,apply,reset}:
       </div>
     </div>
     <div className={styles.control}>
-      <div className={styles.line}><span>Tempo</span><small id={id}>En çok {ceiling} dk / oturum</small></div>
+      <div className={styles.line}><span>Tempo</span><small id={id}>En fazla {ceiling} dk</small></div>
       <div className={styles.choices} role="group" aria-label="Tempo" aria-describedby={id}>
         {(Object.keys(rhythms) as Preferences['rhythm'][]).map((key,i)=><button type="button" key={key}
           data-rhythm={key} aria-pressed={rhythm===key} onClick={()=>setRhythm(key)}>
@@ -46,23 +48,32 @@ function PlanEditor({courses,plan,allowExam,remembered,canRemember,apply,reset}:
           {rhythms[key]}</button>)}
       </div>
     </div>
-    <div className={styles.selects}>
-      <label>Önceliğin<span><Flag size={15}/>
-        <select value={focus} onChange={e=>setFocus(e.target.value as Preferences['focus'])}>
-          {(Object.keys(intentions) as Preferences['focus'][]).filter(key=>allowExam||key!=='exam').map(key=>
-            <option value={key} key={key}>{intentions[key]}</option>)}
-        </select><ChevronDown size={16}/></span>
-      </label>
-      {courses.length>0&&<label>Bugünkü ders<span><BookOpen size={15}/>
-        <select value={courseId} onChange={e=>setCourseId(e.target.value)}>
-          <option value="">Tüm dersler</option>
-          {courses.map(c=><option value={c.id} key={c.id}>{[c.exam,c.name].filter(Boolean).join(' · ')}</option>)}
-        </select><ChevronDown size={16}/></span>
-      </label>}
-    </div>
-    {canRemember&&<label className={styles.remember}>
-      <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>
-      <span aria-hidden="true"><Check size={13} strokeWidth={3}/></span>Tempo ve önceliğimi bu cihazda hatırla</label>}
+    <details className={styles.preferences}>
+      <summary aria-label="Plan tercihleri" aria-describedby={summaryId}>
+        <SlidersHorizontal size={17}/><span id={summaryId}>{intentions[focus]}{courses.length>0&&' · '+(course?.name??'Tüm dersler')}</span><ChevronDown size={17}/>
+      </summary>
+      <div className={styles.selects}>
+        <label>Önceliğin<span><Flag size={15}/>
+          <select value={focus} onChange={e=>setFocus(e.target.value as Preferences['focus'])}>
+            {(Object.keys(intentions) as Preferences['focus'][]).filter(key=>allowExam||key!=='exam').map(key=>
+              <option value={key} key={key}>{intentions[key]}</option>)}
+          </select><ChevronDown size={16}/></span>
+        </label>
+        {courses.length>0&&<label>Bugünkü ders<span><BookOpen size={15}/>
+          <select value={courseId} onChange={e=>setCourseId(e.target.value)}>
+            <option value="">Tüm dersler</option>
+            {courses.map(c=><option value={c.id} key={c.id}>{[c.exam,c.name].filter(Boolean).join(' · ')}</option>)}
+          </select><ChevronDown size={16}/></span>
+        </label>}
+      </div>
+      {canRemember&&<label className={styles.remember}>
+        <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>
+        <span aria-hidden="true"><Check size={13} strokeWidth={3}/></span>Tempo ve önceliğimi bu cihazda hatırla</label>}
+      <div className={styles.hint}><Info size={16}/><span>
+        {rhythm==='normal'&&plan.typical?'Son 28 gündeki '+plan.typical.count+' oturumuna göre normal tempon '+ceiling+' dk.':
+          'Molalar çalışma sürene dahil değil.'}
+      </span></div>
+    </details>
     <div className={styles.update}>
       <button type="submit" className={styles.primary}>Planı güncelle <ArrowRight size={17}/></button>
       {(remembered||plan.checkIn)&&<button type="button" aria-label="Tercihleri sıfırla" title="Tercihleri sıfırla"
@@ -108,96 +119,137 @@ type DailyProps=EditorProps & {
   rank:number|null; canStart:boolean; canPlan:boolean; disabled:boolean; skipped:number;
   openTimer:()=>void; onSettings:()=>void; onTopic:(id:string)=>void; onReport:()=>void;
   onStart:(block:CoachBlock)=>void; onPlan:(block:CoachBlock)=>void; skip:(block:CoachBlock)=>void; undo:()=>void;
-  weeklySeconds:number; activeDays:number;
+  weeklySeconds:number; activeDays:number; children:ReactNode;
 };
 
-// Custom task titles are always shown intact. Only split labels generated by the coach.
-function heading(block:CoachBlock) {
-  if(block.task)return block.title;
+// A task may include its own total (e.g. 165 dk). Show only the session time
+// in the queue and keep the complete title in the details and timer payload.
+function sessionTitle(block:CoachBlock){
+  return block.title.replace(/\s*·\s*\d+\s*dk\.?\s*$/i,'').trim()||block.title;
+}
+
+function blockLabel(block:CoachBlock) {
+  if(block.task){
+    const title=sessionTitle(block);
+    const parts=title!==block.title&&title.match(/^(.+?)\s+\|\s+(.+)$/);
+    if(parts){
+      const [,main,detail]=parts;
+      return /^(DÜŞÜK|ORTA|YÜKSEK)$/.test(main)?{title:detail}:{title:main,detail};
+    }
+    return {title};
+  }
   const suffix=' · '+block.type;
   const title=block.title.endsWith(suffix)?block.title.slice(0,-suffix.length):block.title;
-  return block.exam && title.startsWith(block.exam+' · ')?title.slice(block.exam.length+3):title;
+  return {title:block.exam && title.startsWith(block.exam+' · ')?title.slice(block.exam.length+3):title};
+}
+
+function queueLabel(block:CoachBlock){
+  const {title}=blockLabel(block);
+  return block.exam && block.subject===title?block.exam+' '+title:title;
+}
+
+function Brief({block,canPlan,onPlan,onTopic,edit}:Pick<DailyProps,'canPlan'|'onPlan'|'onTopic'>&{
+  block:CoachBlock; edit:()=>void;
+}){
+  const [open,setOpen]=useState(false);
+  const id=useId();
+  return <div className={styles.brief}>
+    <div className={styles.tools}>
+      <button type="button" className={styles.link} aria-expanded={open} aria-controls={id} aria-label="Çalışma adımları"
+        onClick={()=>setOpen(!open)}><ListChecks size={19}/>Adımlar <ChevronDown size={16}/></button>
+      {canPlan&&<button type="button" className={styles.link} onClick={()=>onPlan(block)}
+        aria-label={block.task?'Görevi aç':'Göreve dönüştür'} title={block.task?'Görevi aç':'Göreve dönüştür'}>
+        {block.task?<BookOpen size={17}/>:<Plus size={19}/>}<span>{block.task?'Görevi aç':<>Görev<span>e dönüştür</span></>}</span></button>}
+      {block.topicId&&!block.task&&<button type="button" className={styles.link+' '+styles.topicLink} onClick={()=>onTopic(block.topicId!)}
+        aria-label="Konuyu aç" title="Konuyu aç"><BookOpen size={17}/><span>Konuyu aç</span></button>}
+      <button type="button" className={styles.jump} aria-label="Planı düzenle" title="Planı düzenle" onClick={edit}>
+        <SlidersHorizontal size={18}/></button>
+    </div>
+    <div id={id} hidden={!open} className={styles.instructions}>
+      {block.task&&blockLabel(block).title!==block.title&&<strong>{block.title}</strong>}
+      <ol className={styles.steps}>
+        {block.steps.map((step,i)=><li key={i}><span aria-hidden="true">{i+1}</span>{step}</li>)}
+      </ol>
+      <p className={styles.reason}><Lightbulb size={18}/>{block.reason}</p>
+    </div>
+  </div>;
 }
 
 export function CoachDaily(props:DailyProps){
   const {plan,canStart,canPlan,disabled,skipped,onSettings,onStart,onPlan,onReport,onTopic,openTimer,undo,skip}=props;
   const {active,rest,available,blocks}=plan;
-  const first=blocks[0];
+  const [choice,setChoice]=useState<{key:string; check:CoachPlan['checkIn']}|null>(null);
+  const selected=blocks.find(b=>choice?.check===plan.checkIn&&b.key===choice.key)??blocks[0];
+  const scene=useRef<HTMLDivElement>(null);
   const total=blocks.reduce((sum,block)=>sum+block.minutes,0);
   const finished=!available && (plan.checkIn || plan.target);
   const editor=useRef<HTMLDivElement>(null);
-  const Icon=active?Timer:rest?MoonStar:first?Sparkles:finished?CircleCheck:Coffee;
-  const title=active?active.title:rest?'Bugün dinlenme günü':first?heading(first):
+  const Icon=active?Timer:rest?MoonStar:selected?Sparkles:finished?CircleCheck:Coffee;
+  const label=selected&&blockLabel(selected);
+  const title=active?active.title:rest?'Bugün dinlenme günü':label?label.title:
     finished?plan.checkIn?'Ayırdığın süre tamamlandı':'Günlük hedefine ulaştın':!available?'Süre hedefin yok':'Şimdilik bu kadar';
-  const course=first?[first.exam,first.subject!==title&&first.subject].filter(Boolean).join(' '):'';
-  const workActions=(block:CoachBlock)=><>
-    {canPlan&&<button type="button" className={styles.link} onClick={()=>onPlan(block)}>
-      {block.task?<><ListChecks size={17}/>Görevi aç</>:<><Plus size={19}/>Göreve dönüştür</>}</button>}
-    {block.topicId&&!block.task&&<button type="button" className={styles.link} onClick={()=>onTopic(block.topicId!)}>
-      <BookOpen size={16}/>Konuyu aç</button>}
-  </>;
-  const play=(block:CoachBlock)=><button type="button" className={styles.primary} aria-label={block.minutes+' dk başla'} disabled={disabled} onClick={()=>onStart(block)}>
-    <Play size={18} fill="currentColor"/>{block.minutes} dk <span className={styles.start}>Başla</span></button>;
-  return <div className={styles.daily}>
+  const course=selected?[selected.exam,selected.subject].filter(part=>part&&!title.includes(part)).join(' '):'';
+  const labels=blocks.map(queueLabel);
+  const repeated=(title:string)=>labels.indexOf(title)!==labels.lastIndexOf(title);
+  const choose=(block:CoachBlock)=>{
+    setChoice({key:block.key,check:plan.checkIn});
+    // Keep the start control in view when choosing a later item on a phone.
+    requestAnimationFrame(()=>{
+      const action=scene.current?.querySelector('button');
+      if(action&&action.getBoundingClientRect().top<75)scene.current?.scrollIntoView({block:'center'});
+    });
+  };
+  return <div className={styles.daily} data-compact={!active&&!rest&&blocks.length<2}>
     <div className={styles.mainColumn}>
       <section className={styles.session} aria-label="Sıradaki çalışma">
-        <div className={styles.scene} data-long={title.length>27} data-medium={title.length>14}>
+        <div ref={scene} className={styles.scene} data-long={title.length>27} data-medium={title.length>14}>
           <div className={styles.kicker}><Icon size={19} aria-hidden="true"/>
-            {active?'Açık oturum':rest?'Dinlenme':first?'Sıradaki çalışma':finished?'Tamamlandı':'Bugünkü planım'}</div>
-          <h2>{title}</h2>
-          {first?<div className={styles.metadata}>
-            {!canStart&&<span><Clock3 size={18}/>{first.minutes} dk</span>}
-            {course&&<span>{course}</span>}
-            <span className={styles.kind}>{first.type}</span>
-          </div>:<p>{active?active.status==='paused'?'Sayacın duraklatıldı. Hazır olduğunda devam edebilirsin.':'Sayacın çalışıyor. Oturum bittiğinde önerilerin yenilenecek.':
-            rest?'Yeni çalışma planlamadım. Hazır olduğunda haftana göz atabilirsin.':
-            skipped?'Atladığın önerileri geri alabilir ya da planını değiştirebilirsin.':
-            'Haftanı gözden geçirebilir ya da bugüne ayırdığın süreyi değiştirebilirsin.'}</p>}
+            {active?'Açık oturum':rest?'Dinlenme':selected?'Sıradaki çalışma':finished?'Tamamlandı':'Bugünkü planım'}</div>
+          <h2 aria-live="polite" aria-atomic="true"><span key={selected?.key}>{title}</span></h2>
+          {selected?<div className={styles.metadata}>
+            {!canStart&&<span><Clock3 size={18}/>{selected.minutes} dk</span>}
+            {course&&!label.detail&&<span>{course}</span>}
+            <span className={styles.kind}>{label.detail||selected.type}</span>
+          </div>:<p>{active?active.status==='paused'?'Hazır olduğunda devam edebilirsin.':'Sayacın çalışıyor.':
+            rest?'Planın dinlenme için boş.' :
+            skipped?'Önerilerini geri alabilir veya planını değiştirebilirsin.':
+            'Hazırsan haftana göz at.'}</p>}
           <div className={styles.sceneActions}>
             {active?<button className={styles.primary} onClick={openTimer}><Timer size={17}/>Sayaca dön</button>:
-              first?<>{canStart&&play(first)}
-                <button className={styles.alternate} onClick={()=>skip(first)}><RefreshCw size={18}/>Başka öneri</button></>:
+              selected?<>{canStart&&<button type="button" className={styles.primary} aria-label={selected.minutes+' dk başla'}
+                disabled={disabled} onClick={()=>onStart(selected)}>
+                <Play size={18} fill="currentColor"/>{selected.minutes} dk <span className={styles.start}>Başla</span>
+              </button>}
+                <button className={styles.alternate} onClick={()=>{setChoice(null);skip(selected);}}><RefreshCw size={18}/>Başka öneri</button></>:
                 <button className={styles.primary} onClick={onReport}>Haftama göz at<ArrowRight size={16}/></button>}
           </div>
         </div>
-        {skipped>0&&<button className={styles.undo} onClick={undo}><RotateCcw size={15}/>Atladıklarımı geri getir ({skipped})</button>}
-        {first&&<div className={styles.brief}>
-          <div className={styles.line}>
-            <h3>Çalışma adımları</h3>
-            <button className={styles.jump} onClick={()=>{
-              editor.current?.scrollIntoView({block:'center'});
-              editor.current?.querySelector('form')?.focus({preventScroll:true});
-            }}>Planı düzenle <ArrowDown size={16}/></button>
-          </div>
-          <ol className={styles.steps}>
-            {first.steps.map((step,i)=><li key={i}><span aria-hidden="true">{i+1}</span>{step}</li>)}
-          </ol>
-          <div className={styles.reason}><Lightbulb size={21}/><div><strong>Neden bu çalışma?</strong><p>{first.reason}</p></div></div>
-          {(canPlan||first.topicId)&&<div className={styles.tools}>{workActions(first)}</div>}
-        </div>}
+        {skipped>0&&<button className={styles.undo} onClick={()=>{setChoice(null);undo();}}><RotateCcw size={15}/>Atladıklarımı geri getir ({skipped})</button>}
+        {selected&&<Brief key={selected.key} block={selected} canPlan={canPlan} onPlan={onPlan} onTopic={onTopic} edit={()=>{
+          editor.current?.scrollIntoView({block:'center'});
+          editor.current?.querySelector('form')?.focus({preventScroll:true});
+        }}/>}
       </section>
-      {first&&<section className={styles.next} aria-label="Sonraki adımlar">
-        <header className={styles.line}><h2>Bugünün akışı</h2><span>{total} dk <small>/ {available} dk</small></span></header>
-        <div className={styles.allocation} aria-hidden="true">{blocks.map((b,i)=><i key={b.key}
-          style={{flex:b.minutes,background:'var(--ring-'+(i+1)+')'}}/>)}{available>total&&<i style={{flex:available-total}}/>}</div>
-        <div className={styles.current}><i/><strong>{first.title}</strong><span>Şimdi</span><small>{first.minutes} dk</small></div>
-        {blocks.slice(1).map((block,i)=><details key={block.key}>
-          <summary><i style={{background:'var(--ring-'+(i+2)+')'}}/><strong>{block.title}</strong><small>{block.minutes} dk</small><ChevronDown size={16}/></summary>
-          <p>{block.reason}</p><ol>{block.steps.map((step,index)=><li key={index}>{step}</li>)}</ol>
-          <div className={styles.tools}>{canStart&&play(block)}{workActions(block)}</div>
-        </details>)}
-        {available>total&&<p className={styles.unassigned}>{available-total} dakikanı boş bıraktım.</p>}
+      {blocks.length>1&&<section className={styles.next} aria-label="Sonraki adımlar">
+        <header className={styles.line}>
+          <h2>Bugünün akışı</h2>
+          <span><Clock3 size={16}/>{total} dk{available>total&&<small> · {available-total} dk boş</small>}</span>
+        </header>
+        <ol className={styles.queue}>
+          {blocks.map((block,i)=><li key={block.key}>
+            <button type="button" aria-pressed={block===selected} title={block.title} onClick={()=>choose(block)}>
+              <span className={styles.index} aria-hidden="true">{block===selected?<CircleDot size={20}/>:i+1}</span>
+              <strong>{repeated(labels[i])?sessionTitle(block):labels[i]}</strong>
+              <span className={styles.length}>{block.minutes} dk</span>
+            </button>
+          </li>)}
+        </ol>
       </section>}
     </div>
     <aside className={styles.rail} aria-label="Plan ve hedefler">
       <Goals plan={plan} rank={props.rank} onSettings={onSettings}/>
       {!rest&&!active?<div ref={editor} className={styles.editor}>
         <PlanEditor key={JSON.stringify([plan.checkIn,props.remembered,available,props.allowExam])} {...props}/>
-        <div className={styles.hint}><Gauge size={16}/><span>
-          {plan.rhythm==='normal'&&plan.typical?'Normal tempon son 28 gündeki '+plan.typical.count+' oturumun ortanca süresine göre belirlendi.':
-            'Molalar net çalışma sürene dahil edilmez.'}
-          {plan.checkIn&&' Çalıştıkça kalan süren güncellenir.'}
-        </span></div>
       </div>:<section className={styles.shortcut}>
         <h2>Son 7 gün</h2>
         <p>{props.activeDays?props.activeDays+' gün · '+duration(props.weeklySeconds)+' çalışma':'Henüz çalışma süresi kaydı yok.'}</p>
@@ -205,5 +257,6 @@ export function CoachDaily(props:DailyProps){
         {props.remembered&&<button className={styles.link} onClick={props.reset}>Tercihleri sıfırla</button>}
       </section>}
     </aside>
+    {props.children}
   </div>;
 }

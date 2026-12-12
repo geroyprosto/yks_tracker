@@ -1,23 +1,26 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUpRight,CalendarPlus,Bookmark,BookOpen,Check,ChevronDown,Search,X} from 'lucide-react';
 import type {AppState,Topic} from '@/lib/domain/types';
 import {ReviewTaskDialog} from './tasks';
-import {isRetainedTask} from '@/lib/task-lifetime';
+import {TopicReviews} from './topic-reviews';
+import {reviewMinutes,topicReviewPlan,type ReviewSuggestion} from '@/lib/topic-reviews';
 import {formatDay,localDate,masteryLabels,type CommandFn,duration} from '@/lib/ui';
 import {isExcludedTytSubject} from '@/lib/topic-visibility';
 import {filterTopicMap,indexTopicMap,topicParentOptions} from '@/lib/topic-map';
 import {Card,Empty,AddButton} from './primitives';
-import {Modal} from './modal';
+import {Modal,ModalErrorContext} from './modal';
 import styles from './topics.module.css';
 
 const shortMasteryLabels=['Başlanmadı','Öğreniyorum','Anlatım bitti','Soru çözüyorum','Hâkimim'];
 
-export function Topics({state,command,busy,initialTopicId}:{state:AppState;command:CommandFn;busy:boolean;initialTopicId?:string}){
+export function Topics({state,command,busy,initialTopicId,onOpenTask}:{onOpenTask?:(id:string)=>void;state:AppState;command:CommandFn;busy:boolean;initialTopicId?:string}){
  const [query,setQuery]=useState('');
  const [exam,setExam]=useState('all');
  const [level,setLevel]=useState('all');
- const [planning,setPlanning]=useState<Topic|null>(null);
+ const [planning,setPlanning]=useState<{topic:Topic;date?:string;minutes?:number}|null>(null);
+ const [duplicate,setDuplicate]=useState(false);
+ const modalError=useContext(ModalErrorContext);
  const [reviewOnly,setReviewOnly]=useState(false);
  const [topicId,setTopicId]=useState(initialTopicId);
  const searchInput=useRef<HTMLInputElement>(null);
@@ -59,18 +62,24 @@ export function Topics({state,command,busy,initialTopicId}:{state:AppState;comma
 
  const canPlan=state.authenticated&&(state.education?.profile?.modules.tasks??true);
  const today=localDate(new Date(),state.settings?.timezone);
- const planned=useMemo(()=>{
-   const next=new Map<string,string>();
-   for(const task of state.tasks){
-     if(!task.topic_id||task.progress===1||!isRetainedTask(task,today))continue;
-     const previous=next.get(task.topic_id);
-     if(!previous||task.plan_date<previous)next.set(task.topic_id,task.plan_date);
-   }
-   return next;
- },[state.tasks,today]);
  const topicMap=useMemo(()=>indexTopicMap(state.topics),[state.topics]);
  const {visibleTopics,completedTopics,reviewTotal}=topicMap;
- const {groups:topicGroups,count,active,reviewCount}=filterTopicMap(topicMap,{exam,level,query,reviewOnly,topicId});
+ const {groups:topicGroups,count,active,reviewCount}=useMemo(
+  ()=>filterTopicMap(topicMap,{exam,level,query,reviewOnly,topicId}),[topicMap,exam,level,query,reviewOnly,topicId]);
+ const reviews=useMemo(()=>topicReviewPlan(state,today,canPlan?topicGroups.flatMap(group=>group.topics):[]),
+  [state,today,canPlan,topicGroups]);
+ const {planned,openTasks,suggestions}=reviews;
+ function planReview(item:ReviewSuggestion){
+  setPlanning({topic:item.topic,date:item.slot?.date??(item.earliest>today?item.earliest:today),minutes:reviewMinutes});
+ }
+ const saveReview:CommandFn=(type,payload,options)=>{
+  // The visible state can change in another tab while the task form is open.
+  if(type==='task.create'&&planning&&planned.has(planning.topic.id)){
+   setDuplicate(true);
+   return Promise.resolve(false);
+  }
+  return command(type,payload,options);
+ };
  const searchValue=topicId?visibleTopics.find(t=>t.id===topicId)?.name??'':query;
  const totalTopics=visibleTopics.length;
  const hasLegacyTopics=visibleTopics.some(t=>t.source.startsWith('Düzenlenebilir başlangıç listesi'));
@@ -90,7 +99,10 @@ export function Topics({state,command,busy,initialTopicId}:{state:AppState;comma
  }
 
  return <>
- {planning&&canPlan&&<ReviewTaskDialog key={planning.id} state={state} topic={planning} command={command} busy={busy} onClose={()=>setPlanning(null)}/>}
+ {planning&&canPlan&&<ModalErrorContext value={duplicate?'Bu konu için açık bir tekrar görevi var. Tekrar takviminden tarihini kontrol edebilirsin.':modalError}>
+  <ReviewTaskDialog key={planning.topic.id} state={state} topic={planning.topic} initialDate={planning.date}
+   initialMinutes={planning.minutes} command={saveReview} busy={busy} onClose={()=>{setPlanning(null);setDuplicate(false)}}/>
+ </ModalErrorContext>}
  <section className={styles.completionCard} aria-labelledby="topic-completion-title">
   <div className={styles.completionHeader}>
    <div className={styles.completionCopy}>
@@ -128,6 +140,7 @@ export function Topics({state,command,busy,initialTopicId}:{state:AppState;comma
    {active&&<button type="button" className={styles.reset} aria-label="Filtreleri temizle" onClick={resetFilters}><X size={14} aria-hidden="true"/>Temizle</button>}
    <span className={styles.resultCount} role="status">{count} başlık</span>
   </div>
+  {canPlan&&<TopicReviews onOpenTask={onOpenTask} suggestions={suggestions} planned={planned} today={today} busy={busy} onPlan={planReview}/>}
   {totalTopics===0?<Empty icon={<BookOpen size={28}/>} title="Konu haritanı oluştur" text="Hesap kurulumu ve başlangıç kataloğu yüklemesinden sonra derslerin burada görünecek. Kendi başlıklarını da ekleyebilirsin."/>:
    reviewOnly&&reviewTotal===0?<Empty icon={<Bookmark size={28}/>} title="Tekrar listen boş" text="Yeniden çalışmak istediğin konuları yanlarındaki yer imiyle bu listeye ekleyebilirsin."/>:
    count===0?<Empty icon={<Search size={28}/>} title="Eşleşen konu yok" text="Aramayı veya filtreleri değiştirerek başka konuları görebilirsin."/>:
@@ -149,10 +162,14 @@ export function Topics({state,command,busy,initialTopicId}:{state:AppState;comma
      <div className={styles.topicMeta}><span className="eyebrow">{t.exam} · {t.subject}</span>{t.source.startsWith('Düzenlenebilir başlangıç listesi')&&<span className={styles.legacyBadge}>Önceki plan</span>}</div>
      <button ref={topicId===t.id?linkedTopic:undefined} className="topic-name" disabled={busy} onClick={()=>{setSubjectError('');setSelected(t)}}>{t.name}<ArrowUpRight size={15}/></button>
      {t.parent_id&&<small>Alt konu</small>}
-     {t.review_requested&&canPlan&&<div className={styles.plan}>
-      <button type="button" className="text-button" aria-label={t.name+' için tekrar planla'}
-       disabled={busy} onClick={()=>setPlanning(t)}><CalendarPlus size={15}/>Tekrar planla</button>
-      {planned.has(t.id)&&<small>Açık görev · {formatDay(planned.get(t.id)!,{day:'numeric',month:'short',year:'numeric'})}</small>}
+     {canPlan&&(t.review_requested||planned.has(t.id))&&<div className={styles.plan}>
+      {!planned.has(t.id)&&<button type="button" className="text-button" aria-label={t.name+' için tekrar planla'}
+       disabled={busy} onClick={()=>{
+        const suggestion=suggestions.find(s=>s.topic.id===t.id);
+        if(suggestion?.slot)planReview(suggestion);
+        else setPlanning({topic:t});
+       }}><CalendarPlus size={15}/>Tekrar planla</button>}
+      {(planned.has(t.id)||openTasks.has(t.id))&&<small>Açık görev · {formatDay((planned.get(t.id)?.task??openTasks.get(t.id))!.plan_date,{day:'numeric',month:'short',year:'numeric'})}</small>}
      </div>}
      {t.review_requested&&t.next_step.trim()&&<p className={styles.nextStep}><strong>Sonraki adım</strong> {t.next_step}</p>}
     </div>

@@ -124,3 +124,66 @@ test('changing a topic exam requires an explicit valid parent before saving', as
     id: child.id, expected_revision: child.revision, exam: 'AYT', subject: 'Fizik', parent_id: alternate.id,
   }}]);
 });
+
+test('the review calendar preselects a free 20-minute slot, then moves a confirmed suggestion to planned', async ({page}) => {
+  const item = {...topic,review_requested:true};
+  const plan = {id:'plan',plan_date:'2026-12-01',target_minutes:10,version:1,task_share:0.7,
+    difficulty_factors:{easy:1,medium:1.25,hard:1.5},snapshot:[],changed_at:topic.updated_at};
+  const state:AppState = {...emptyState(true),authenticated:true,server_now:topic.updated_at,topics:[item],
+    topic_history:[{id:'event',topic_id:topic.id,old_mastery:1,new_mastery:2,changed_at:'2026-11-25T09:00:00Z'}],
+    day_plans:[plan,{...plan,id:'next',plan_date:'2026-12-02',target_minutes:60}]};
+  const writes: unknown[] = [];
+  await page.clock.setFixedTime(new Date(topic.updated_at));
+  await page.route('**/api/state', route=>route.fulfill({json:state}));
+  await page.route('**/api/command', route=>{
+    const {request_id,type,payload}=route.request().postDataJSON();
+    writes.push({type,payload});
+    state.tasks.push({...payload,id:request_id,progress:0,revision:1,position:0,created_at:topic.updated_at,
+      updated_at:topic.updated_at,weight_override:null,resource:'',completion_criteria:''});
+    return route.fulfill({json:{ok:true,id:request_id,request_id,replayed:false,state}});
+  });
+  await page.goto('/');
+  await page.getByRole('navigation',{name:'Ana gezinme'}).getByRole('button',{name:'Konularım'}).click();
+  const calendar=page.getByRole('region',{name:'Tekrar takvimi'});
+  await expect(calendar).toContainText('İlk tekrar · 29 Kas');
+  await expect(calendar).toContainText('2 Ara · 20 dk');
+  await expect(calendar).toContainText('Önerilerle 20 / 60 dk');
+  await calendar.getByRole('button',{name:topic.name+' için öneriyi aç'}).click();
+  const dialog=page.getByRole('dialog',{name:'Tekrar planla'});
+  await expect(dialog.getByLabel('Görev günü')).toHaveValue('2026-12-02');
+  await expect(dialog.getByLabel('Planlanan net dakika')).toHaveValue('20');
+  expect(writes).toHaveLength(0);
+  await dialog.getByRole('button',{name:'Görevi kaydet'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(calendar.getByRole('button',{name:/^Planlı/})).toHaveAttribute('aria-pressed','true');
+  await expect(calendar).toContainText('2 Ara · 20 dk');
+  await expect(page.getByRole('button',{name:topic.name+' için tekrar planla'})).toHaveCount(0);
+  expect(writes).toMatchObject([{type:'task.create',payload:{topic_id:topic.id,plan_date:'2026-12-02',planned_minutes:20}}]);
+});
+
+test('an existing spaced review is visible once in the calendar without creating a second task', async ({page}) => {
+  const state:AppState = {...emptyState(true),authenticated:true,server_now:topic.updated_at,
+    topics:[{...topic,review_requested:true}],tasks:[{
+      id:'task',topic_id:topic.id,plan_date:'2026-12-05',exam:topic.exam,subject:topic.subject,title:'Pekiştirme',
+      planned_minutes:20,progress:0,study_type:'Aralıklı tekrar',priority:'low',steps:[],position:0,weight_override:null,
+      resource:'',difficulty:'medium',completion_criteria:'',revision:1,notes:'',created_at:topic.updated_at,updated_at:topic.updated_at,
+    }]};
+  await page.clock.setFixedTime(new Date(topic.updated_at));
+  await page.route('**/api/state', route=>route.fulfill({json:state}));
+  let writes=0;
+  await page.route('**/api/command', route=>{writes++;return route.abort()});
+  await page.goto('/');
+  await page.getByRole('navigation',{name:'Ana gezinme'}).getByRole('button',{name:'Konularım'}).click();
+  const calendar=page.getByRole('region',{name:'Tekrar takvimi'});
+  await expect(calendar.getByRole('listitem')).toHaveCount(1);
+  await expect(calendar).toContainText('Aralıklı tekrar');
+  await expect(calendar).toContainText('5 Ara · 20 dk');
+  await page.getByRole('button',{name:/Tekrar listem/}).click();
+  await expect(page.getByRole('button',{name:topic.name+' için tekrar planla'})).toHaveCount(0);
+  await page.setViewportSize({width:320,height:780});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await calendar.getByRole('button',{name:topic.name+' tekrar görevini aç'}).click();
+  await expect(page.getByLabel('Plan tarihi')).toHaveValue('2026-12-05');
+  await expect(page.locator('[data-task-id="task"]')).toBeFocused();
+  expect(writes).toBe(0);
+});

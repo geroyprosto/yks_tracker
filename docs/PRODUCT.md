@@ -18,6 +18,21 @@ Hesap rolü `student`, `teacher` veya `admin`; erişim durumu ayrıca saklanır.
 - **Konularım** içinde yer imi ile konuları tekrar listene ekle. **Tekrar listem** sınav, ders araması ve düzey filtresiyle birlikte çalışır. **Tekrar planla** seçili konuya bağlı bir görev taslağı açar. Görev ancak kaydettiğinde oluşur. Konu düzeyi ve tekrar işareti değişmez. Üst konu seçimi aynı sınav ve dersle sınırlıdır. Bir konu kendisine veya alt konularına bağlanamaz.
 - **Sınav Sonuçları** içindeki aylık grafikten **Tüm analiz** görünümüne geçerken ay, sınav türü ve branş korunur. Tek deneme görünümünde son sonuç, aynı ölçekli önceki bir denemeyle karşılaştırılabilir. Branş grafikleri ders, soru sayısı ve yanlışın etkisine göre ayrılır. Eksik ders sonucu çizgiyle gösterilir ve fark hesaplanmaz.
 
+## Çalışma önerileri ve deneme incelemesi
+
+- **Bugün → Sıradaki öneri** bölümünde ayırabileceğin süreyi seç. Önce devreden ve süresi dolmak üzere olan görevler, sonra öncelik ve kalan süre dikkate alınır. **Başka görev** plan sırasını değiştirmez. Seçilen göreve bağlı geri sayım ancak başlat düğmesine bastığında açılır.
+- **Konularım → Tekrar takvimi** yedi günlük önerileri ve açık tekrar görevlerini ayrı gösterir. Konu geçmişi, işaretler ve tamamlanan tekrarlar kullanılır. Tarihler öneridir. Dinlenme günleri ve kalan plan kapasitesi dikkate alınır. Varsayılan öneri 20 dakikadır. Gün ve süre kaydetmeden önce değiştirilebilir. Açık bir tekrarı **Görevi aç** ile kendi plan gününde görüntüleyebilirsin.
+- **Sınav Sonuçları → Yanlış ve boşlar** kaydedilmiş doğru, yanlış ve boş sayılarını karşılaştırır. Ders için uygun bir önceki deneme varsa değişim gösterilir. Yalnızca net girilen derslerden soru sayısı tahmin edilmez. Seçtiğin konu Konularım’da açılır. Deneme notunu değiştirmek için notu ayrıca kaydetmen gerekir.
+
+## Yönetici kullanım raporu
+
+Onaylı yöneticiler **Yönetim paneli → Kullanım** bölümünden son 7, 30 veya 90 günü inceleyebilir. Raporda yalnızca halen onaylı öğrenci hesapları bulunur. Site sahibinin öğrenci hesabı varsayılan olarak hariçtir. Kişi listesi ve özel kayıt içerikleri istatistiklere gönderilmez.
+
+- Günler İstanbul saatine göre ayrılır ve içinde bulunulan gün dahildir. İşlem günleri onaylı uygulama komutlarının kayıt tarihleriyle hesaplanır. Sınıf bildirimleri, otomatik taslaklar, sayfa görüntüleme, oturum yenileme ve eklenti yazımları hariçtir.
+- Geri dönüş oranı, hemen önceki eşit uzunluktaki dönemde aktif olanlardan bu dönemde de aktif olanların payıdır. Önceki dönemde kimse aktif değilse oran hesaplanmaz. Kullanım sıklığı seçilen dönem içindeki farklı günlere dayanır. Bu göstergeler, öğrencinin neden ayrıldığını veya bir sayfada ne kadar kaldığını belirlemez.
+- Çalışma süresi biten sayaçların molasız aralıklarından ve elle girilen sürelerin çalışma tarihinden hesaplanır. Eklentiden kaydedilen süre de çalışma toplamına dahildir. Günlük CSV tarih, aktif öğrenci ve işlem sayıları ile sayaç ve elle kaydedilen saniyeleri içerir.
+- Rapor yalnızca açıldığında veya yenilendiğinde hesaplanır. Ek bir izleme kaydı oluşturulmaz. Hem API hem de veritabanı yönetici yetkisini denetler.
+
 ## Temel çalışma kuralları
 
 - Görev, çalışma oturumu ve konu öğrenme düzeyi farklı kayıtlardır. Sayaç bitmesi görevi veya konuyu kendiliğinden tamamlamaz.

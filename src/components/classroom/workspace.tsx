@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowDownUp, ArrowUpRight, BellRing, BookOpen, CalendarDays, Check, ChevronDown, Clipboard, GraduationCap, Link2, LogOut, Moon, Plus, Search, Send, ShieldCheck, Sun, UserMinus, Users, X } from 'lucide-react';
 import { studentMetrics, type ExamComparison } from '@/lib/classroom/metrics';
+import { UsagePanel, AdminNavigation } from './usage-panel';
 import { Conversation } from './conversation';
 import { AccountDeleteDialog } from './account-delete-dialog';
 import { StudentExamProgress } from './exam-progress';
@@ -195,6 +196,7 @@ export function ClassroomWorkspace() {
   const [accent, setAccent] = useState('sage');
   useEffect(() => { queueMicrotask(() => { setAppearance(localStorage.getItem('yksim-teacher-appearance') === 'dark' ? 'dark' : 'light'); const saved = localStorage.getItem('yksim-teacher-accent'); if (saved && ['sage', 'slate', 'plum'].includes(saved)) setAccent(saved); }); }, []);
   const account = state?.account;
+  const analytics = useSearchParams().get('view') === 'usage';
   const teacherPaused = account?.role === 'teacher' && !teacherFeaturesEnabled;
   const pendingAccount = account && account.status !== 'approved';
   const activeStudents = state?.students.filter(student => student.presence.status === 'working').length ?? 0;
@@ -216,7 +218,7 @@ export function ClassroomWorkspace() {
       {teacherPaused && <div className={styles.emptyState} role="status"><GraduationCap size={32} /><h1>Öğretmen alanı duraklatıldı.</h1><p>{teacherFeaturesPausedMessage}</p></div>}
       {pendingAccount && !teacherPaused && <div className={styles.statusScreen}><span className={styles.alertIcon}><ShieldCheck size={32} /></span><p className={styles.eyebrow}>HESAP DURUMUN</p><h1>{statusLabel[account.status]}</h1><p>{account.status === 'pending' ? pendingMessage : account.status === 'rejected' ? 'Başvurun onaylanmadı. Ayrıntılar için uygulama yöneticisiyle iletişime geçebilirsin.' : 'Hesabının erişimi yönetici tarafından durduruldu.'}</p><div className={styles.statusFacts}><strong>{account.name}</strong><span>{account.email}</span><span>{roleLabel[account.role]}</span></div>{state.applications.map(application => <p key={application.id} className={styles.mutedSmall}>{roleLabel[application.requested_role]} başvurusu · {statusLabel[application.status]} · {formatDate(application.created_at)}</p>)}{account.role==='student'&&account.status==='pending'&&<Link className={styles.primaryButton} href="/personalize">Öğrenci profilimi hazırla</Link>}<button className={styles.secondaryButton} onClick={() => void refresh()}>Durumu yenile</button></div>}
       {account?.status === 'approved' && account.role === 'student' && <div className={styles.emptyState}><BookOpen size={32} /><h1>Çalışma alanın hazır.</h1><p>Planlarını, çalışmalarını ve denemelerini öğrenci alanında kullanabilirsin.</p><Link href="/" className={styles.primaryButton}>Öğrenci alanına geç<ArrowUpRight size={17} /></Link></div>}
-      {account?.status === 'approved' && account.role !== 'student' && !teacherPaused && state && <><div className={styles.pageHeading}><div><p className={styles.eyebrow}>{account.role === 'admin' ? 'UYGULAMA YÖNETİMİ' : 'BİRLİKTE DAHA İLERİ'}</p><h1>{account.role === 'admin' ? 'Güvenli bir başlangıç.' : 'Sınıfına bir bakış.'}</h1><p>{account.role === 'admin' ? `${account.name}, başvuruları değerlendir ve hesap erişimlerini yönet.` : `${account.name}, öğrencilerinin çalışma yolculuğunu takip et.`}</p></div>{account.role === 'teacher' && (pendingStudentApplications > 0 ? <button className={styles.primaryButton} onClick={() => setTab('applications')}><ShieldCheck size={17} />{pendingStudentApplications} başvuruyu incele</button> : <button className={styles.primaryButton} onClick={() => setTab('invites')}><Plus size={17} />Öğrenci davet et</button>)}</div>
+      {account?.status === 'approved' && account.role !== 'student' && !teacherPaused && state && <><div className={styles.pageHeading}><div><p className={styles.eyebrow}>{account.role === 'admin' ? 'UYGULAMA YÖNETİMİ' : 'BİRLİKTE DAHA İLERİ'}</p><h1>{account.role === 'admin' ? (analytics ? 'Kullanım istatistikleri' : 'Yönetim paneli') : 'Sınıfına bir bakış.'}</h1><p>{account.role === 'admin' ? (analytics ? 'Öğrencilerin çalışma düzenini ve hangi özellikleri kullandıklarını toplu olarak incele.' : `${account.name}, başvuruları değerlendir ve hesap erişimlerini yönet.`) : `${account.name}, öğrencilerinin çalışma yolculuğunu takip et.`}</p></div>{account.role === 'teacher' && (pendingStudentApplications > 0 ? <button className={styles.primaryButton} onClick={() => setTab('applications')}><ShieldCheck size={17} />{pendingStudentApplications} başvuruyu incele</button> : <button className={styles.primaryButton} onClick={() => setTab('invites')}><Plus size={17} />Öğrenci davet et</button>)}</div>
         {state.demo && <div className={styles.demoBanner}><span>DEMO</span>Bu alan simülasyon verileri içerir. Gerçek kullanıcı kayıtlarından ayrıdır.</div>}
         {account.role === 'teacher' ? <>
           <div className={styles.overview}><div><Users size={20} /><span><strong>{state.students.length}</strong><small>Sınıfındaki öğrenci</small></span></div><div><span className={styles.workingDot} /><span><strong>{activeStudents}</strong><small>Şu an çalışıyor{state.demo ? ' · simülasyon' : ''}</small></span></div><div><span className={styles.onlineDot} /><span><strong>{state.students.filter(student => student.presence.online).length}</strong><small>Uygulamada çevrimiçi</small></span></div></div>
@@ -226,7 +228,10 @@ export function ClassroomWorkspace() {
             <button onClick={() => setTab('invites')} aria-current={tab === 'invites' ? 'page' : undefined}><Link2 size={17} />Davet bağlantıları</button>
           </nav>
           {tab === 'students' ? <TeacherStudents state={state} command={command} busy={busy} /> : tab === 'applications' ? <TeacherApplications state={state} command={command} busy={busy} /> : <Invitations state={state} command={command} busy={busy} />}
-        </> : <Administration state={state} command={command} busy={busy} error={error} />}
+        </> : <>
+          <AdminNavigation analytics={analytics}/>
+          {analytics ? <UsagePanel key={account.id}/> : <Administration state={state} command={command} busy={busy} error={error} />}
+        </>}
       </>}
       <footer className={styles.footer}><span>YKSim · Her gün bir adım.</span><span>İstanbul saati · Öğrenci verileri korumalı</span></footer>
     </main>

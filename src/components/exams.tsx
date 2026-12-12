@@ -12,10 +12,12 @@ import {Modal} from './modal';
 import {MonthlyExamChart} from './monthly-exam-chart';
 import {ExamPlot} from './exam-plot';
 import {ExamComparison} from './exam-comparison';
+import {ExamReview} from './exam-review';
 import styles from './exams-analysis.module.css';
 
 const tr = (value: number) => new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 2}).format(value);
 const codes = [['TYT', 'TYT genel'], ['AYT_SAYISAL', 'AYT sayısal'], ['BRANCH', 'Branş denemesi']] as const;
+const views = ['monthly', 'details', 'review'] as const;
 type EditorResult = {section_key: string; correct: number; wrong: number; blank?: number} | {section_key: string; net: number};
 type SubjectOption = {value: string; label: string};
 
@@ -33,14 +35,19 @@ function subjectOptions(exams: ExamRecord[], formats: ExamFormat[], format: Exam
   return [...options.values()];
 }
 
-export function Exams({state, command, busy, preview = false, initialDate}: {
-  state: AppState; command: CommandFn; busy: boolean; preview?: boolean; initialDate?: string;
+export function Exams({state, command, busy, preview = false, initialDate, onOpenTopic}: {
+  state: AppState; command: CommandFn; busy: boolean; preview?: boolean; initialDate?: string; onOpenTopic?: (id: string) => void;
 }) {
   const exams = state.exams;
   const formats = state.exam_formats;
   const detailsTab = useRef<HTMLButtonElement>(null);
+  const reviewTab = useRef<HTMLButtonElement>(null);
+  const archive = useMemo(() => [...exams].sort((a, b) => b.exam_date.localeCompare(a.exam_date) ||
+    b.created_at.localeCompare(a.created_at)), [exams]);
+  const [reviewId, setReviewId] = useState(() => archive.find(exam => exam.exam_date === initialDate)?.id);
+  const reviewed = archive.find(exam => exam.id === reviewId) ?? archive[0];
   const today = localDate(undefined, state.settings?.timezone);
-  const [analysisView, setAnalysisView] = useState<'monthly' | 'details'>(initialDate ? 'details' : 'monthly');
+  const [analysisView, setAnalysisView] = useState<typeof views[number]>(initialDate ? 'details' : 'monthly');
   const [editing, setEditing] = useState<ExamRecord | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<ExamRecord | null>(null);
   const [format, setFormat] = useState<ExamRecord['format_code']>(() =>
@@ -76,6 +83,12 @@ export function Exams({state, command, busy, preview = false, initialDate}: {
     : baseline === earlier[0] ? 'Önceki sonuca göre' : 'Seçili denemeye göre';
   const change = latest?.value == null || prior == null ? null : latest.value - prior;
 
+  function openReview(id: string) {
+    setReviewId(id);
+    setAnalysisView('review');
+    reviewTab.current?.focus();
+  }
+
   return <div className="exam-page">
     <div className="exam-intro">
       <div>
@@ -91,12 +104,15 @@ export function Exams({state, command, busy, preview = false, initialDate}: {
         <div className={styles.tabs} role="tablist" aria-label="Deneme analizi görünümü" onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
-          const next = event.key === 'Home' ? 'monthly' : event.key === 'End' ? 'details' : analysisView === 'monthly' ? 'details' : 'monthly';
+          const offset = event.key === 'ArrowRight' ? 1 : -1;
+          const next = event.key === 'Home' ? 'monthly' : event.key === 'End' ? 'review'
+            : views[(views.indexOf(analysisView) + views.length + offset) % views.length];
           setAnalysisView(next);
           event.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="exam-' + next + '-panel"]')?.focus();
         }}>
           <button type="button" role="tab" id="exam-monthly-tab" aria-controls="exam-monthly-panel" aria-selected={analysisView === 'monthly'} tabIndex={analysisView === 'monthly' ? 0 : -1} onClick={() => setAnalysisView('monthly')}>Aylık görünüm</button>
           <button ref={detailsTab} type="button" role="tab" id="exam-details-tab" aria-controls="exam-details-panel" aria-selected={analysisView === 'details'} tabIndex={analysisView === 'details' ? 0 : -1} onClick={() => setAnalysisView('details')}>Ayrıntılı analiz</button>
+          <button ref={reviewTab} type="button" role="tab" id="exam-review-tab" aria-controls="exam-review-panel" aria-selected={analysisView === 'review'} tabIndex={analysisView === 'review' ? 0 : -1} onClick={() => setAnalysisView('review')}>Yanlış ve boşlar</button>
         </div>
         <div className={styles.panel} role="tabpanel" id="exam-monthly-panel" aria-labelledby="exam-monthly-tab" hidden={analysisView !== 'monthly'}>
           <MonthlyExamChart exams={exams} preview={preview} today={today} branches={branches} onOpen={selection => {
@@ -134,12 +150,39 @@ export function Exams({state, command, busy, preview = false, initialDate}: {
               {valid.length ? <ExamPlot key={[format, activeSubject, grouping, start, end].join('|')} points={points} measure="net" exams={filtered} grouping={grouping} sectionLabel={selectedSubject ? `${selectedSubject.label} net` : 'Toplam net'}/> : <Empty icon={<ChartNoAxesCombined/>} title="Bu seçimde sonuç yok" text={selectedSubject ? 'Bu dersin netlerini görmek için denemelerindeki ders sonuçlarını gir.' : 'İlk denemeni eklediğinde net grafiğin burada oluşacak.'}/>}
               {baseline && <ExamComparison latest={latestExam} earlier={earlier} prior={baseline} section={sectionKey}
                 onSelect={priorId => setComparison({latestId: latestExam.id, priorId})}/>}
+              {latestExam && <button className={`text-button ${styles.reviewLink}`} type="button" onClick={() => openReview(latestExam.id)}>
+                Bu denemenin yanlış ve boşlarını incele <ArrowUpRight size={15} aria-hidden="true"/>
+              </button>}
             </>}
           </Card>
         </div>
+        <div className={styles.panel} role="tabpanel" id="exam-review-panel" aria-labelledby="exam-review-tab" hidden={analysisView !== 'review'}>
+          {analysisView === 'review' && <ExamReview exam={reviewed} archive={archive} onSelect={setReviewId}
+            topics={state.topics} onOpenTopic={onOpenTopic} command={command} busy={busy}
+            readOnly={preview || !state.authenticated} onEdit={setEditing}/>}
+        </div>
       </div>
       <Card className="ambient-card exam-list-card" title="Deneme kayıtların" eyebrow="SONUÇ ARŞİVİ" action={<span className="pill">{exams.length} kayıt</span>}>
-        {exams.length === 0 ? <Empty icon={<ChartNoAxesCombined/>} title="Henüz deneme kaydı yok" text="Derslerinin doğru ve yanlışlarını girerek ilk denemeni kaydet."/> : <div className="exam-records">{[...exams].sort((a, b) => b.exam_date.localeCompare(a.exam_date) || b.created_at.localeCompare(a.created_at)).map(exam => <article className="exam-record" key={exam.id}><div className="exam-record-main"><span className="exam-record-date">{formatDay(exam.exam_date, {day: 'numeric', month: 'short', year: 'numeric'})}</span><strong>{exam.name}</strong><small>{exam.format_snapshot.label}</small></div><div className="exam-record-score"><strong>{exam.total_net === null ? '—' : tr(exam.total_net)}</strong><span>toplam net</span>{exam.total_net !== null && exam.format_snapshot.total_questions > 0 && <small>{tr(calculatePerformanceScore(exam.total_net, exam.format_snapshot.total_questions))} deneme puanı</small>}{exam.score !== null && <small>{tr(exam.score)} kayıtlı puan</small>}</div><div className="exam-record-actions"><button className="icon-button" aria-label={exam.name + ' düzenle'} onClick={() => setEditing(exam)} disabled={busy || preview}><PenLine size={16}/></button><button className="icon-button" aria-label={exam.name + ' sil'} onClick={() => setDeleting(exam)} disabled={busy || preview}><Trash2 size={16}/></button></div></article>)}</div>}
+        {exams.length === 0 ? <Empty icon={<ChartNoAxesCombined/>} title="Henüz deneme kaydı yok" text="Derslerinin doğru ve yanlışlarını girerek ilk denemeni kaydet."/> :
+          <div className="exam-records">{archive.map(exam => <article className="exam-record" key={exam.id}>
+            <div className="exam-record-main">
+              <span className="exam-record-date">{formatDay(exam.exam_date, {day: 'numeric', month: 'short', year: 'numeric'})}</span>
+              <button className={styles.archiveLink} type="button" aria-label={exam.name + ' sonucunu incele'}
+                aria-current={analysisView === 'review' && reviewed?.id === exam.id || undefined} onClick={() => openReview(exam.id)}>
+                <strong>{exam.name}</strong><ArrowUpRight size={14} aria-hidden="true"/>
+              </button>
+              <small>{exam.format_snapshot.label}</small>
+            </div>
+            <div className="exam-record-score">
+              <strong>{exam.total_net === null ? '—' : tr(exam.total_net)}</strong><span>toplam net</span>
+              {exam.total_net !== null && exam.format_snapshot.total_questions > 0 && <small>{tr(calculatePerformanceScore(exam.total_net, exam.format_snapshot.total_questions))} deneme puanı</small>}
+              {exam.score !== null && <small>{tr(exam.score)} kayıtlı puan</small>}
+            </div>
+            <div className="exam-record-actions">
+              <button className="icon-button" aria-label={exam.name + ' düzenle'} onClick={() => setEditing(exam)} disabled={busy || preview}><PenLine size={16}/></button>
+              <button className="icon-button" aria-label={exam.name + ' sil'} onClick={() => setDeleting(exam)} disabled={busy || preview}><Trash2 size={16}/></button>
+            </div>
+          </article>)}</div>}
       </Card>
     </div>
     {editing !== undefined && <ExamEditor key={editing?.id ?? 'new'} record={editing} formats={formats} today={today} examCount={preview ? 0 : exams.length} busy={busy} onClose={() => setEditing(undefined)} onSave={async (type, payload) => {if (await command(type, payload)) setEditing(undefined);}}/>}

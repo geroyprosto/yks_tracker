@@ -55,6 +55,71 @@
 .plan { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; }
 .plan button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 13px; }
 .plan small { font-size: 12px; color: var(--muted); }
+.reviews {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+  container-type: inline-size;
+}
+.reviewsHeader, .reviewViews, .reviewsHeader button, .schedule, .reviewDue strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reviewsHeader { justify-content: space-between; flex-wrap: wrap; }
+.reviewsHeader button, .schedule {
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 12px;
+  padding: 6px 10px;
+  color: var(--muted);
+}
+.reviewsHeader h3 button { padding-inline: 0; color: var(--foreground); font-size: 14px; font-weight: 650; }
+.reviewsHeader h3 button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.reviewViews { gap: 2px; }
+.reviewViews button { gap: 6px; font-weight: 550; }
+.reviewViews button[aria-pressed="true"], .schedule {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--primary);
+  font-weight: 650;
+}
+.reviewsHeader button:enabled:hover, .schedule:enabled:hover { background: var(--surface-raised); color: var(--foreground); }
+.reviewIntro, .reviewsList small { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.reviewIntro { margin: 6px 0 10px; }
+.reviewsList { margin: 0; padding: 0; list-style: none; }
+.reviewsList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px 16px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.reviewsList li:last-child { padding-bottom: 4px; }
+.reviewsList strong { font-size: 13px; font-weight: 650; }
+.reviewDue { text-align: right; font-variant-numeric: tabular-nums; }
+.reviewDue strong { justify-content: flex-end; }
+.reviewDue:last-child { grid-column: 2 / -1; }
+.schedule { min-width: 92px; justify-content: center; }
+@container (max-width: 500px) {
+  .reviewsHeader { gap: 0 8px; }
+  .reviewsList li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .reviewsList li > div:first-child { grid-column: 1 / -1; }
+  .reviewDue { grid-column: 1; text-align: left; }
+  .reviewDue strong { justify-content: flex-start; }
+  .reviewDue:last-child { grid-column: 1 / -1; }
+  .reviewViews button, .schedule { min-height: 42px; }
+  .reviewViews button { padding: 6px 8px; }
+}
+@container (max-width: 260px) {
+  .schedule { width: 100%; grid-column: 1 / -1; }
+  .reviewDue { grid-column: 1 / -1; }
+}
 @media (max-width: 960px) {
   .filters { grid-template-columns: minmax(106px, 1fr) minmax(0, 2fr); gap: 8px; }
   .filters > div { grid-column: 1 / -1; }

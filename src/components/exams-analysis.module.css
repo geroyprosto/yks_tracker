@@ -17,6 +17,7 @@
 }
 
 .tabs button {
+  min-width: 0;
   min-height: 36px;
   padding: 7px 15px;
   border: 0;
@@ -25,6 +26,7 @@
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
+  text-wrap: balance;
 }
 
 .tabs button[aria-selected=true] {
@@ -36,6 +38,26 @@
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }
+
+.reviewLink { margin-top: 12px; text-align: left; }
+.archiveLink {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  color: var(--primary);
+  background: none;
+  text-align: left;
+}
+.archiveLink svg { flex-shrink: 0; }
+.archiveLink:hover strong, .archiveLink[aria-current=true] strong {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.archiveLink:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .panel { min-width: 0; }
 .panel[hidden] { display: none; }

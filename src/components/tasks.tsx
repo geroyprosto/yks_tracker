@@ -146,7 +146,8 @@ export function Tasks({state,command,busy,requestNew,onNewHandled,initialTaskId}
  {deleting&&<Modal title="Görevi sil" onClose={()=>setDeleting(null)}><p className="task-delete-confirm"><strong>{deleting.title}</strong> görevi planından silinecek. Kaydedilmiş çalışma süreleri korunacak.</p><div className="form-actions"><button type="button" className="button secondary" onClick={()=>setDeleting(null)}>Vazgeç</button><button type="button" className="button primary" disabled={busy} onClick={async()=>{if(await command('task.delete',{id:deleting.id,expected_revision:deleting.revision}))setDeleting(null)}}><Trash2 size={16}/>Görevi sil</button></div></Modal>}
  </>;
 }
-export function ReviewTaskDialog({state, topic, command, onClose, busy}: {
+export function ReviewTaskDialog({state, topic, command, onClose, busy, initialDate, initialMinutes}: {
+ initialDate?:string; initialMinutes?:number;
  state:AppState; topic:Topic; command:CommandFn; onClose:()=>void; busy:boolean;
 }){
  const today=localDate(new Date(), state.settings?.timezone);
@@ -155,10 +156,10 @@ export function ReviewTaskDialog({state, topic, command, onClose, busy}: {
  const initial:TaskInput={
    title:('Tekrar · ' + topic.name).slice(0,240).replace(/[\uD800-\uDBFF]$/,''), topic_id:topic.id, course_id:course?.id??null,
    exam:topic.exam, subject:topic.subject, study_type:'Tekrar', priority:'normal', difficulty:'medium',
-   planned_minutes:40, notes:'', steps:[],
+   planned_minutes:initialMinutes??40, notes:'', steps:[],
  };
  return <Modal title="Tekrar planla" onClose={onClose}>
-   <TaskForm state={state} task={null} date={today} today={today} initial={initial} linkedTopic={topic} busy={busy}
+   <TaskForm state={state} task={null} date={initialDate??today} today={today} initial={initial} linkedTopic={topic} busy={busy}
      onClose={onClose} onSave={async (input,plan_date)=>{
        if(await command('task.create',{...input,plan_date}))onClose();
      }}/>

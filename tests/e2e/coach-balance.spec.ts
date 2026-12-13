@@ -7,11 +7,11 @@ const stamp = today + 'T09:00:00Z';
 const taskId = '11111111-1111-4111-8111-111111111111';
 const title = 'Fonksiyon alıştırmaları';
 
-async function openBalance(page:Page,mobile:boolean) {
+async function openBalance(page:Page,mobile:boolean,originalTitle=title) {
   await page.setViewportSize(mobile ? {width:360,height:800} : {width:1366,height:900});
   await page.clock.setFixedTime(new Date(stamp));
   const task:Task = {
-    id:taskId,title,plan_date:today,exam:'TYT',subject:'Matematik',topic_id:null,resource:'',completion_criteria:'',
+    id:taskId,title:originalTitle,plan_date:today,exam:'TYT',subject:'Matematik',topic_id:null,resource:'',completion_criteria:'',
     planned_minutes:60,difficulty:'medium',progress:0.5,weight_override:null,priority:'low',position:1,notes:'Görev notu',
     study_type:'Soru çözümü',revision:4,created_at:stamp,updated_at:stamp,
     steps:[{id:'a',title:'İlk test',completed:true},{id:'b',title:'İkinci test',completed:false}],
@@ -48,11 +48,15 @@ async function openBalance(page:Page,mobile:boolean) {
   await page.getByRole('button',{name:'7 günlük plan',exact:true}).click();
   const panel = page.getByRole('region',{name:'7 günlük görev dengesi'});
   await expect(panel.getByRole('group',{name:'Günlük görev yükü'}).getByRole('button')).toHaveCount(7);
-  await expect(panel.getByText(/Hedefe kalan 30 dk/)).toBeVisible();
+  const day = panel.locator('summary').filter({hasText:'2 açık görev'});
+  await expect(day).toBeVisible();
+  await expect(day).toContainText('Hedefe kalan 30 dk');
+  await expect(day).toContainText('30 dk fazla');
   const inspect = panel.getByRole('button',{name:'Taşımayı incele'});
   await inspect.click();
   const dialog = page.getByRole('dialog',{name:'Görevi başka güne taşı'});
-  await expect(dialog.getByText(title,{exact:true})).toBeVisible();
+  await expect(dialog.getByText(originalTitle,{exact:true})).toBeVisible();
+  await expect(dialog.getByText(/planı süre hedefini 30 dk aşıyor/)).toBeVisible();
   await expect(dialog.getByText('1 sa → 30 dk',{exact:true})).toBeVisible();
   await expect(dialog.getByText('30 dk → 1 sa',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'Vazgeç'}).click();
@@ -60,6 +64,27 @@ async function openBalance(page:Page,mobile:boolean) {
   expect(writes).toEqual([]);
   return {panel,dialog,inspect,writes,state};
 }
+
+test('the day and move rows show a matching duration once and keep the original title for review',async ({page})=>{
+  const original = title + ' • 30 dk';
+  const {panel,writes,state} = await openBalance(page,true,original);
+  const move = panel.getByRole('article');
+  await expect(move.getByRole('button',{name:title,exact:true})).toBeVisible();
+  await expect(move.getByText('30 dk',{exact:true})).toBeVisible();
+  await expect(move).not.toContainText('planı süre hedefini');
+  const day = panel.locator('summary').filter({hasText:'2 açık görev'});
+  await day.press('Enter');
+  const task = panel.locator('details').getByRole('button',{name:/Fonksiyon alıştırmaları/});
+  await expect(task).toBeVisible();
+  await expect(task).toHaveAccessibleName(title + ' 30 dk');
+  const help = panel.getByText('Süreler nasıl hesaplanıyor?');
+  const note = panel.getByText(/Süreler açık adımlara/);
+  await expect(note).toBeHidden();
+  await help.press('Space');
+  await expect(note).toBeVisible();
+  expect(state.tasks[0].title).toBe(original);
+  expect(writes).toEqual([]);
+});
 
 test('coach previews the changed days and sends one revision-checked move only after approval',async ({page})=>{
   const {panel,dialog,inspect,writes,state} = await openBalance(page,false);

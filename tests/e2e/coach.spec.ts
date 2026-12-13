@@ -307,6 +307,36 @@ test('mobile preferences are opt-in, scoped by account and removable, while the 
   expect(requests).toHaveLength(0);
 });
 
+test('coach quick questions show one accessible answer and keep the weekly action visible on small screens',async({page})=>{
+  const state=fixture();
+  state.manual_study_entries=[{id:'m',study_date:today,duration_seconds:42,subject:'Matematik',created_at:now}];
+  state.practice_entries=[{id:'p',practice_date:today,subject:null,exam:null,question_count:123,test_count:2,
+    revision:1,created_at:now,updated_at:now}];
+  const requests=await open(page,state);
+  await page.getByRole('button',{name:'Koça sor',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Koça sor'});
+  const weekly=panel.getByRole('button',{name:'Bu hafta nasıl ilerledim?'});
+  const reply=panel.getByRole('status');
+  await weekly.press('Enter');
+  await expect(weekly).toHaveAttribute('aria-pressed','true');
+  await expect(reply.getByRole('heading')).toHaveText('Son 7 gün');
+  await expect(reply.locator('dd')).toHaveText(['42 sn','1','123','2']);
+  await expect(reply).not.toContainText('Soru ve test kayıtların var');
+  await page.getByRole('button',{name:'Büyük yazı'}).click();
+  await page.setViewportSize({width:320,height:760});
+  await panel.getByRole('button',{name:'20 dakikam var'}).click();
+  await expect(weekly).toHaveAttribute('aria-pressed','false');
+  await expect(reply.locator('dl')).toHaveCount(0);
+  await expect(reply.getByRole('button',{name:'20 dakikalık planı uygula'})).toBeInViewport();
+  await weekly.click();
+  const link=reply.getByRole('button',{name:'Haftamı incele'});
+  await expect(link).toBeInViewport();
+  expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await link.click();
+  await expect(page.getByRole('button',{name:'Haftalık özet',exact:true})).toHaveAttribute('aria-pressed','true');
+  expect(requests).toHaveLength(0);
+});
+
 test('local questions adapt the schedule and only the selected focus is submitted on explicit AI request',async({page})=>{
   const requests=await open(page,fixture());
   const ask=page.getByRole('button',{name:'Koça sor',exact:true});

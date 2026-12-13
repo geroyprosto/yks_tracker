@@ -46,7 +46,10 @@ function summarize(days: Day[]) {
 function nextWeekFeedback(current: ReturnType<typeof summarize>, upcoming: Day[], timer: boolean) {
   const available = upcoming.filter(day => day.mark !== 'rest' && day.targetMinutes !== 0);
   if (!available.length) {
-    return 'Önündeki yedi günün hepsi dinlenme günü veya süre hedefi sıfır. Bu planı koruyacaksan dönüşte başlayacağın konuyu şimdiden seçebilirsin.';
+    return {
+      feedback:'Önündeki yedi günün hepsi dinlenme günü veya süre hedefi sıfır. Bu planı koruyacaksan dönüşte başlayacağın konuyu şimdiden seçebilirsin.',
+      nextStep:'Çalışmaya döndüğünde ilk ele alacağın konuyu seçebilirsin.',
+    };
   }
   // Give a concrete adjustment only when the saved plan itself exceeds a known target.
   const over = available.find(day => day.targetMinutes !== null && day.plannedMinutes > day.targetMinutes);
@@ -54,9 +57,12 @@ function nextWeekFeedback(current: ReturnType<typeof summarize>, upcoming: Day[]
     const excess = over.plannedMinutes - over.targetMinutes!;
     const other = available.find(day => day.date > over.date && day.targetMinutes !== null &&
       day.targetMinutes - day.plannedMinutes >= excess);
-    return dateLabel(over.date) + ' günü için planın süre hedefini ' + duration(excess * 60) + ' aşıyor. ' +
-      (other ? 'İşin bir kısmını ' + dateLabel(other.date) + ' gününe ayırabilirsin.'
-        : 'O gün için en önemli işi seçip kalanları daha küçük parçalara ayırmayı dene.');
+    const warning = dateLabel(over.date) + ' günü için planın süre hedefini ' + duration(excess * 60) + ' aşıyor. ';
+    const move = other && 'İşin bir kısmını ' + dateLabel(other.date) + ' gününe ayırabilirsin.';
+    return {
+      feedback:warning + (move ?? 'O gün için en önemli işi seçip kalanları daha küçük parçalara ayırmayı dene.'),
+      nextStep:warning + (move ?? 'Önce en önemli görevi seç.'),
+    };
   }
   const first = available[0];
   const label = dateLabel(first.date);
@@ -66,31 +72,44 @@ function nextWeekFeedback(current: ReturnType<typeof summarize>, upcoming: Day[]
       ? 'Soru ve test kayıtların var. '
       : current.completedTasks ? 'Planındaki görevlerden ' + current.completedTasks + ' tanesini tamamladın. ' : '';
     const record = timer ? 'İlk iki çalışmanda net süreyi kaydet.' : 'İlk iki çalışmanın sonunda neyi bitirdiğini kontrol et.';
-    return evidence + label + ' günü tek bir konu seçip nerede duracağını baştan belirle. ' + record;
+    return {
+      feedback:evidence + label + ' günü tek bir konu seçip nerede duracağını baştan belirle. ' + record,
+      nextStep:label + ' günü tek bir konu seç' + (timer ? ' ve çalışırken süre tut.' : '. Bitirince öğrendiklerini özetle.'),
+    };
   }
   const peak = active[0];
   const peakShare = peak.seconds / active.reduce((sum,d)=>sum+d.seconds,0);
   const later = available.find(day => day.date >= shift(first.date, 2));
   if (peakShare >= 0.6 && later) {
-    return 'Tam günlerde kaydettiğin sürenin yarısından fazlası ' + dateLabel(peak.date) +
-      ' gününe ait. Sıradaki konuya ' + label +
-      ' günü başlayıp ' + dateLabel(later.date) + ' günü tekrar edebilirsin.';
+    const nextStep = 'Sıradaki konuya ' + label + ' günü başlayıp ' + dateLabel(later.date) + ' günü tekrar edebilirsin.';
+    return {feedback:'Tam günlerde kaydettiğin sürenin yarısından fazlası ' + dateLabel(peak.date) + ' gününe ait. ' + nextStep, nextStep};
   }
   if (current.targetDays >= 3 && current.metDays * 2 < current.targetDays) {
     const median = Math.floor(active[Math.floor(active.length / 2)].seconds / 60);
     const block = Math.min(30, median, first.targetMinutes ?? Infinity);
     if (block >= 5) {
-      return 'Hedefi ve süre kaydı olan ' + current.targetDays + ' tam günün ' + current.metDays +
-        ' tanesinde hedefine ulaştın. ' + label + ' günü ' + block + ' dakikalık bir bölümle başla. Ardından kalan işi yeniden değerlendir.';
+      const nextStep = label + ' günü ' + block + ' dakikalık bir bölümle başla.';
+      return {
+        feedback:'Hedefi ve süre kaydı olan ' + current.targetDays + ' tam günün ' + current.metDays +
+          ' tanesinde hedefine ulaştın. ' + nextStep + ' Ardından kalan işi yeniden değerlendir.',
+        nextStep,
+      };
     }
   }
   if (current.exams) {
-    return 'Son yedi günde ' + current.exams + ' sınav kaydın var. ' + label +
-      ' günü son sınavdaki en zorlayıcı soru tipini seç. Çözümünü kapatıp kendi adımlarınla yeniden dene.';
+    return {
+      feedback:'Son yedi günde ' + current.exams + ' sınav kaydın var. ' + label +
+        ' günü son sınavdaki en zorlayıcı soru tipini seç. Çözümünü kapatıp kendi adımlarınla yeniden dene.',
+      nextStep:label + ' günü son sınavda zorlandığın bir soruyu çözümüne bakmadan tekrar çöz.',
+    };
   }
-  return active.length + ' tam günde süre kaydın var. ' + label + ' günü önceki çalışmandan hatırladıklarını yaz.' +
-    (later ? ' ' + dateLabel(later.date) + ' günü eksik kalan noktaları yeniden kontrol et.'
-      : ' Sonra kaynağınla karşılaştırıp eksik kalan noktaları işaretle.');
+  const nextStep = label + ' günü önceki çalışmandan hatırladıklarını yaz.';
+  return {
+    feedback:active.length + ' tam günde süre kaydın var. ' + nextStep +
+      (later ? ' ' + dateLabel(later.date) + ' günü eksik kalan noktaları yeniden kontrol et.'
+        : ' Sonra kaynağınla karşılaştırıp eksik kalan noktaları işaretle.'),
+    nextStep,
+  };
 }
 
 /** Calendar days, not 24-hour slices. Never infer study duration from plans, exam results or questions. */
@@ -159,7 +178,7 @@ export function coachWeek(state: AppState, today: string, now: number) {
     ...current, previous, previousSeconds:previous.seconds, timezone,
     enabled:{practice, statistics, tasks, results, yks},
     matchedDays:matched.length, matchedDelta:matched.length >= 2 ? matched.reduce((a,b)=>a+b,0) : null,
-    feedback:nextWeekFeedback(current, days.slice(14), modules?.timer !== false),
+    ...nextWeekFeedback(current, days.slice(14), modules?.timer !== false),
   };
 }
 

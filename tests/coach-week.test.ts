@@ -99,6 +99,23 @@ test('no history remains unknown, explicit zero is observed and question-only re
   assert.equal(report.tests,3);
   assert.equal(report.seconds,0);
   assert.match(report.feedback,/Soru ve test/);
+  assert.match(report.nextStep,/4 Ocak.*süre tut/);
+  assert.doesNotMatch(report.nextStep,/Soru ve test|kaydın var/);
+});
+
+test('short advice keeps the suggested dates or duration without repeating the weekly evidence',()=>{
+  const state=fixture();
+  state.manual_study_entries=[manual('2026-12-28',1800),manual('2026-12-29',600)];
+  const peak=coachWeek(state,today,now);
+  assert.match(peak.feedback,/yarısından fazlası/);
+  assert.match(peak.nextStep,/4 Ocak.*6 Ocak/);
+  assert.doesNotMatch(peak.nextStep,/yarısından fazlası/);
+
+  state.manual_study_entries=[manual('2026-12-28',900),manual('2026-12-29',900),manual('2026-12-30',600)];
+  const reduced=coachWeek(state,today,now);
+  assert.match(reduced.feedback,/kalan işi/);
+  assert.match(reduced.nextStep,/4 Ocak.*15 dakikalık/);
+  assert.doesNotMatch(reduced.nextStep,/hedefine ulaştın|kalan işi/);
 });
 
 test('feedback uses next week workload, avoids rest and zero-target days and preserves private content',()=>{
@@ -114,6 +131,8 @@ test('feedback uses next week workload, avoids rest and zero-target days and pre
   assert.match(report.feedback,/4 Ocak/);
   assert.match(report.feedback,/7 Ocak/);
   assert.doesNotMatch(report.feedback,/5 Ocak|6 Ocak/);
+  assert.match(report.nextStep,/4 Ocak.*(?:60 dk|1 sa).*7 Ocak/);
+  assert.doesNotMatch(report.nextStep,/5 Ocak|6 Ocak/);
   assert.doesNotMatch(JSON.stringify(report),/private-/);
   assert.deepEqual(state,before);
 });
@@ -131,6 +150,7 @@ test('hidden modules and non-YKS profiles produce no YKS prompts, timer instruct
   assert.equal(report.questions,0);
   assert.equal(report.completedTasks,0);
   assert.doesNotMatch(report.feedback,/süreyi kaydet|soru|aşıyor/i);
+  assert.doesNotMatch(report.nextStep,/süre|soru|aşıyor/i);
 });
 
 test('sample charts do not become coaching evidence, and disabled study days remain free',()=>{
@@ -142,6 +162,8 @@ test('sample charts do not become coaching evidence, and disabled study days rem
   assert.equal(report.completedTasks,0);
   assert.equal(report.exams,0);
   assert.match(report.feedback,/dinlenme günü/);
+  assert.match(report.nextStep,/döndüğünde/);
+  assert.doesNotMatch(report.nextStep,/Ocak/);
 });
 
 test('school results remain in their own term and completed future tasks do not trigger overload advice',()=>{

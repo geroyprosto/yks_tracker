@@ -1,9 +1,8 @@
 'use client';
 
 import {useMemo, useRef, useState} from 'react';
-import {ArrowRight, ArrowUpRight, BookOpenCheck, CalendarDays, CalendarPlus, ChartNoAxesColumn,
-  CheckCircle2, ChevronRight, Compass, Coffee, GraduationCap, Layers3, ListChecks, MessageCircle,
-  Send, ShieldCheck, Sparkles, Timer, X} from 'lucide-react';
+import {ArrowUpRight, BookOpenCheck, CalendarDays, CalendarPlus, ChartNoAxesColumn,
+  CheckCircle2, ChevronRight, Compass, MessageCircle, Sparkles, X} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
 import {formatDay, type CommandFn} from '@/lib/ui';
 import {answerCoach} from '@/lib/coach-answers';
@@ -13,7 +12,7 @@ import {blockFields, blockTask, coachPlan, completedToday, defaults, focusCourse
   type CheckIn, type CoachBlock, type Preferences} from '@/lib/coach-plan';
 import {coachWeek} from '@/lib/coach-week';
 import {useCoachMedicine} from './use-coach-medicine';
-import {CoachOrbit} from './coach-orbit';
+import {CoachAsk} from './coach-ask';
 import {CoachDaily} from './coach-daily';
 import {CoachBalance} from './coach-balance';
 import {CoachEvidence} from './coach-evidence';
@@ -134,14 +133,6 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
   };
   const duplicate=draft&&blockTask(state,draft.block,today);
   const alreadyDone=draft&&completedToday(state,draft.block,today);
-  const reply=useRef<HTMLDivElement>(null);
-  const ask=(text:string)=>{
-    setAsked(text.trim());setQuestion('');
-    requestAnimationFrame(()=>reply.current?.scrollIntoView({block:'nearest'}));
-  };
-  const questions=[{label:'Bugün ne çalışayım?',icon:ListChecks},{label:'20 dakikam var',icon:Timer},{label:'Yorgunum, nasıl başlayayım?',icon:Coffee},
-    ...(canPlan?[{label:'Yetişmeyen görevlerim var',icon:Layers3}]:[]),...(allowExam?[{label:'Denemelerim nasıl?',icon:GraduationCap}]:[]),
-    {label:'Bu hafta nasıl ilerledim?',icon:ChartNoAxesColumn}];
   const focus=view==='report'?'progress':answer?.focus??'priorities';
   return <div className={styles.workspace} data-large={largeType} ref={workspace} tabIndex={-1}>
     <header className={styles.header}>
@@ -205,36 +196,9 @@ export function Coach({state,today,owner,check,saveCheck,command,busy,openTimer,
       </section>
     </>}
     {view==='report'&&<CoachWeek report={week} onDay={week.enabled.statistics?onDay:undefined}/>}
-    {view==='ask'&&<section className={styles.ask} aria-label="Koça sor">
-      <div className={styles.scene}>
-        <div className={styles.kicker}><MessageCircle size={20}/>Koça sor</div>
-        <h2>Bugün neye ihtiyacın var?</h2>
-        <p>Vaktini, çalışmak istediğin dersi ya da nasıl hissettiğini yaz.</p>
-        <CoachOrbit/>
-      </div>
-      <div className={styles.conversation}>
-        <form onSubmit={event=>{event.preventDefault();if(question.trim())ask(question);}}>
-          <input aria-label="Koçuna sor" type="text" autoComplete="off" maxLength={240} required value={question}
-            onChange={e=>setQuestion(e.target.value)} placeholder="40 dakikam var…"/>
-          <button type="submit" className={styles.primary} disabled={!question.trim()} aria-label="Yanıtla"><Send size={18}/></button>
-        </form>
-        <div role="status" ref={reply} className={styles.response}>{answer&&<>
-          <div className={styles.question}>{asked}</div>
-          <div className={styles.reply}>
-            <span className={styles.emblem}><Compass size={20}/></span>
-            <div><strong>Koçum</strong><p>{answer.message}</p>
-              {answer.change?<button className={styles.primary} onClick={()=>apply(answer.change!,answer.change!.minutes,undefined,plan.course?.id)}>{answer.change.minutes} dakikalık planı uygula<ArrowRight size={16}/></button>:
-                <button className={styles.secondary} onClick={()=>changeView(answer.view)}>{({daily:'Planıma dön',report:'Haftamı incele',priorities:'Önceliklerime bak',schedule:'7 günlük planı incele'})[answer.view]}
-                  <ArrowRight size={15}/></button>}
-            </div>
-          </div>
-        </>}</div>
-        <h3>{answer?'Başka bir soru seç':'Sık sorulanlar'}</h3>
-        <div className={styles.prompts}>{questions.map(({label,icon:Icon})=><button key={label} type="button" aria-pressed={asked===label}
-          onClick={()=>ask(label)}><Icon size={22}/><span>{label}</span><ArrowUpRight size={15}/></button>)}</div>
-        <p className={styles.privacy}><ShieldCheck size={16}/>Hızlı yanıtlar bu cihazda hazırlanır. Yazdıkların kaydedilmez ve yapay zekâya gönderilmez.</p>
-      </div>
-    </section>}
+    {view==='ask'&&<CoachAsk canPlan={canPlan} allowExam={allowExam} question={question} onQuestion={setQuestion}
+      asked={asked} onAsk={setAsked} answer={answer} onView={changeView}
+      onApply={change=>apply(change,change.minutes,undefined,plan.course?.id)}/>}
     {(view==='report'||view==='ask')&&<section className={styles.ai}>
       <span><Sparkles size={23}/></span><div><h2>Yapay zekâ raporu</h2>
         <p>{coachFocusLabels[focus]}</p>

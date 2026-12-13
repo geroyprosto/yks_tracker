@@ -52,3 +52,32 @@ test('answers respect selected exam, workload evidence, available totals and lac
   assert.equal(answerCoach('15 dk çalışayım',{...plan,rest:true},week,signals,0).change,undefined);
   assert.match(answerCoach('sınava kaç gün kaldı',{...plan,daysLeft:20},week,signals,0).message,/20 gün/);
 });
+
+test('weekly replies separate time from practice, including very short sessions and missing time',()=>{
+  const query='Bu hafta nasıl ilerledim?';
+  const practiced={...week,questions:123,tests:2,practiceEntries:1};
+  const totals=[{label:'Soru',value:'123'},{label:'Test',value:'2'}];
+  const reply=answerCoach(query,plan,practiced,[],0);
+  assert.match(reply.message,/henüz süre kaydın yok/);
+  assert.deepEqual(reply.metrics,totals);
+  const zero=answerCoach(query,plan,{...practiced,zeroDays:1},[],0);
+  assert.deepEqual(zero.metrics,[{label:'Net süre',value:'0 dk'},...totals]);
+  assert.doesNotMatch(zero.message,/kaydın yok/);
+  const active={...practiced,activeDays:1,seconds:42};
+  const short=answerCoach(query,plan,active,[],0);
+  assert.deepEqual(short.metrics,[{label:'Net süre',value:'42 sn'},{label:'Aktif gün',value:'1'},...totals]);
+  assert.equal(short.advice,week.nextStep);
+  const disabled={...active,enabled:{...week.enabled,practice:false}};
+  assert.deepEqual(answerCoach(query,plan,disabled,[],0).metrics,short.metrics?.slice(0,2));
+  assert.match(answerCoach('Bugün ne kadar çalıştım?',{...plan,done:42},week,[],0).message,/42 sn/);
+});
+
+test('the suggested session and exam answer distinguish evidence from the next action',()=>{
+  const result=ask('Denemelerim nasıl?');
+  assert.equal(result.message,signals[0].label);
+  assert.equal(result.detail,signals[0].evidence);
+  assert.equal(result.advice,signals[0].advice);
+  assert.equal(ask('Bugün ne çalışayım?').advice,plan.blocks[0].steps[0]);
+  assert.equal(ask('Görevlerim yetişmiyor').focus,'workload');
+  assert.equal(ask('Yorgunum, ne yapayım?').change?.rhythm,'light');
+});

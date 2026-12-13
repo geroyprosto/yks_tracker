@@ -99,6 +99,11 @@
 @container feature (max-width:330px) {
   .system {left:84%;width:51cqw}
 }
+@container ask (max-width:570px) {
+  .system {left:78%;top:clamp(67px,18cqw,76px);width:min(49cqw,210px)}
+  .motion {top:8px;right:8px;width:32px;height:32px}
+  .stars {mask-size:385px auto}
+}
 :global([data-simple=true]) .sky {display:none}
 @media (forced-colors:active) {
   .sky,.motion {display:none}

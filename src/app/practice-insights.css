@@ -59,28 +59,6 @@
 .insight-card.distribution-card .distribution-legend b { color: #fff; font-size: 10px; }
 .insight-card.distribution-card .distribution-empty h3 { color: #fff; font-size: 12px; }
 .insight-card.distribution-card .distribution-empty p { color: #e0dce5; font-size: 10px; }
-.practice-overview-card .card-head { margin-bottom: 11px; }
-.practice-overview-add { flex-shrink: 0; }
-.practice-preview-badge { align-self: flex-start; color: var(--primary); border: 1px solid #ffffff30; background: #ffffff10; border-radius: 6px; padding: 2px 7px; font-size: 9px; margin-bottom: 7px; }
-.practice-overview-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.practice-overview-totals > div { display: flex; align-items: baseline; gap: 7px; padding: 9px 11px; border: 1px solid #ffffff25; border-radius: 10px; background: #ffffff0b; }
-.practice-overview-totals strong { color: #fff; font-size: 24px; line-height: 1.15; letter-spacing: -.7px; font-variant-numeric: tabular-nums; }
-.practice-overview-totals span { color: #e6e0e8; font-size: 10px; }
-.practice-overview-subjects { display: grid; gap: 9px; margin: 15px 0 12px; }
-.practice-overview-subject > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; min-width: 0; font-size: 10px; }
-.practice-overview-subject > div:first-child span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #f8f6f9; }
-.practice-overview-subject strong { color: #fff; flex-shrink: 0; font-size: 9px; font-weight: 600; }
-.practice-overview-bars { display: grid; gap: 4px; margin-top: 5px; }
-.practice-overview-bar { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 7px; }
-.practice-overview-bar small { color: #e7e1ea; font-size: 8px; }
-.practice-overview-track { height: 5px; border-radius: 6px; background: #ffffff20; overflow: hidden; }
-.practice-overview-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--feature-mid), var(--feature-glow)); box-shadow: 0 0 8px color-mix(in srgb, var(--feature-glow) 50%, transparent); }
-.practice-overview-test .practice-overview-track > span { background: var(--ring-2); box-shadow: none; }
-.practice-overview-more { color: #e7e1ea; font-size: 9px; }
-.practice-overview-empty { padding: 20px 10px; color: #e7e1ea; font-size: 11px; line-height: 1.6; }
-.practice-overview-link { width: 100%; min-height: 37px; margin-top: auto; border: 1px solid #ffffff3a; border-radius: 8px; background: #ffffff12; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 10px; font-weight: 600; }
-.practice-overview-link:hover { border-color: var(--primary); background: #ffffff20; }
-.practice-overview-link:focus-visible { outline-color: var(--primary); }
 :root[data-simple=true] .insight-card { box-shadow: none; background: var(--feature-end); }
 :root[data-simple=true] .insight-card::after { display: none; }
 @media (max-width: 430px) {
@@ -210,8 +188,6 @@
   .practice-analysis .card { padding: 18px; }
 }
 @media (max-width: 440px) {
-  .practice-overview-card .card-head { align-items: flex-start; }
-  .practice-overview-add { padding-inline: 8px; }
   .practice-form { gap: 12px; }
 }
 @media (max-width: 380px) {

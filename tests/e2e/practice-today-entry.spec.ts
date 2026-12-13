@@ -89,6 +89,8 @@ test('Today card accepts questions only, tests only, or both without a lesson', 
   expect(sent[2]).toMatchObject({ type: 'practice.create', payload: { question_count: 6, test_count: 1 } });
   expect(sent[2].payload.course_id ?? null).toBeNull();
   await expect(card.locator('.practice-overview-totals')).toHaveAttribute('aria-label', 'Bugün 30 soru ve 3 test');
+  await expect(card.getByText('Bugün · Ders seçilmedi')).toBeVisible();
+  await expect(card.getByRole('list')).toHaveCount(0);
 });
 
 test('a test-only record has visible test share bars and counts as an unassigned group', async ({ page }) => {
@@ -151,6 +153,10 @@ test('TYT, AYT and school lessons with the same name stay distinct in practice a
     expect(sent.at(-1)).toMatchObject({ type: 'practice.create', payload: { course_id: courseId, question_count: Number(questions), test_count: 0 } });
   }
   await expect(card.locator('.practice-overview-totals')).toHaveAttribute('aria-label', 'Bugün 36 soru ve 0 test');
+  const groups = card.getByRole('list',{name:'Bugün derslere göre çözümler'});
+  await expect(groups.getByRole('listitem')).toHaveCount(3);
+  await expect(groups.getByText('TYT · Matematik',{exact:true})).toBeVisible();
+  await expect(groups.getByText('AYT · Matematik',{exact:true})).toBeVisible();
   await card.getByRole('button', { name: 'Gün · hafta · ay analizi' }).click();
   await expect(page.locator('.practice-subject-row')).toHaveCount(3);
   await expect(page.locator('.practice-subject-row')).toContainText(['Matematik', 'Matematik', 'Matematik']);

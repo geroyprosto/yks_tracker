@@ -199,26 +199,6 @@ input, select, textarea { font-size: 16px; }
 .current .rhythm-day small { color: var(--primary); }
 .rhythm-scroll-hint { display: none; color: var(--muted); font-size: 13px; margin-top: 12px; }
 .today-rhythm-card .footnote { font-size: 14px; line-height: 1.7; padding-top: 14px; }
-.today-practice-card > .card { min-height: 0; }
-.today-practice-card .insight-card {
-  --foreground: inherit; --muted: inherit; --primary: inherit; --border: inherit;
-  --surface: inherit; --surface-raised: inherit;
-  color: var(--foreground); background: var(--surface); border-color: var(--panel-edge); box-shadow: var(--shadow);
-}
-.today-practice-card .insight-card::after { display: none; }
-.today-practice-card .card-head h2, .today-practice-card .practice-overview-totals strong,
-.today-practice-card .practice-overview-subject > div:first-child span,
-.today-practice-card .practice-overview-subject strong { color: var(--foreground); }
-.today-practice-card .practice-overview-totals > div { padding: 7px 0; border: 0; background: transparent; }
-.today-practice-card .practice-overview-totals span, .today-practice-card .practice-overview-more,
-.today-practice-card .practice-overview-empty { color: var(--muted); font-size: 14px; }
-.today-practice-card .practice-overview-subject > div:first-child { font-size: 14px; flex-wrap: wrap; }
-.today-practice-card .practice-overview-subject strong { font-size: 13px; }
-.today-practice-card .practice-overview-track { background: var(--surface-raised); }
-.today-practice-card .practice-overview-track > span { background: var(--primary); box-shadow: none; }
-.today-practice-card .practice-overview-test .practice-overview-track > span { background: var(--ring-2); }
-.today-practice-card .practice-overview-bar small { color: var(--muted); font-size: 13px; }
-.today-practice-card .practice-overview-link { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding-top: 12px; color: var(--primary); font-size: 14px; justify-content: flex-start; }
 .today-primary-grid .calendar-program-card {
   --foreground: inherit; --muted: inherit; --primary: inherit; --border: inherit;
   min-height: 0; padding: 23px; color: var(--foreground); background: var(--surface);
@@ -258,9 +238,8 @@ input, select, textarea { font-size: 16px; }
   .overview-grid .focus-card.gradient-card { min-height: 0; }
   .overview-grid .focus-card-actions { max-width: 360px; }
   .page-heading > .button { align-self: flex-start; }
-  .today-primary-grid .calendar-program-card, .today-primary-grid .yks-countdown-card { padding: 20px; }
+  .today-primary-grid .calendar-program-card { padding: 20px; }
   .today-rhythm-card .week-chart { gap: 6px; padding-inline: 0; }
-  .today-primary-grid .countdown-value { font-size: 27px; }
 }
 
 @media (max-width: 540px) {

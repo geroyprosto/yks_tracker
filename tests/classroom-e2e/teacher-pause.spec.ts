@@ -60,7 +60,7 @@ test('student study and friends pages send no classroom background traffic durin
   await page.goto('/');
   const nav = page.getByRole('navigation', {name: 'Ana gezinme', exact: true});
   await expect(nav).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Sayacı başlat', exact: true}).first()).toBeEnabled();
+  await expect(page.getByRole('button', {name: 'Sayaç — çalışma sayacını aç', exact: true}).first()).toBeEnabled();
   await backgroundAndReturn(page);
   await nav.getByRole('button', {name: 'Görevlerim', exact: true}).click();
   await expect(page.locator('main#main')).toHaveAttribute('data-page', 'tasks');

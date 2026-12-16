@@ -78,7 +78,7 @@ test('empty focus card keeps an accessible timer in the wider desktop layout', a
     await expect(focus).not.toContainText(text);
   }
   await expect(focus.getByRole('timer')).toHaveAttribute('aria-label', /00:00.*Başlamaya hazır/);
-  await expect(focus.getByRole('button', {name: 'Sayacı başlat'})).toBeVisible();
+  await expect(focus.getByRole('button', {name: 'Sayaç — çalışma sayacını aç'})).toBeVisible();
 
   const focusBox = await focus.boundingBox();
   expect(focusBox?.width).toBeGreaterThanOrEqual(360);
@@ -90,25 +90,24 @@ test('empty focus card keeps an accessible timer in the wider desktop layout', a
   }
 });
 
-test('timer controls stay aligned and the start button opens setup from the keyboard', async ({page}) => {
+test('the timer ends just below its controls and the calendar follows it on desktop', async ({page}) => {
   const writes = await openHome(page);
   const card = page.locator('.focus-card');
-  const start = card.getByRole('button', {name: 'Sayacı başlat', exact: true});
-  const expand = card.getByRole('button', {name: 'Sayacı büyüt', exact: true});
-  for (const width of [1440, 768, 320]) {
+  const start = card.getByRole('button', {name: 'Sayaç — çalışma sayacını aç', exact: true});
+  await expect(start).toHaveText('Sayaç');
+  await expect(card.getByRole('button', {name: 'Sayacı büyüt'})).toHaveText('Büyüt');
+  for (const width of [1440, 1152, 390, 320]) {
     await page.setViewportSize({width, height: 900});
-    const dial = await card.getByRole('timer').boundingBox();
-    const primary = await start.boundingBox();
-    const secondary = await expand.boundingBox();
-    if (!dial || !primary || !secondary) throw new Error('Missing timer controls');
-    expect(primary.height).toBeGreaterThanOrEqual(44);
-    expect(secondary.height).toBe(primary.height);
-    expect(secondary.y).toBe(primary.y);
-    expect(primary.x + primary.width).toBeLessThan(secondary.x);
-    if (width === 768) {
-      expect(primary.y + primary.height / 2).toBeCloseTo(dial.y + dial.height / 2, 0);
-    } else {
-      expect((primary.x + secondary.x + secondary.width) / 2).toBeCloseTo(dial.x + dial.width / 2, 0);
+    const timer = await card.boundingBox();
+    const button = await start.boundingBox();
+    if (!timer || !button) throw new Error('Missing timer or start control');
+    const spaceBelow = timer.y + timer.height - button.y - button.height;
+    expect(spaceBelow).toBeGreaterThanOrEqual(16);
+    expect(spaceBelow).toBeLessThanOrEqual(26);
+    if (width > 1150) {
+      const calendar = await page.locator('.calendar-program-card').boundingBox();
+      if (!calendar) throw new Error('Missing calendar');
+      expect(calendar.y - timer.y - timer.height).toBeCloseTo(20, 0);
     }
   }
   await start.press('Enter');

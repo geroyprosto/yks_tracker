@@ -43,7 +43,7 @@ test('university setup shares persistent courses with timer, tasks, batch scores
  const education=after.education!;
  const courses=education.courses.filter(course=>course.term_id===education.profile!.active_term_id);
  expect(courses.map(c=>c.name).sort()).toEqual(['Matematik','Bilişim','Yabancı Dil','İktisat'].sort());
- await page.getByRole('button',{name:'Sayacı başlat',exact:true}).click();
+ await page.getByRole('button',{name:'Sayaç — çalışma sayacını aç',exact:true}).click();
  const timer=page.getByRole('dialog',{name:'Çalışmaya başla'});
  await timer.getByRole('button',{name:'Ders Ders seç'}).click();
  await timer.getByRole('button',{name:'Matematik',exact:true}).click();

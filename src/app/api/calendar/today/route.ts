@@ -1,7 +1,6 @@
 import { errorResponse, json } from '@/lib/server/http';
-import { calendarUserId, getCalendarConnection, getGoogleConfiguration,
-  markCalendarSuccess } from '@/lib/server/google-calendar-store';
-import { listGoogleCalendars, listTodayEvents, refreshCalendarAccess } from '@/lib/server/google-calendar';
+import { calendarUserId, getGoogleConfiguration } from '@/lib/server/google-calendar-store';
+import { calendarToday } from '@/lib/server/calendar-today';
 import { localDate } from '@/lib/ui';
 import type { CalendarToday } from '@/lib/google-calendar';
 
@@ -13,14 +12,6 @@ export async function GET() {
     connected: false, date, timezone, events: [], refreshedAt: null,
   } satisfies CalendarToday);
   try {
-    const userId = await calendarUserId();
-    const connection = await getCalendarConnection(userId);
-    if (!connection) return json({ connected: false, date, timezone, events: [], refreshedAt: null } satisfies CalendarToday);
-    const token = await refreshCalendarAccess(connection);
-    const calendars = await listGoogleCalendars(token);
-    const events = await listTodayEvents(token, calendars, connection.selected_calendar_ids, date, timezone);
-    const refreshedAt = new Date().toISOString();
-    await markCalendarSuccess(userId);
-    return json({ connected: true, date, timezone, events, refreshedAt } satisfies CalendarToday);
+    return json(await calendarToday(await calendarUserId()));
   } catch (error) { return errorResponse(error); }
 }

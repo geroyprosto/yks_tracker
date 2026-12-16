@@ -53,6 +53,13 @@ export async function calendarUserId(): Promise<string> {
   return user.id;
 }
 
+export async function desktopCalendarOwner(hash: string): Promise<string | null> {
+  if (process.env.CLASSROOM_DEMO_ENABLED === 'true') return null;
+  const { data, error } = await calendarDb().rpc('yks_desktop_calendar_owner', { p_hash: hash });
+  if (error) throw new ApiError(503, 'CALENDAR_STORAGE_ERROR', 'Takvim bağlantısı okunamadı.');
+  return typeof data === 'string' && data.length > 0 ? data : null;
+}
+
 export function encryptRefreshToken(token: string, key: Buffer): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);

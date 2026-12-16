@@ -39,6 +39,12 @@ Alan adı değişince `APP_ORIGIN`, Supabase Site URL/redirect ayarları ve Goog
 - Bugün kartı açılışta, pencereye dönünce, beş dakikada bir ve elle yenilenir. Çevrimdışında son görünüm geçici olarak kalabilir; kalıcı takvim kopyası oluşturulmaz.
 - Bağlantıyı kesme Google iznini iptal etmeyi dener ve yerel şifreli kaydı siler. Google erişilemiyorsa yerel silme yine yapılır; kullanıcı Google hesabındaki uygulama izinlerini ayrıca kaldırabilir.
 
+## YKSİM Koç masaüstü
+
+Eşleştirilmiş bilgisayarda Bugün kartı, webde seçilen takvimleri ve İstanbul gün sınırını kullanır. `GET /api/calendar/desktop/today` yalnızca etkinlik başlığını, başlangıç ve bitişi, gün geçişlerini ve rengi döndürür. Google kimlik bilgileri, takvim kimlikleri ve bağlantıları bilgisayara gönderilmez. Masaüstü istemcisi takvim verisini çalışma kuyruğuna veya yedeklere eklemez.
+
+Erişim varsayılan olarak kapalıdır. Eşleştirme sırasında yalnızca izin verilen bilgisayar için, Windows kullanıcı korumasındaki cihaz anahtarıyla `yksim:desktop:calendar:today:v1` etiketinin HMAC-SHA256 değeri hesaplanır. Bu değerin küçük harfli hex gösterimi takvime özel taşıyıcı anahtardır. Sunucuda bu gösterimin SHA-256 özeti `private.time_devices.calendar_read_hash` alanına yazılır. Anahtarları günlüğe veya depoya yazma. İzin geri alınırken bu alanı temizlemek yeterlidir. Saat ve süre aktarım anahtarları takvimi okuyamaz. Cihaz eşleştirmesi, onay ve sahiplik her istekte denetlenir. Google bağlantısı kesilirse etkinlikler gösterilmez.
+
 ## Kod ve kabul
 
 [Calendar route'ları](../../src/app/api/calendar), [sunucu OAuth/okuma servisi](../../src/lib/server/google-calendar.ts), [token deposu](../../src/lib/server/google-calendar-store.ts), [tarih ve etkinlik kuralları](../../src/lib/google-calendar.ts) ve [ayar bileşeni](../../src/components/google-calendar-settings.tsx) birlikte bu entegrasyonu oluşturur.

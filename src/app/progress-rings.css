@@ -50,8 +50,6 @@ body{background:var(--background)}
 .distribution-card .eyebrow{color:var(--accent)}
 .focus-card{background:var(--surface-raised);border-color:var(--border);display:flex;flex-direction:column;justify-content:center;color:var(--foreground)}
 .focus-card .eyebrow{color:var(--accent)}
-.focus-card .button.primary{background:var(--accent);color:var(--on-accent);box-shadow:none}
-.focus-card .button.primary:hover{background:color-mix(in srgb,var(--accent) 85%,var(--foreground))}
 .focus-card .card-head{align-self:stretch;margin-bottom:16px}
 .focus-visual{width:86px;height:86px;margin:15px auto 22px;color:var(--accent)}
 .focus-visual>svg{position:relative;z-index:1}
@@ -130,8 +128,6 @@ body{background:var(--background)}
 .gradient-card .bar-track{background:#ffffff16}
 .gradient-card .bar-track>div{background:linear-gradient(180deg,var(--feature-glow) 0%,color-mix(in srgb,var(--feature-glow) 72%,white) 48%,var(--ring-1) 100%)}
 .focus-card.gradient-card .focus-orbit{background:#ffffff0f;border-color:#ffffff4d}
-.focus-card.gradient-card .button.primary{background:#ffffff;color:var(--feature-end)}
-.focus-card.gradient-card .button.primary:hover{background:#eff3f5}
 .focus-card.gradient-card .button:disabled{opacity:.65}
 :root[data-simple=true] .gradient-card{padding-top:24px;background:var(--feature-base);box-shadow:none}
 :root[data-simple=true] .gradient-card::before{display:none}
@@ -162,13 +158,9 @@ body{background:var(--background)}
 
 /* The compact study card can expand into the immersive focus screen. */
 .focus-card.gradient-card{padding-bottom:70px}
-.focus-card-expand{position:absolute;right:17px;bottom:17px;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 11px;border:1px solid #ffffff40;border-radius:9px;background:#ffffff12;color:#fff;font-size:11px;font-weight:600;transition:background .2s,transform .2s,box-shadow .2s}
-.focus-card-expand:hover{background:#ffffff26;box-shadow:0 0 18px color-mix(in srgb,var(--feature-glow) 25%,transparent);transform:translateY(-1px)}
-.focus-card-expand:focus-visible{outline:2px solid #fff;outline-offset:4px}
 .timer-modal-expand{margin:20px auto 0}
 .floating-timer .live-dot.is-paused{background:var(--muted)}
 :root[data-simple=true] .focus-card.gradient-card{padding-bottom:70px}
-@media(prefers-reduced-motion:reduce){.focus-card-expand{transition:none}.focus-card-expand:hover{transform:none}}
 
 
 
@@ -319,40 +311,7 @@ body{background:var(--background)}
   overflow-wrap:anywhere;
 }
 .focus-card-copy p{margin:6px 0 0;color:#ffffffb8;font-size:10px;line-height:1.5}
-.focus-card-actions{width:100%;display:flex;flex-direction:column;gap:8px;margin-top:15px}
-.focus-card-actions .button.primary{
-  min-height:42px;
-  border-radius:10px;
-  background:#fff;
-  color:var(--feature-end);
-  box-shadow:0 7px 22px #00000020;
-}
-.focus-card-actions .button.primary:hover{background:#eff8fb}
-.focus-card-toggle{
-  min-height:38px;
-  width:100%;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  border-radius:10px;
-  border:1px solid color-mix(in srgb,var(--feature-glow) 38%,#ffffff3d);
-  background:color-mix(in srgb,var(--feature-glow) 11%,#ffffff0b);
-  color:#fff;
-  font-size:11px;
-  font-weight:600;
-}
-.focus-card-toggle:hover{background:color-mix(in srgb,var(--feature-glow) 20%,#ffffff12)}
-.focus-card-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .focus-card .focus-note{display:block;margin-top:8px;color:#ffffffa3;font-size:9px}
-.focus-card-expand{
-  z-index:2;
-  right:17px;
-  bottom:16px;
-  min-height:34px;
-  border-color:#ffffff4a;
-  background:#ffffff0e;
-}
 :root[data-simple=true] .focus-card.gradient-card{padding-top:20px;background:var(--feature-end);box-shadow:none}
 :root[data-simple=true] .focus-card.gradient-card::before,
 :root[data-simple=true] .focus-dial::before{display:none}
@@ -363,7 +322,6 @@ body{background:var(--background)}
   .focus-card-scene{display:grid;grid-template-columns:minmax(0,1fr) 230px;grid-template-rows:auto auto auto;column-gap:25px;align-items:center}
   .focus-dial{grid-column:2;grid-row:1/4;margin:0 auto}
   .focus-card-copy{grid-column:1;grid-row:1;min-height:0;text-align:left}
-  .focus-card-actions{grid-column:1;grid-row:2;max-width:330px;margin-top:10px}
   .focus-card .focus-note{grid-column:1;grid-row:3;text-align:left}
 }
 @media(max-width:380px){

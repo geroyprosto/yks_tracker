@@ -440,7 +440,7 @@ test("mocked authenticated mobile user can choose a course, activity, and durati
   await page.setViewportSize({ width: 360, height: 800 });
   await mockState(page, authenticatedState());
   await page.goto("/");
-  await page.getByRole("button", { name: "Sayaç — çalışma sayacını aç", exact: true }).first().click();
+  await page.getByRole("button", { name: "Sayacı başlat", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Çalışmaya başla" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("group", { name: "Sınav bölümü" }).getByRole("button", { name: "TYT" })).toBeFocused();

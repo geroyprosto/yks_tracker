@@ -74,6 +74,7 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
     ? clockText(dialSeconds)
     : String(Math.floor(dialSeconds / 60)).padStart(2, '0') + ':' + String(dialSeconds % 60).padStart(2, '0');
   const countdownDone = activeSession?.mode === 'countdown' && dialSeconds === 0;
+  const canToggleTimer = activeSession && !countdownDone;
   useEffect(() => {
     if (activeSession?.status !== 'running' || countdownDone) return;
     const frame = window.requestAnimationFrame(() => setNow(Date.now()));
@@ -143,14 +144,26 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
               <small>{dialTime.length > 5 ? 'saat : dakika : saniye' : 'dakika : saniye'}</small>
             </div>
           </div>
-          {activeSession && !countdownDone && <div className="focus-card-copy">
+          {canToggleTimer && <div className="focus-card-copy">
             <h3>{activeSession.title}</h3>
             <p>{activeSession.status === 'paused' ? 'Hazır olduğunda kaldığın yerden sürdür.' : 'Çalışma süren kaydediliyor.'}</p>
           </div>}
           <div className="focus-card-actions">
-            {activeSession && !countdownDone && <button className="focus-card-toggle" type="button" disabled={busy} onClick={() => void command(activeSession.status === 'running' ? 'timer.pause' : 'timer.resume', {id: activeSession.id, expected_revision: activeSession.revision})}>{activeSession.status === 'running' ? <Pause size={16}/> : <Play size={16}/>}<span>{activeSession.status === 'running' ? 'Duraklat' : 'Sürdür'}</span></button>}
-            <button className="button primary" aria-label="Sayaç — çalışma sayacını aç" disabled={!state.authenticated} onClick={openTimer}><Play size={16}/>Sayaç</button>
-            <button className="focus-card-expand" type="button" aria-label="Sayacı büyüt" title="Odak ekranını aç" onClick={event => expandTimer(event.currentTarget.closest<HTMLElement>('.focus-card') ?? event.currentTarget)}><Maximize2 size={16}/><span>Büyüt</span></button>
+            {canToggleTimer && <button className="button primary" type="button" disabled={busy}
+              onClick={() => void command(activeSession.status === 'running' ? 'timer.pause' : 'timer.resume', {id: activeSession.id, expected_revision: activeSession.revision})}>
+              {activeSession.status === 'running'
+                ? <><Pause size={16} fill="currentColor" aria-hidden="true"/>Duraklat</>
+                : <><Play size={16} fill="currentColor" aria-hidden="true"/>Sürdür</>}
+            </button>}
+            <button type="button" className={canToggleTimer ? 'button secondary' : 'button primary'}
+              aria-label={activeSession ? 'Sayaç — çalışma sayacını aç' : undefined} aria-haspopup="dialog"
+              disabled={!state.authenticated} onClick={openTimer}>
+              {activeSession ? 'Sayaç' : <><Play size={16} fill="currentColor" aria-hidden="true"/>Sayacı başlat</>}
+            </button>
+            <button className="button secondary focus-card-expand" type="button" aria-label="Sayacı büyüt" title="Sayacı büyüt"
+              onClick={event => expandTimer(event.currentTarget.closest<HTMLElement>('.focus-card') ?? event.currentTarget)}>
+              <Maximize2 size={18} aria-hidden="true"/>
+            </button>
           </div>
         </div>
       </Card>}

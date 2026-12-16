@@ -78,7 +78,7 @@ test('empty focus card keeps an accessible timer in the wider desktop layout', a
     await expect(focus).not.toContainText(text);
   }
   await expect(focus.getByRole('timer')).toHaveAttribute('aria-label', /00:00.*Başlamaya hazır/);
-  await expect(focus.getByRole('button', {name: 'Sayaç — çalışma sayacını aç'})).toBeVisible();
+  await expect(focus.getByRole('button', {name: 'Sayacı başlat'})).toBeVisible();
 
   const focusBox = await focus.boundingBox();
   expect(focusBox?.width).toBeGreaterThanOrEqual(360);
@@ -89,6 +89,35 @@ test('empty focus card keeps an accessible timer in the wider desktop layout', a
     expect(box?.width).toBe(240);
   }
 });
+
+test('timer controls stay aligned and the start button opens setup from the keyboard', async ({page}) => {
+  const writes = await openHome(page);
+  const card = page.locator('.focus-card');
+  const start = card.getByRole('button', {name: 'Sayacı başlat', exact: true});
+  const expand = card.getByRole('button', {name: 'Sayacı büyüt', exact: true});
+  for (const width of [1440, 768, 320]) {
+    await page.setViewportSize({width, height: 900});
+    const dial = await card.getByRole('timer').boundingBox();
+    const primary = await start.boundingBox();
+    const secondary = await expand.boundingBox();
+    if (!dial || !primary || !secondary) throw new Error('Missing timer controls');
+    expect(primary.height).toBeGreaterThanOrEqual(44);
+    expect(secondary.height).toBe(primary.height);
+    expect(secondary.y).toBe(primary.y);
+    expect(primary.x + primary.width).toBeLessThan(secondary.x);
+    if (width === 768) {
+      expect(primary.y + primary.height / 2).toBeCloseTo(dial.y + dial.height / 2, 0);
+    } else {
+      expect((primary.x + secondary.x + secondary.width) / 2).toBeCloseTo(dial.x + dial.width / 2, 0);
+    }
+  }
+  await start.press('Enter');
+  await expect(page.getByRole('dialog', {name: 'Çalışmaya başla'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(start).toBeFocused();
+  expect(writes()).toBe(0);
+});
+
 test('profile initials and greeting use the saved student name with Turkish casing', async ({page}) => {
   await openHome(page);
   await expect(page.locator('.profile-button strong')).toHaveText('ipek ışık');

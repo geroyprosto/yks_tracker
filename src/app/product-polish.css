@@ -139,10 +139,34 @@ input, select, textarea { font-size: 16px; }
 .overview-grid .focus-card-copy { min-height: 0; text-align: center; }
 .overview-grid .focus-card-copy h3 { font-size: 14px; }
 .overview-grid .focus-card-copy p { font-size: 14px; }
-.overview-grid .focus-card-actions { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 14px; }
-.overview-grid .focus-card-actions .button.primary { flex: 1; min-width: 0; width: auto; font-size: 15px; font-weight: 700; }
-.overview-grid .focus-card-toggle { flex-basis: 100%; }
-.overview-grid .focus-card-expand { position: static; flex: none; min-height: 42px; padding: 8px 11px; font-size: 14px; font-weight: 700; }
+.focus-card-actions {
+  --control-size: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 232px);
+  margin-top: 14px;
+}
+.focus-card-copy + .focus-card-actions { width: min(100%, 288px); }
+.focus-card-actions .button {
+  min-width: 0;
+  min-height: var(--control-size);
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 750;
+  gap: 8px;
+}
+.focus-card-actions .button.primary {
+  --primary: var(--focus-dial-accent);
+  --primary-strong: color-mix(in srgb, var(--focus-dial-accent) 78%, white);
+  flex: 1;
+}
+.focus-card-actions .focus-card-expand { flex: 0 0 var(--control-size); padding: 0; }
+.focus-card-actions .button:focus-visible { outline-color: white; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .focus-card-actions .button { transition: background-color .16s ease; }
+}
 
 .today-primary-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; }
 .today-primary-grid .column { gap: 20px; }
@@ -217,9 +241,9 @@ input, select, textarea { font-size: 16px; }
   .overview-grid .focus-card.gradient-card { --focus-dial-size: 205px; min-height: 230px; padding: 22px 24px; }
   .overview-grid .focus-card-scene { display: grid; grid-template-columns: minmax(0, 1fr) 205px; column-gap: 24px; align-content: center; }
   .overview-grid .focus-dial { grid-column: 2; grid-row: 1 / 3; margin: 0; }
-  .overview-grid .focus-card-copy { grid-column: 1; grid-row: 1; text-align: left; }
-  .overview-grid .focus-card-actions { grid-column: 1; grid-row: 1; align-self: center; max-width: 330px; }
-  .overview-grid .focus-card-copy + .focus-card-actions { grid-row: 2; }
+  .overview-grid .focus-card-copy { grid-column: 1; grid-row: 1; align-self: end; text-align: left; }
+  .overview-grid .focus-card-actions { grid-column: 1; grid-row: 1 / 3; align-self: center; margin-top: 0; }
+  .overview-grid .focus-card-copy + .focus-card-actions { grid-row: 2; align-self: start; margin-top: 14px; }
   .today-primary-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
@@ -236,7 +260,6 @@ input, select, textarea { font-size: 16px; }
   .daily-card .neon-metric h3 { font-size: 16px; min-height: 0; }
   .daily-card .metric-detail { font-size: 16px; }
   .overview-grid .focus-card.gradient-card { min-height: 0; }
-  .overview-grid .focus-card-actions { max-width: 360px; }
   .page-heading > .button { align-self: flex-start; }
   .today-primary-grid .calendar-program-card { padding: 20px; }
   .today-rhythm-card .week-chart { gap: 6px; padding-inline: 0; }

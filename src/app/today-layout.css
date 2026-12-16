@@ -1,4 +1,4 @@
-/* Daily tasks and rhythm sit beside the calendar, analysis and practice. */
+/* Daily tasks and rhythm sit beside the calendar, countdown and practice. */
 .today-primary-grid > .column:last-child {
   display: flex;
   flex-direction: column;
@@ -50,7 +50,7 @@
   letter-spacing: -.035em;
 }
 .today-widget h2 svg { color: var(--primary); width: 1.08em; height: 1.08em; }
-.today-widget-link, .practice-overview-add, .today-analysis-status, .countdown-year {
+.today-widget-link, .practice-overview-add, .countdown-year {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -69,7 +69,7 @@
 }
 .today-widget-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .today-widget button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.countdown-year, .today-analysis-status {
+.countdown-year {
   padding: 6px 11px;
   font-size: 14px;
   border-radius: 999px;
@@ -142,25 +142,6 @@
   .countdown-unit:first-child .countdown-value { -webkit-text-fill-color: currentColor; }
 }
 
-.today-analysis-layout {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  grid-template-areas: "title status" "range action";
-  gap: 10px;
-  align-items: center;
-  margin-bottom: -6px;
-}
-.today-analysis-layout h2 { grid-area: title; }
-.today-analysis-range { grid-area: range; color: var(--muted); font-size: 16px; font-weight: 570; }
-.today-analysis-layout button { grid-area: action; justify-self: end; }
-.today-analysis-status {
-  grid-area: status;
-  justify-self: end;
-  color: var(--success);
-  background: color-mix(in srgb,currentColor 10%,transparent);
-}
-.today-analysis-status[data-stale=true] { color: var(--warning); }
-
 .practice-overview-add { padding: 8px 14px; border-radius: 11px; background: var(--widget-tint); }
 .practice-overview-add:hover:enabled { background: color-mix(in srgb,var(--primary) 17%,var(--surface)); }
 .practice-overview-caption { color: var(--muted); font-size: 14px; }
@@ -212,12 +193,9 @@
   .today-widget h2 { gap: 7px; }
   .today-widget-link, .practice-overview-add { font-size: 14px; gap: 5px; }
   .practice-overview-add { padding: 7px 10px; }
-  .today-analysis-layout { grid-template-areas: "title title" "range range" "status action"; gap: 6px; }
-  .today-analysis-range { font-size: 15px; }
-  .today-analysis-status { justify-self: start; }
   .practice-overview-subjects li { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .practice-overview-subjects li > span { grid-column: 1/-1; }
-  .countdown-year, .today-analysis-status { font-size: 13px; padding: 5px 9px; }
+  .countdown-year { font-size: 13px; padding: 5px 9px; }
   .countdown-meta > div { flex: 1; }
 }
 @container today-widget (max-width: 290px) {

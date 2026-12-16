@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState, type CSSProperties} from 'react';
-import {ArrowUpRight, ChartNoAxesCombined, CircleCheck, Compass, History, Maximize2, Pause, Play, Timer} from 'lucide-react';
+import {ArrowUpRight, Compass, Maximize2, Pause, Play, Timer} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
 import {isCarriedTask} from '@/lib/task-lifetime';
 import {taskProgress, timeProgress} from '@/lib/progress';
@@ -15,24 +15,6 @@ import {Card, LinkButton, Ring} from './primitives';
 import {TodayCalendar} from './today-calendar';
 import {YksCountdown} from './yks-countdown';
 import coachStyles from './coach-home.module.css';
-
-type LatestAnalysis = {start:string; end:string; stale:boolean};
-const reportDates = new Intl.DateTimeFormat('tr-TR', {day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-
-function AnalysisSummary({report,onOpen}:{report:LatestAnalysis;onOpen:()=>void}) {
-  const {start,end,stale} = report;
-  return <Card className="today-widget today-analysis-card">
-    <div className="today-analysis-layout">
-      <h2><ChartNoAxesCombined aria-hidden="true"/>Son iki haftalık analiz</h2>
-      <span className="today-analysis-range">{reportDates.formatRange(new Date(start),new Date(end))}</span>
-      <span className="today-analysis-status" data-stale={stale}>
-        {stale ? <History size={16} aria-hidden="true"/> : <CircleCheck size={16} aria-hidden="true"/>}
-        {stale ? 'Kayıtlar değişti' : 'Güncel'}
-      </span>
-      <button type="button" className="today-widget-link" onClick={onOpen}>Raporu aç <ArrowUpRight size={17} aria-hidden="true"/></button>
-    </div>
-  </Card>;
-}
 
 export function Today({state, preview, command, busy, offset, go, openTimer, expandTimer, addTask, onTask, openExamDateSettings, openPractice}: {
   state: AppState;
@@ -51,19 +33,6 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
   const modules=state.education?.profile?.modules;
   const yks=state.education?.profile?.yks_goal??true;
   const tooltip = useChartTooltip();
-  const [latestAnalysis, setLatestAnalysis] = useState<LatestAnalysis|null>(null);
-  useEffect(()=>{
-    if(!state.authenticated||preview)return;
-    const controller=new AbortController();
-    void fetch('/api/analysis',{cache:'no-store',signal:controller.signal}).then(async response=>{
-      if(!response.ok)return;
-      const result=await response.json() as {reports?:Array<{start_date:string;end_date:string;status:string;stale:boolean}>};
-      const latest=result.reports?.find(report=>report.status==='completed'&&
-        Date.parse(report.end_date+'T12:00:00Z')-Date.parse(report.start_date+'T12:00:00Z')===13*86400000);
-      if(!controller.signal.aborted&&latest)setLatestAnalysis({start:latest.start_date,end:latest.end_date,stale:latest.stale});
-    }).catch(()=>{});
-    return()=>controller.abort();
-  },[state.authenticated,preview]);
   const [now, setNow] = useState(() => Date.now());
   const activeSession = state.sessions.find(session => session.status !== 'finished');
 
@@ -198,7 +167,6 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
       <div className="column">
         <TodayCalendar authenticated={state.authenticated} onOpenSettings={() => go('settings', 'connections')}/>
         {yks&&<YksCountdown examDate={state.settings?.exam_date ?? null} preview={preview} examYear={state.settings?.exam_year ?? 2027} onSetDate={openExamDateSettings}/> }
-        {latestAnalysis&&<AnalysisSummary report={latestAnalysis} onOpen={()=>go('analysis')}/>}
         {yks&&(modules?.statistics??true)&&<div className="today-practice-card"><PracticeOverview state={state} preview={preview} command={command} busy={busy} onOpen={openPractice}/></div>}
       </div>
     </div>

@@ -7,6 +7,14 @@ const start='2026-01-02T13:10:00.000Z',end='2026-01-02T13:35:00.000Z';
 const record={id:randomUUID(),kind:'timer',source:'watch',start,end,seconds:1500,intervals:[{start,end}]};
 const payload={op:'watch',record};
 
+test('watch accepts full TYT and AYT durations and caps active time at 180 minutes',()=>{
+  for(const seconds of [165*60,180*60,180*60+1]){
+    const finish=new Date(Date.parse(start)+seconds*1000).toISOString();
+    const exam={...record,seconds,end:finish,intervals:[{start,end:finish}]};
+    assert.equal(timeRequest.safeParse({op:'watch',record:exam}).success,seconds<=180*60);
+  }
+});
+
 test('only duration payloads are admitted',()=>{
   for(const r of [{...record,note:'private'},{...record,seconds:1234},{...record,source:'desktop'},
     {...record,intervals:[{start,end},{start,end}]},{...record,intervals:[]},{...record,seconds:0}]){

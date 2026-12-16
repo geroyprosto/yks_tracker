@@ -53,9 +53,22 @@ test('device time exchange is owner scoped, replay-safe and independent of an ac
     assert.equal(page.records[0].source,'watch');
     assert.equal(page.records[0].id,record.id);
     assert(!JSON.stringify(page).includes('private title'));
+    for(const seconds of [9900,10800,10801]){
+      const examStart='2026-01-04T09:00:00Z';
+      const end=new Date(Date.parse(examStart)+seconds*1000).toISOString();
+      const exam={...record,id:randomUUID(),start:examStart,seconds,end,intervals:[{start:examStart,end}]};
+      const submit=()=>call(watch,{op:'watch',record:exam});
+      if(seconds>10800)await assert.rejects(submit(),/INVALID_INPUT/);
+      else {
+        assert((await submit()).ok);
+        assert((await submit()).ok);
+        const stored=(await call(pc,exchange)).records.filter(r=>r.id===exam.id);
+        assert.deepEqual(stored.map(r=>r.seconds),[seconds]);
+      }
+    }
     await db.exec('reset role');
-    assert.equal((await db.query("select * from public.study_sessions where status='finished'")).rows.length,2);
-    assert.equal((await db.query("select * from public.study_intervals")).rows.length,4);
+    assert.equal((await db.query("select * from public.study_sessions where status='finished'")).rows.length,4);
+    assert.equal((await db.query("select * from public.study_intervals")).rows.length,6);
     assert.equal((await db.query("select * from public.study_sessions where id=$1 and status='running'",[active])).rows.length,1);
     await db.exec("update public.classroom_accounts set status='suspended'");
     assert.equal((await call(pc,exchange)).ok,false);

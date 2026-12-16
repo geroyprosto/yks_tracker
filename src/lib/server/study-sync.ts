@@ -28,7 +28,7 @@ const manual=z.strictObject({
 const uploads=z.array(z.union([timer,manual])).max(40).refine(rs=>rs.every(r=>r.source==='desktop'));
 export const timeRequest=z.discriminatedUnion('op',[
   z.strictObject({op:z.literal('check'),cursor:z.int().nonnegative()}),
-  z.strictObject({op:z.literal('watch'),record:timer.refine(r=>r.source==='watch'&&r.seconds<=5400)}),
+  z.strictObject({op:z.literal('watch'),record:timer.refine(r=>r.source==='watch'&&r.seconds<=180*60)}),
   z.strictObject({op:z.literal('push'),records:uploads}),
   z.strictObject({op:z.literal('exchange'),since:instant,after:z.uuid().nullable(),records:uploads}),
 ]);

@@ -119,6 +119,26 @@ async function assertNoOverflow(page: Page, label: string) {
   expect(overflow, label + ' content remains within its container').toEqual([]);
 }
 
+async function assertReadableText(page: Page, width: number) {
+  const minimums = {
+    '.study-stat-metric > strong': width < 390 ? 18 : width < 768 ? 20 : 24,
+    '.study-panel-copy h2': 17,
+    '.study-metric-heading': 14,
+    '.study-stats-period-tabs button': 14,
+    '.study-trend-summary span': 14,
+    '.study-distribution-card .distribution-legend strong': 14,
+    '.stats-chart-y': 12,
+    '.stats-bar-label': 12,
+    '.sgc-weekdays': 12,
+  };
+  for (const [selector, minimum] of Object.entries(minimums)) {
+    const sizes = await page.locator(selector).evaluateAll(nodes =>
+      nodes.map(node => parseFloat(getComputedStyle(node).fontSize)));
+    expect(sizes.length, selector).toBeGreaterThan(0);
+    expect(Math.min(...sizes), selector + ' at ' + width + 'px').toBeGreaterThanOrEqual(minimum);
+  }
+}
+
 async function dataColors(page: Page) {
   return page.evaluate(() => {
     const values = (selector: string, property: string) => Array.from(document.querySelectorAll(selector),
@@ -230,6 +250,7 @@ test('study dashboard preserves report colors across every theme and stays usabl
       for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({width, height: width <= 390 ? 844 : 1000});
         await assertNoOverflow(page, `${screenshotName} at ${width}px`);
+        if (screenshotName === 'ocean-dark') await assertReadableText(page, width);
         const donut = (await page.locator('.study-distribution-card .neon-donut').boundingBox())!;
         const center = (await page.locator('.study-distribution-card .donut-center strong').boundingBox())!;
         expect(center.width, `${screenshotName} at ${width}px: total fits inside donut hole`).toBeLessThanOrEqual(donut.width * (112 / 180) - 4);

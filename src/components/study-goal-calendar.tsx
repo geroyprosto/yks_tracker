@@ -9,12 +9,12 @@ import {Card} from './primitives';
 
 const weekdays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const statusText: Record<StudyDay['status'], string> = {
-  ongoing: 'Bugün devam ediyor',
+  ongoing: 'Gün devam ediyor',
   worked: 'Çalışma kaydı var',
   rest: 'Dinlenme günü',
   zero: '0 çalışma olarak doğrulandı',
   'planned-missing': 'Plan var, süre kaydı yok',
-  missing: 'Süre kaydı yok; çalışma durumu bilinmiyor',
+  missing: 'Süre kaydı yok',
 };
 
 function shiftMonth(month: string, amount: number) {
@@ -75,17 +75,17 @@ export function StudyGoalCalendar({state, now, initialMonth, onSelectDate}: {sta
   }
 
   return <Card className="study-panel study-goal-calendar">
-    <header className="sgc-heading">
-      <span className="sgc-heading-icon" aria-hidden="true"><Target size={28}/></span>
-      <div><h2>Aylık ilerim</h2><p>Hedeflerine ne kadar yaklaştın?</p></div>
-      <span className="sgc-total"><span>Aylık odaklanma</span><strong>{duration(report.totalSeconds)}</strong><small>net süre</small></span>
+    <header className="study-panel-heading sgc-heading">
+      <span className="study-panel-icon sgc-heading-icon" aria-hidden="true"><Target size={22}/></span>
+      <div className="study-panel-copy"><h2>Aylık ilerleme</h2><p>Ayrıntılar için bir gün seç.</p></div>
+      <span className="sgc-total"><span>Aylık net süre</span><strong>{duration(report.totalSeconds)}</strong></span>
     </header>
     <div className="sgc-body">
     <div className="sgc-calendar">
     <div className="sgc-month-nav">
-      <button type="button" aria-label="Önceki ay" disabled={month <= earliestMonth} onClick={() => navigate(-1)}><ChevronLeft size={16}/></button>
+      <button type="button" aria-label="Önceki ay" disabled={month <= earliestMonth} onClick={() => navigate(-1)}><ChevronLeft size={18}/></button>
       <strong aria-live="polite">{monthTitle}</strong>
-      <button type="button" aria-label="Sonraki ay" disabled={month >= currentMonth} onClick={() => navigate(1)}><ChevronRight size={16}/></button>
+      <button type="button" aria-label="Sonraki ay" disabled={month >= currentMonth} onClick={() => navigate(1)}><ChevronRight size={18}/></button>
     </div>
     <div className="sgc-weekdays" aria-hidden="true">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
     <div className="sgc-grid" role="group" aria-label={`${monthTitle} çalışma hedefi takvimi`}>
@@ -97,7 +97,7 @@ export function StudyGoalCalendar({state, now, initialMonth, onSelectDate}: {sta
         const hasTarget = day.targetMinutes !== null && day.targetMinutes > 0;
         const percentage = hasTarget ? Math.min(100, Math.max(0, day.seconds / (day.targetMinutes! * 60) * 100)) : 0;
         const classes = `sgc-day status-${day.status}${day.goalMet ? ' is-goal-met' : ''}${date === today ? ' is-today' : ''}${hasTarget ? ' has-target' : ''}`;
-        return <button key={date} type="button" className={classes} aria-label={dayLabel(day)} aria-pressed={selected?.date === date} title={dayLabel(day)} onClick={() => {setSelectedDate(date);onSelectDate?.(date);}} style={{'--sgc-progress': percentage} as CSSProperties}>
+        return <button key={date} type="button" className={classes} aria-label={dayLabel(day)} aria-current={date === today ? 'date' : undefined} aria-pressed={selected?.date === date} title={dayLabel(day)} onClick={() => {setSelectedDate(date);onSelectDate?.(date);}} style={{'--sgc-progress': percentage} as CSSProperties}>
           <svg viewBox="0 0 44 44" aria-hidden="true"><circle className="sgc-ring-track" cx="22" cy="22" r="18"/><circle className="sgc-ring-progress" cx="22" cy="22" r="18" pathLength="100"/></svg>
           <time dateTime={date}>{index + 1}</time>
           {day.seconds > 0 && !hasTarget && <i className="sgc-worked-dot" aria-hidden="true"/>}
@@ -108,17 +108,17 @@ export function StudyGoalCalendar({state, now, initialMonth, onSelectDate}: {sta
     </div>
     <div className="sgc-rail">
       <div className="sgc-summary" aria-label="Ay özeti">
-        <div className="sgc-summary-worked"><span className="sgc-summary-icon" aria-hidden="true"><CalendarDays size={20}/></span><div><strong>{report.workedDays}</strong><span>çalışılan gün</span></div></div>
-        <div className="sgc-summary-goals"><span className="sgc-summary-icon" aria-hidden="true"><Trophy size={20}/></span><div><strong>{report.goalMetDays}</strong><span>hedefe ulaşılan</span></div></div>
+        <div className="sgc-summary-worked"><span className="sgc-summary-icon" aria-hidden="true"><CalendarDays size={18}/></span><div><strong>{report.workedDays}</strong><span>Çalışılan gün</span></div></div>
+        <div className="sgc-summary-goals"><span className="sgc-summary-icon" aria-hidden="true"><Trophy size={18}/></span><div><strong>{report.goalMetDays}</strong><span>Hedefe ulaşılan gün</span></div></div>
       </div>
       {selected && <div className="sgc-selected" aria-live="polite">
-        <div className="sgc-selected-top"><strong>{formatDay(selected.date)}</strong><strong className="sgc-selected-duration">{selected.seconds > 0 ? duration(selected.seconds) : selected.status === 'zero' ? '0 dk' : '—'}</strong></div>
+        <div className="sgc-selected-top"><strong>{formatDay(selected.date, {day: 'numeric', month: 'long', weekday: 'short'})}</strong><strong className="sgc-selected-duration">{selected.seconds > 0 ? duration(selected.seconds) : selected.status === 'zero' ? '0 dk' : '—'}</strong></div>
         <div className="sgc-selected-details"><span>{statusText[selected.status]}</span><span>{selectedTarget ? `Hedef ${duration(selectedTarget * 60)}${selected.goalMet ? ' · tamamlandı' : ''}` : 'Hedef kaydı yok'}</span></div>
         {selectedPercentage !== null && selectedHasRecordedTime && <div className="sgc-selected-progress"><div className={`sgc-progress${selected.goalMet ? ' is-goal-met' : ''}`} role="progressbar" aria-label="Seçilen günün hedef ilerlemesi" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(selectedPercentage))} aria-valuetext={`%${Math.round(selectedPercentage)}`}><span style={{width: `${Math.min(100, selectedPercentage)}%`}}/></div><strong>%{Math.round(selectedPercentage)}</strong></div>}
       </div>}
     </div>
     </div>
-    <p className="sgc-note">Boş günler sıfır çalışma veya başarısız hedef sayılmaz. Bugünkü halka geçicidir.</p>
+    <p className="sgc-note">Kayıt olmayan günler sıfır sayılmaz. Bugünün halkası gün içinde güncellenir.</p>
   </Card>;
 }
 

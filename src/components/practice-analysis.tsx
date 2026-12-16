@@ -41,6 +41,7 @@ export function PracticeAnalysis({ state, command, busy, preview }: Props) {
   const comparedWith = period === 'day' ? 'önceki güne göre' : period === 'week' ? 'önceki haftaya göre' : 'önceki aya göre';
   const maxQuestions = Math.max(1, ...trend.map(row => row.questionCount));
   const maxTests = Math.max(1, ...trend.map(row => row.testCount));
+  const hasTrend = trend.some(row => row.questionCount || row.testCount);
   const writable = state.authenticated && !preview;
   const defaultEntryDate = anchor > today ? today : anchor;
 
@@ -66,15 +67,26 @@ export function PracticeAnalysis({ state, command, busy, preview }: Props) {
           <div><span>Bitirilen test</span><strong>{numberFormat.format(summary.totalTests)}</strong><small className={comparisonClass(summary.totalTests - previous.totalTests)}>{comparisonText(summary.totalTests - previous.totalTests, 'test')} · {comparedWith}</small></div>
           <div><span>Çalışılan gün</span><strong>{numberFormat.format(summary.activeDays)}</strong><small>Soru veya test kaydı olan</small></div>
         </div>
-        <div className="practice-trend-heading"><h3>{period === 'month' ? 'Ayın haftaları' : period === 'week' ? 'Haftanın günleri' : 'Son 7 gün'}</h3><div className="practice-trend-legend"><span className="practice-legend-question">Soru</span><span className="practice-legend-test">Test</span></div></div>
-        <ol className={'practice-trend ' + (period === 'month' ? 'practice-trend-month' : '')} aria-label={period === 'month' ? 'Haftalara göre çözülen soru ve test sayısı' : 'Günlere göre çözülen soru ve test sayısı'}>
-          {trend.map(row => <li key={row.date} className={'practice-trend-day ' + (row.date <= anchor && anchor <= row.end ? 'is-selected' : '')} aria-label={`${trendDateLabel(row.date, row.end)}: ${count(row.questionCount, 'soru')}, ${count(row.testCount, 'test')}`}>
-            <span className="practice-trend-value">{row.questionCount > 0 ? numberFormat.format(row.questionCount) : '–'}</span>
-            <div className="practice-trend-bars" aria-hidden="true"><span className="practice-trend-questions" style={{ height: `${row.questionCount / maxQuestions * 100}%` }} /><span className="practice-trend-tests" style={{ height: `${row.testCount / maxTests * 100}%` }} /></div>
-            <span className="practice-trend-label">{period === 'month' ? row.label : weekday.format(dateObject(row.date))}</span>
-          </li>)}
-        </ol>
-        <p className="practice-chart-note">{summary.entryCount === 0 ? 'Bu dönemde kayıt yok. İlk kaydınla grafik dolacak.' : 'Soru ve test sütunları kendi ölçekleriyle gösterilir; kesin sayılar aşağıda yer alır.'} Kayıt olmayan günler çalışmadığın anlamına gelmez.</p>
+        <h3>{period === 'month' ? 'Ayın haftaları' : period === 'week' ? 'Haftanın günleri' : 'Son 7 gün'}</h3>
+        {hasTrend ? <>
+          <div className="practice-plot">
+            <div className="practice-trend-legend" aria-hidden="true"><span>Soru</span><span>Test</span></div>
+            <ol className="practice-trend" aria-label={period === 'month' ? 'Haftalara göre çözülen soru ve test sayısı' : 'Günlere göre çözülen soru ve test sayısı'}>
+              {trend.map(row => <li key={row.date} className={'practice-trend-day ' + (row.date <= anchor && anchor <= row.end ? 'is-selected' : '')} aria-label={`${trendDateLabel(row.date, row.end)}: ${count(row.questionCount, 'soru')}, ${count(row.testCount, 'test')}`}>
+                <div className="practice-trend-bars" aria-hidden="true">
+                  <span style={{height: `${row.questionCount / maxQuestions * 100}%`}} />
+                  <span style={{height: `${row.testCount / maxTests * 100}%`}} />
+                </div>
+                <span className="practice-trend-label">{period === 'month' ? row.label : weekday.format(dateObject(row.date))}</span>
+                <span>{row.questionCount ? numberFormat.format(row.questionCount) : '–'}</span>
+                <span>{row.testCount ? numberFormat.format(row.testCount) : '–'}</span>
+              </li>)}
+            </ol>
+          </div>
+          <p className="practice-chart-note">Soru ve test sayıları ayrı ölçeklerde gösterilir. Kayıt olmayan günler çalışmadığın anlamına gelmez.</p>
+        </> : <div className="practice-empty">
+          <p>Bu dönemde kayıt yok.</p><small>İlk kaydını eklediğinde çözüm grafiğin burada görünecek.</small>
+        </div>}
       </Card>
 
       <Card className="practice-exams" eyebrow="ÇÖZÜM DAĞILIMI" title="Sınav dağılımı" action={<BarChart3 size={19} aria-hidden="true" />}>
@@ -84,7 +96,9 @@ export function PracticeAnalysis({ state, command, busy, preview }: Props) {
             <PracticeShareBars context={row.exam} questions={row.questionCount} tests={row.testCount} totalQuestions={summary.totalQuestions} totalTests={summary.totalTests} />
           </div>)}
         </div>
-        <p className="practice-card-note">TYT, AYT ve derssiz veya okul derslerine ait kayıtlar. Soru ve test payları ayrı gösterilir.</p>
+        <p className="practice-card-note">{!summary.entryCount ? 'Kayıt eklediğinde soru ve testlerinin sınavlara göre dağılımını görebilirsin.'
+          : summary.examRows.some(row => row.exam === 'Diğer') ? 'Diğer grubunda okul dersleri ve ders seçilmeyen kayıtlar yer alır.'
+          : 'Her çubuk, sınavın toplam soru veya test sayısındaki payını gösterir.'}</p>
       </Card>
     </div>
 
@@ -125,7 +139,19 @@ function PracticeShareBars({ context, questions, tests, totalQuestions, totalTes
   context: string; questions: number; tests: number; totalQuestions: number; totalTests: number;
 }) {
   return <div className="practice-share-bars">
-    {totalQuestions > 0 && <div className="practice-share-row"><small>Soru</small><div className="practice-meter" role="img" aria-label={`${context}: ${questions} soru, soruların yüzde ${Math.round(questions / totalQuestions * 100)}'i`}><span style={{ width: `${questions / totalQuestions * 100}%` }} /></div></div>}
-    {totalTests > 0 && <div className="practice-share-row practice-share-test"><small>Test</small><div className="practice-meter" role="img" aria-label={`${context}: ${tests} test, testlerin yüzde ${Math.round(tests / totalTests * 100)}'i`}><span style={{ width: `${tests / totalTests * 100}%` }} /></div></div>}
+    {totalQuestions > 0 && <ShareBar context={context} label="Soru" value={questions} total={totalQuestions}/>}
+    {totalTests > 0 && <ShareBar context={context} label="Test" value={tests} total={totalTests}/>}
+  </div>;
+}
+
+function ShareBar({context, label, value, total}: {context: string; label: 'Soru' | 'Test'; value: number; total: number}) {
+  const percent = value / total * 100;
+  const display = '%' + Math.round(percent);
+  return <div className="practice-share-row" data-kind={label}>
+    <small>{label}</small>
+    <div className="practice-meter" role="img" aria-label={`${context}, ${label} payı ${display}`}>
+      <span style={{width: `${percent}%`}}/>
+    </div>
+    <b aria-hidden="true">{display}</b>
   </div>;
 }

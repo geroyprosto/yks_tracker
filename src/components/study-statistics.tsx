@@ -1,7 +1,7 @@
 'use client';
 
 import {useMemo, useState, type CSSProperties} from 'react';
-import {CalendarCheck2, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Zap, type LucideIcon} from 'lucide-react';
+import {CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
 import {buildStudyReport, studyReportRange, type StudyReportPeriod} from '@/lib/study-report';
 import {buildStudyChartBuckets, type StudyChartBucket} from '@/lib/study-statistics-buckets';
@@ -105,13 +105,23 @@ export function StudyStatistics({state, command, busy, go, initialDate, scoped=f
   }
 
   return <div className="study-statistics">
-    <div className="study-stats-metrics" aria-label="Çalışma ve görev özeti">
-      <Metric label="Toplam odaklanma süresi" value={duration(summary.totalSeconds)} tone="cyan" icon={Clock3} detail="Tüm zamanlar"/>
-      <Metric label="Bu haftanın odaklanma süresi" value={duration(summary.weekSeconds)} tone="purple" icon={CalendarDays} detail="Pazartesiden bugüne"/>
-      <Metric label="Bugünün odaklanma süresi" value={duration(summary.todaySeconds)} tone="teal" icon={Zap} detail="Mola hariç net süre"/>
-      <Metric label="Toplam tamamlanan görevler" value={String(summary.completedTasks)} tone="peach" icon={CheckCircle2} detail="Tüm zamanlar" decoration={ClipboardCheck}/>
-      <Metric label="Bu hafta tamamlanan görevler" value={String(summary.weekCompletedTasks)} tone="coral" icon={CalendarCheck2} detail="Görevlerin plan tarihine göre"/>
-      <Metric label="Bugün tamamlanan görevler" value={String(summary.todayCompletedTasks)} tone="lavender" icon={CheckCircle2} detail="Görevlerin plan tarihine göre"/>
+    <div className="study-summary-grid">
+      <section className="study-summary study-summary-time">
+        <h2><span className="study-metric-icon"><Clock3 size={22} aria-hidden="true"/></span>Odaklanma süresi</h2>
+        <div className="study-stats-metrics">
+          <Metric period="Toplam" label="Toplam odaklanma süresi" value={duration(summary.totalSeconds)} tone="cyan"/>
+          <Metric period="Bu hafta" label="Bu haftanın odaklanma süresi" value={duration(summary.weekSeconds)} tone="purple"/>
+          <Metric period="Bugün" label="Bugünün odaklanma süresi" value={duration(summary.todaySeconds)} tone="teal"/>
+        </div>
+      </section>
+      <section className="study-summary study-summary-tasks">
+        <h2><span className="study-metric-icon"><CheckCircle2 size={22} aria-hidden="true"/></span>Tamamlanan görevler</h2>
+        <div className="study-stats-metrics">
+          <Metric period="Toplam" label="Toplam tamamlanan görevler" value={String(summary.completedTasks)} tone="peach"/>
+          <Metric period="Bu hafta" label="Bu hafta tamamlanan görevler" value={String(summary.weekCompletedTasks)} tone="coral"/>
+          <Metric period="Bugün" label="Bugün tamamlanan görevler" value={String(summary.todayCompletedTasks)} tone="lavender"/>
+        </div>
+      </section>
     </div>
 
     <div className="study-stats-controls">
@@ -148,13 +158,17 @@ export function StudyStatistics({state, command, busy, go, initialDate, scoped=f
   </div>;
 }
 
-function Metric({label, value, detail, tone, icon: Icon, decoration: Decoration}: {
-  label: string; value: string; detail: string; tone: 'cyan' | 'purple' | 'teal' | 'peach' | 'coral' | 'lavender'; icon: LucideIcon; decoration?: LucideIcon;
+function Metric({period, label, value, tone}: {
+  period: string; label: string; value: string; tone: 'cyan' | 'purple' | 'teal' | 'peach' | 'coral' | 'lavender';
 }) {
-  return <div className={'study-stat-metric metric-' + tone} style={{'--metric-accent': 'var(--study-' + tone + ')'} as CSSProperties}>
-    <span className="study-metric-heading"><span className="study-metric-icon"><Icon size={21} aria-hidden="true"/></span><span>{label}</span></span>
-    <strong>{value}</strong><small>{detail}</small>
-    <span className="study-metric-decoration" aria-hidden="true">{Decoration ? <Decoration size={24}/> : <><i/><i/><i/></>}</span>
+  const [first, unit, minutes, minuteUnit] = value.split(' ');
+  return <div className="study-stat-metric" style={{'--metric-accent': 'var(--study-' + tone + ')'} as CSSProperties}>
+    <span className="study-metric-heading" aria-hidden="true">{period}</span>
+    <span className="sr-only">{label}</span>
+    <strong>
+      <span>{first}{unit && <small> {unit}</small>}</span>
+      {minutes && <> <span>{minutes}<small> {minuteUnit}</small></span></>}
+    </strong>
   </div>;
 }
 

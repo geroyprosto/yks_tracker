@@ -52,3 +52,18 @@ next-env.d.ts
 
 /tmp/
 /supabase/.temp/
+
+# avenoxbeyin (local second-brain vault; not part of the app)
+/.agents/
+/.claude/
+/.codex/
+/.kiro/
+/.omp/
+/.opencode/
+/.pi/
+/.beyin-runtime.json
+/.beyin-version
+/beyin.py
+/Beyni Guncelle.cmd
+/📋 Templates/
+/🔮 850-Companion/

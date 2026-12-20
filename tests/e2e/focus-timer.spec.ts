@@ -35,7 +35,78 @@ async function assertFits(page: Page) {
   expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.clientWidth + 1);
 }
 
-test('sample timer adapts 50 and 70 minute tiles, pauses, minimizes, restores, and finishes without writes', async ({ page }) => {
+test('a scheduled task keeps the clock still and shows all notes on demand', async ({page}) => {
+  await page.clock.setFixedTime(initialTime);
+  const state = activeState();
+  state.sessions[0] = {...state.sessions[0], mode: 'stopwatch', target_seconds: null, accumulated_seconds: 178,
+    subject: 'Kimya', study_type: 'Soru çözümü',
+    title: '09.00–09.45 AYT Kimya — Gazlar: kavramdan işleme | Ders kitabı + soru bankası | 10 dk tekrar + 25 dk bağımsız uygulama + 10 dk yanlış analizi'};
+  await page.route('**/api/state', route => route.fulfill({json: state}));
+  await page.goto('/');
+  const open = page.getByRole('button', {name: 'Sayacı büyüt', exact: true}).first();
+  await open.click();
+  const screen = focusScreen(page);
+  const details = screen.getByRole('button', {name: 'Oturum ayrıntıları'});
+  const view = screen.locator('.timer-focus-screen');
+  await expect(screen.getByRole('heading', {name: 'Gazlar: kavramdan işleme', exact: true})).toBeVisible();
+  await expect(screen.getByRole('paragraph').filter({hasText: 'AYT Kimya · Soru çözümü'})).toBeVisible();
+  await expect(details).toContainText('09.00–09.45');
+  await expect(screen.getByText('Ders kitabı + soru bankası')).toBeHidden();
+  await assertFits(page);
+  const timer = screen.getByRole('timer');
+  const original = await timer.boundingBox();
+  const digits = await digit(page, 'seconds').elementHandle();
+  await page.clock.setFixedTime(initialTime + 1000);
+  await expect(digit(page, 'seconds')).toHaveText('59');
+  expect(await digits?.evaluate(node => node.isConnected)).toBe(true);
+  await details.click();
+  await expect(screen.getByText('Ders kitabı + soru bankası')).toBeVisible();
+  await expect(screen.getByRole('listitem')).toHaveText(['10 dk tekrar', '25 dk bağımsız uygulama', '10 dk yanlış analizi']);
+  await page.keyboard.press('Escape');
+  await expect(screen.getByText('Ders kitabı + soru bankası')).toBeHidden();
+  await expect(screen).toBeVisible();
+  expect(await timer.boundingBox()).toEqual(original);
+  for (const [width, height] of [[1366, 768], [1024, 768], [768, 1024], [390, 844], [320, 568], [800, 400]]) {
+    await page.setViewportSize({width, height});
+    expect(await view.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0]);
+    await expect(details).toBeInViewport();
+    await expect(screen.getByRole('button', {name: 'Sayacı duraklat'})).toBeInViewport();
+  }
+  await page.setViewportSize({width: 1440, height: 1000});
+  const scenery = screen.getByRole('button', {name: 'Manzara'});
+  await scenery.click();
+  await expect(scenery).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
+  await expect(screen).toBeHidden();
+  await open.click();
+  await expect(scenery).toHaveAttribute('aria-pressed', 'false');
+  await page.clock.setFixedTime(initialTime + 2000);
+  await expect(digit(page, 'minutes')).toHaveText('03');
+  await expect(digit(page, 'seconds')).toHaveText('00');
+});
+
+test('Space pauses and resumes a sample from the setup, with no elapsed time added during the break', async ({page}) => {
+  await openExample(page);
+  const screen = focusScreen(page);
+  await screen.getByRole('group', {name: 'TYT dersi'}).getByRole('button', {name: 'Türkçe'}).click();
+  await screen.getByRole('button', {name: 'Kronometre', exact: true}).click();
+  await screen.getByRole('button', {name: 'Çalışmaya başla', exact: true}).click();
+  await page.clock.setFixedTime(initialTime + 3000);
+  await expect(digit(page, 'seconds')).toHaveText('03');
+  const finish = screen.getByRole('button', {name: 'Sayacı bitir'});
+  const before = await finish.boundingBox();
+  await page.keyboard.press('Space');
+  await expect(screen.getByRole('button', {name: 'Sayacı sürdür'})).toBeVisible();
+  expect(await finish.boundingBox()).toEqual(before);
+  await page.clock.setFixedTime(initialTime + 33000);
+  await screen.getByRole('timer').click();
+  await page.keyboard.press('Space');
+  await expect(screen.getByRole('button', {name: 'Sayacı duraklat'})).toBeVisible();
+  await page.clock.setFixedTime(initialTime + 35000);
+  await expect(digit(page, 'seconds')).toHaveText('05');
+});
+
+test('sample timer adapts 50 and 70 minute displays, pauses, minimizes, restores, and finishes without writes', async ({ page }) => {
   const commands: string[] = [];
   page.on('request', request => { if (request.url().includes('/api/command')) commands.push(request.url()); });
   await page.addInitScript(() => localStorage.setItem('yksim-theme', 'rose'));

@@ -70,17 +70,32 @@ export function TimerPanel({state, command, busy, offset, expanded, focus, origi
   const realActive = state.sessions.find(session => session.status !== 'finished');
   const preview = !state.configured && !realActive;
   const active = realActive ?? (preview ? sampleSession : null);
-  const ticking = active?.status === 'running' || expanded;
-  useEffect(() => {
-    if (!ticking) return;
-    const frame = requestAnimationFrame(() => setNow(Date.now()));
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => {cancelAnimationFrame(frame); clearInterval(interval);};
-  }, [ticking]);
-
-  const seconds = active ? sessionSeconds(active, now + (preview ? 0 : offset)) : 0;
+  const clockOffset = preview ? 0 : offset;
+  const seconds = active ? sessionSeconds(active, now + clockOffset) : 0;
   const remaining = active?.mode === 'countdown' ? Math.max(0, (active.target_seconds ?? 0) - seconds) : seconds;
   const done = active?.mode === 'countdown' && remaining === 0;
+  const activeSince = active?.status === 'running' && !done ? active.active_since : null;
+
+  // Align the display to the session clock, including after a throttled background tab.
+  useEffect(() => {
+    if (!activeSince) return;
+    const start = Date.parse(activeSince) - clockOffset;
+    if (!Number.isFinite(start)) return;
+    let timeout: number;
+    function tick() {
+      window.clearTimeout(timeout);
+      const instant = Date.now();
+      setNow(instant);
+      timeout = window.setTimeout(tick, 1000 - Math.max(0, instant - start) % 1000);
+    }
+    timeout = window.setTimeout(tick, 0);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [activeSince, clockOffset]);
+
   const needsReview = seconds > 21600 && active?.mode === 'stopwatch';
   const confirmedMinutes = active && review.sessionId === active.id ? review.minutes : '';
   const confirmedSeconds = confirmedMinutes.trim() === '' ? null : Math.round(Number(confirmedMinutes) * 60);
@@ -147,7 +162,7 @@ export function TimerPanel({state, command, busy, offset, expanded, focus, origi
   const setup = (isFocus: boolean) => <form className={'timer-setup timer-setup--' + (isFocus ? 'focus' : 'modal')} onSubmit={event => {event.preventDefault(); void start(isFocus, Date.now());}}>
     <div className="timer-setup-head">
       <p className="eyebrow">Yeni odak oturumu</p>
-      <h3>{isFocus ? 'Bugün neye odaklanacaksın?' : 'Ne çalışacaksın?'}</h3>
+      {isFocus ? <h2>Bugün neye odaklanacaksın?</h2> : <h3>Ne çalışacaksın?</h3>}
       <p className="timer-setup-intro">Dersini ve çalışma türünü seç. Başlamak için başka bir şey yazman gerekmiyor.</p>
     </div>
 
@@ -202,8 +217,9 @@ export function TimerPanel({state, command, busy, offset, expanded, focus, origi
     seconds={active ? remaining : mode === 'countdown' ? (targetSeconds ?? 0) : 0}
     mode={active?.mode ?? mode}
     targetSeconds={active ? active.target_seconds : targetSeconds}
-    title={active?.title ?? (generatedTitle || 'Dersini seç, odaklanmaya başla')}
-    subtitle={active ? [active.study_type, active.subject].filter(Boolean).join(' · ') : 'Kendi ritminde çalışmaya başla.'}
+    title={active?.title ?? generatedTitle}
+    subject={active?.subject ?? null}
+    studyType={active?.study_type ?? ''}
     status={active ? (done ? 'done' : active.status === 'paused' ? 'paused' : 'running') : 'ready'}
     preview={preview} busy={busy} origin={origin} onMinimize={onClose}
     canStart={canStart && (preview || state.authenticated)} onStart={instant => void start(true, instant)}

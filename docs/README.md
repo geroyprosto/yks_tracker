@@ -23,6 +23,7 @@ Gerçek hesap veya harici servis bağlayacaksan ikinci adımdan sonra [Kurulum](
 | Kırklareli Tıp kataloğu ve not kuralları | [Kırklareli Tıp](features/KIRKLARELI_MEDICINE.md) |
 | Cihazlar arası değişiklik algılama | [Yenileme ve polling](features/REALTIME.md) |
 | Google Takvim OAuth bağlantısı | [Google Takvim](integrations/GOOGLE_CALENDAR.md) |
+| Ebeveyn telefonu, çalışma kazancı, akşam raporu | [Ailem](features/FAMILY.md) |
 | Manuel AI raporları, bütçe, OAuth ve MCP | [AI ve MCP](integrations/AI_MCP.md) |
 | Temalar, yüzeyler ve kart renkleri | [Tasarım](reference/DESIGN.md) |
 | Kayıt kuyruğu, önbellek ve gecikme ölçümü | [Performans](reference/PERFORMANCE.md) |

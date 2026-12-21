@@ -39,6 +39,6 @@ export default async function Home() {
   if (!account || account.role !== 'student' || account.status !== 'approved') redirect('/classroom');
   // Start the private read during the page request and stream it while the
   // browser loads the dashboard. A failed seed falls back to the state API.
-  return <DashboardEntry initialState={loadInitialState(client, user.id)} />;
+  return <DashboardEntry initialState={loadInitialState(client, user.id)} familyEnabled={!context.demo && !!user.email && user.email.toLowerCase()===getConfiguration()?.email} />;
 }
 

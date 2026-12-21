@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Compass, GraduationCap, LayoutDashboard, ListTodo, BookOpen, ChartNoAxesCombined, BarChart3, UsersRound, NotebookPen, Sparkles, Settings2, ChevronRight, Menu, X, ArrowUpRight, CloudCheck, WifiOff, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Compass, GraduationCap, LayoutDashboard, ListTodo, BookOpen, ChartNoAxesCombined, BarChart3, UsersRound, Heart, NotebookPen, Sparkles, Settings2, ChevronRight, Menu, X, ArrowUpRight, CloudCheck, WifiOff, AlertCircle, ShieldCheck } from 'lucide-react';
 import {emptyState,type AppState} from '@/lib/domain/types';
 import { normalizeTheme,localDate,formatDay,type CommandFn } from '@/lib/ui';
 import { createChartPreviewState } from '@/lib/chart-preview';
@@ -39,6 +39,7 @@ import {useStudyRealtime} from '@/lib/realtime-client';
 const StudentTopics=dynamic(()=>import('./medicine/student-views').then(module=>module.StudentTopics));
 const sectionLoading=()=> <p className="loading" role="status">Bölüm yükleniyor…</p>;
 const StatisticsWorkspace=dynamic(()=>import('./statistics-workspace').then(module=>module.StatisticsWorkspace),{loading:sectionLoading});
+const FamilyWorkspace=dynamic(()=>import('./family-workspace').then(module=>module.FamilyWorkspace),{loading:sectionLoading});
 const FriendsWorkspace=dynamic(()=>import('./friends-workspace').then(module=>module.FriendsWorkspace),{loading:sectionLoading});
 const Exams=dynamic(()=>import('./exams').then(module=>module.Exams),{loading:sectionLoading});
 const Journal=dynamic(()=>import('./journal').then(module=>module.Journal),{loading:sectionLoading});
@@ -53,12 +54,13 @@ const navigation=[
  {id:'exams',label:'Sınav Sonuçları',icon:ChartNoAxesCombined},
  {id:'stats',label:'Çalışma İstatistikleri',icon:BarChart3},
  {id:'friends',label:'Arkadaşlar',icon:UsersRound},
+ {id:'family',label:'Ailem',icon:Heart},
  {id:'journal',label:'Günlüğüm',icon:NotebookPen},
  {id:'analysis',label:'Analiz',icon:Sparkles},
  {id:'settings',label:'Ayarlar',icon:Settings2},
 ] as const;
 export type PageId=typeof navigation[number]['id'];
-export function Dashboard({initialState}: {initialState?: Promise<AppState | null>}){
+export function Dashboard({initialState,familyEnabled=false}: {familyEnabled?:boolean;initialState?: Promise<AppState | null>}){
  const [state,setState]=useState<AppState|null>(null);
  const initialRead=useRef(initialState);
  const [slowStart,setSlowStart]=useState(false);
@@ -428,13 +430,13 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
    if(savedReduced!==null||savedSimple!==null)preferenceDirty.current=true;
    setReduced(savedReduced==='true');setSimple(savedSimple==='true'); });
    queueMicrotask(()=>void refresh());
-   queueMicrotask(()=>{const query=new URLSearchParams(window.location.search);if(query.get('page')==='friends')setPage('friends');else if(query.get('page')==='coach')setPage('coach');else if(query.get('settings')==='connections'){setSettingsInitialTab('connections');setPage('settings')}});
+   queueMicrotask(()=>{const query=new URLSearchParams(window.location.search);if(query.get('page')==='family'&&familyEnabled)setPage('family');else if(query.get('page')==='friends')setPage('friends');else if(query.get('page')==='coach')setPage('coach');else if(query.get('settings')==='connections'){setSettingsInitialTab('connections');setPage('settings')}});
    const reconnect=()=>setOnline(navigator.onLine);
    queueMicrotask(reconnect);
    window.addEventListener('online',reconnect);window.addEventListener('offline',reconnect);
    if('serviceWorker' in navigator)void navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
    return()=>{window.removeEventListener('online',reconnect);window.removeEventListener('offline',reconnect)};
- },[refresh]);
+ },[refresh,familyEnabled]);
  useEffect(()=>{
    const query=window.matchMedia('(prefers-color-scheme: dark)');
    const update=()=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.appearance=theme==='white'?'light':theme==='black'?'dark':appearance==='system'?(query.matches?'dark':'light'):appearance;document.documentElement.dataset.reduced=String(reduced);document.documentElement.dataset.simple=String(simple)};
@@ -541,7 +543,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
    return false;
  };
  const educationCommand:EducationCommand=(type,payload)=>command('education.'+type,payload);
- const go=(p:PageId,settingsTab?:'plan'|'connections'|'account')=>{setReportFocus(undefined);if(p==='stats')setStatisticsView('study');if(p==='settings'){setSettingsInitialTab(settingsTab??'appearance');setSettingsVisit(value=>value+1);}setLinkedDate(null);setSearchTarget(undefined);setPage(p);setMobileMenu(false);const url=new URL(window.location.href);if(p==='friends'||p==='coach')url.searchParams.set('page',p);else url.searchParams.delete('page');if(p==='settings'&&settingsTab==='connections')url.searchParams.set('settings','connections');else url.searchParams.delete('settings');window.history.replaceState(window.history.state,'',url)};
+ const go=(p:PageId,settingsTab?:'plan'|'connections'|'account')=>{setReportFocus(undefined);if(p==='stats')setStatisticsView('study');if(p==='settings'){setSettingsInitialTab(settingsTab??'appearance');setSettingsVisit(value=>value+1);}setLinkedDate(null);setSearchTarget(undefined);setPage(p);setMobileMenu(false);const url=new URL(window.location.href);if(p==='friends'||p==='coach'||p==='family')url.searchParams.set('page',p);else url.searchParams.delete('page');if(p==='settings'&&settingsTab==='connections')url.searchParams.set('settings','connections');else url.searchParams.delete('settings');window.history.replaceState(window.history.state,'',url)};
  const openSearchResult=(p:PageId,id?:string)=>{
    go(p);
    if(id)setSearchTarget({id,visit:++searchVisit.current});
@@ -569,11 +571,11 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
  const instantBusy=busy&&(queuedJobs===0||queuePaused);
  const initials=displayName.split(/\s+/).map(part=>Array.from(part)[0]).filter(Boolean).slice(0,2).join('').toLocaleUpperCase('tr-TR');
  const title=page==='today'?'Merhaba, '+displayName+'.':navigation.find(n=>n.id===page)?.label;
- const descriptions:Record<PageId,string>={coach:'Sürene ve çalışma geçmişine göre birlikte bir sonraki adımı seçelim.',today:'Kendi ritminde, hedefe doğru. İşte bugünün çalışma alanı.',tasks:'Haftanı planla, görevlerinin süresini ve ilerlemeni takip et.',topics:'Ne öğrendiğini ve bir sonraki adımını gör.',exams:'Sonuçlarını zaman içinde birlikte değerlendirelim.',stats:'Çalışma süreni, çözdüğün soru ve testleri birlikte incele.',friends:'Birlikte çalış, birbirinizi tatlı bir şekilde motive edin.',journal:'Günün düşüncelerine küçük bir alan.',analysis:'Kayıtlarından anlamlı gözlemlere.',settings:'Çalışma alanını kendine göre düzenle.'};
+ const descriptions:Record<PageId,string>={coach:'Sürene ve çalışma geçmişine göre birlikte bir sonraki adımı seçelim.',today:'Kendi ritminde, hedefe doğru. İşte bugünün çalışma alanı.',tasks:'Haftanı planla, görevlerinin süresini ve ilerlemeni takip et.',topics:'Ne öğrendiğini ve bir sonraki adımını gör.',exams:'Sonuçlarını zaman içinde birlikte değerlendirelim.',stats:'Çalışma süreni, çözdüğün soru ve testleri birlikte incele.',family:'Çalışma özetini paylaş ve bağlı telefonları yönet.',friends:'Birlikte çalış, birbirinizi tatlı bir şekilde motive edin.',journal:'Günün düşüncelerine küçük bir alan.',analysis:'Kayıtlarından anlamlı gözlemlere.',settings:'Çalışma alanını kendine göre düzenle.'};
  const profile=state?.education?.profile;
  const yksEnabled=profile?.yks_goal??true;
  const schoolEnabled=Boolean(profile&&(profile.education_level!=='graduate'||state?.education?.courses.some(course=>course.context==='school')||state?.education?.results.length));
- const visibleNavigation=navigation.filter(item=>item.id==='coach'?state?.authenticated&&state.configured:item.id==='topics'?yksEnabled||profile?.education_level==='university':item.id==='tasks'?profile?.modules.tasks??true:item.id==='exams'?profile?.modules.results??true:item.id==='stats'?profile?.modules.statistics??true:item.id==='journal'?profile?.modules.journal??true:true);
+ const visibleNavigation=navigation.filter(item=>item.id==='family'?familyEnabled:item.id==='coach'?state?.authenticated&&state.configured:item.id==='topics'?yksEnabled||profile?.education_level==='university':item.id==='tasks'?profile?.modules.tasks??true:item.id==='exams'?profile?.modules.results??true:item.id==='stats'?profile?.modules.statistics??true:item.id==='journal'?profile?.modules.journal??true:true);
  const connectionNotice=networkRecovery&&<div role="status" className="notice" data-state-recovery="network"><WifiOff size={18}/><span>{state?'Bağlantı bekleniyor. Son verilerin korunuyor; bağlantı gelince görünüm otomatik güncellenecek.':'Sunucuya bağlantı kurulamadı. Otomatik yeniden deneniyor.'}</span><button className="button secondary" disabled={reconciling||busy} onClick={state?()=>void refresh():retryStartup}>{state?'Şimdi yeniden dene':'Tekrar dene'}</button></div>;
  const viewNotice=connectionNotice||(viewError&&<div role="alert" className="notice error"><AlertCircle size={18}/><span>{viewError}</span>{canRetryView&&<button className="button secondary" disabled={reconciling||busy} onClick={()=>void refresh()}>Görünümü yeniden dene</button>}</div>);
  if(!state)return <main className="login-page">
@@ -622,6 +624,7 @@ export function Dashboard({initialState}: {initialState?: Promise<AppState | nul
        {state&&page==='analysis'&&<Analysis initialFocus={reportFocus} onOpenDay={date=>goFromReport('stats',date)} onOpenTasks={()=>go('tasks')} onOpenJournal={()=>go('journal')} journalAnalysisEnabled={state.settings?.journal_analysis_enabled===true}/>}
        {state&&page==='stats'&&<StatisticsWorkspace initialDate={linkedDate} state={state} practiceState={previewEnabled&&todayState?todayState:state} command={command} busy={instantBusy} preview={previewEnabled} go={goFromReport} view={statisticsView} onViewChange={setStatisticsView}/>}
        {state&&page==='friends'&&<FriendsWorkspace/>}
+       {familyEnabled&&page==='family'&&<FamilyWorkspace/>}
        <footer className="page-footer"><span>Her gün aynı olmak zorunda değil.</span><a href="/classroom">Hesap ve sınıf alanı</a><span>YKSim <span className="subtle">·</span> Kişisel çalışma alanın</span></footer>
      </main>
    </div>

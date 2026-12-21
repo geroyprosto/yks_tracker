@@ -128,6 +128,14 @@ async function seedStudyGraph(db: PGlite, user: string) {
   await insert(db, 'private.topic_review_series', { id: series, user_id: user, topic_id: topic, event_id: history, completed_at: '2026-10-01T10:00:00Z' });
   await insert(db, 'private.topic_review_stages', { user_id: user, series_id: series, topic_id: topic, stage: 0, plan_date: '2026-10-04', task_id: task });
   await insert(db, 'private.topic_review_receipts', { user_id: user, run_id: request, current_cutoff: '2026-10-01T10:00:00Z', result: { task_ids: [task] } });
+  const deviceKey = user.replaceAll('-', '').repeat(2);
+  await insert(db, 'private.family_book', { user_id: user, start_day: '2026-10-01' });
+  await insert(db, 'private.family_devices', { user_id: user, slot: 'mother', device_hash: deviceKey });
+  await insert(db, 'private.family_reports', { user_id: user, report_day: '2026-10-01', summary: {} });
+  await insert(db, 'private.time_devices', { user_id: user, kind: 'watch', token_hash: deviceKey });
+  await insert(db, 'private.time_imports', { user_id: user, source: 'watch', record_id: randomUUID() });
+  await insert(db, 'private.plan_links', { user_id: user, desktop_hash: deviceKey });
+  await insert(db, 'private.plan_receipts', { user_id: user, request_id: request, fingerprint: 'synthetic', receipt: {} });
   await insert(db, 'private.coaching_plans', { user_id: user, plan: { user_id: user } });
   await insert(db, 'private.coaching_runs', { user_id: user, run_id: request, cutoff: '2026-10-01T10:00:00Z', source_state: { user_id: user }, report_id: report, previous_report_id: report });
   await insert(db, 'private.coaching_homework', { user_id: user, assignment_key: 'synthetic', task_id: task, run_id: request, receipt: { id: task } });

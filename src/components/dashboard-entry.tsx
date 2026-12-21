@@ -10,6 +10,6 @@ const Dashboard = dynamic(() => import('./dashboard').then(module => module.Dash
   loading: () => <main className="login-page"><p className="loading" role="status">Çalışma alanı yükleniyor…</p></main>,
 });
 
-export function DashboardEntry({initialState}: {initialState?: Promise<AppState | null>}) {
-  return <Dashboard initialState={initialState} />;
+export function DashboardEntry({initialState,familyEnabled}: {familyEnabled?:boolean;initialState?: Promise<AppState | null>}) {
+  return <Dashboard initialState={initialState} familyEnabled={familyEnabled} />;
 }

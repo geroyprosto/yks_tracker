@@ -1,0 +1,26 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card"
+    android:paddingLeft="16dp" android:paddingRight="16dp" android:paddingTop="8dp" android:paddingBottom="7dp" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.23" android:gravity="center_vertical">
+        <LinearLayout style="@style/Column" android:layout_weight="1">
+            <TextView style="@style/Label" android:id="@+id/head" android:text="Bu hafta" android:layout_height="0dp" android:layout_weight="1"/>
+            <TextView style="@style/Number" android:id="@+id/week" android:text="— TL" android:layout_height="0dp" android:layout_weight="2.05" android:textSize="36sp" android:autoSizeMaxTextSize="41sp" android:letterSpacing="-0.035"/>
+        </LinearLayout>
+        <ImageView android:id="@+id/pig" android:layout_width="70dp" android:layout_height="match_parent" android:scaleType="fitCenter" android:src="@drawable/kumbara" android:importantForAccessibility="no"/>
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="4dp" android:background="#CCDCCF"/>
+    <LinearLayout android:id="@+id/metrics" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout style="@style/Column" android:layout_weight="1.12">
+            <TextView style="@style/Label" android:id="@+id/day_label" android:text="Bugün" android:layout_height="0dp" android:layout_weight="1" android:gravity="bottom"/>
+            <TextView style="@style/Number" android:id="@+id/today" android:text="—" android:layout_height="0dp" android:layout_weight="1.35"/>
+        </LinearLayout>
+        <LinearLayout style="@style/Column" android:layout_weight="0.76">
+            <TextView style="@style/Label" android:text="Soru" android:gravity="center_horizontal|bottom" android:layout_height="0dp" android:layout_weight="1"/>
+            <TextView style="@style/Number" android:id="@+id/questions" android:text="—" android:gravity="center_horizontal" android:layout_height="0dp" android:layout_weight="1.35"/>
+        </LinearLayout>
+        <LinearLayout style="@style/Column" android:layout_weight="1.14">
+            <TextView style="@style/Label" android:text="Süre" android:gravity="end|bottom" android:layout_height="0dp" android:layout_weight="1"/>
+            <TextView style="@style/Number" android:id="@+id/time" android:text="—" android:gravity="end" android:layout_height="0dp" android:layout_weight="1.35"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

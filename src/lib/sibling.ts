@@ -1,6 +1,7 @@
 export type Platform='android'|'windows';
 export function kuromiVersion(slot:Platform,build:number|null){
  if(build===null)return '—';
+ if(slot==='android'&&build===4)return '2.2';
  if(slot==='android'&&build===3)return '2.1';
  return build===2?'2.0':String(build);
 }

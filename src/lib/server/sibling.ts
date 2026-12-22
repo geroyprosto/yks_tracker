@@ -22,6 +22,7 @@ const ownerInput=z.discriminatedUnion('op',[
 const epoch=z.int().min(1).max(4102444800);
 const build=z.int().min(1).max(99999);
 const deviceInput=z.discriminatedUnion('op',[
+  z.strictObject({op:z.literal('probe')}),
   z.strictObject({op:z.literal('pair'),code:z.string().regex(/^[A-F0-9]{16}$/),slot,build}),
   z.strictObject({op:z.literal('sync'),live:z.boolean(),build,spans:z.array(z.tuple([epoch,epoch])).max(250),
     marks:z.array(z.strictObject({id:z.uuid(),done:z.boolean()})).max(100)}),
@@ -32,7 +33,7 @@ const deviceInput=z.discriminatedUnion('op',[
 const origins=['https://appassets.androidplatform.net','https://kuromi-akademi.localhost'];
 const digest=(kind:string,s:string)=>createHash('sha256').update('sibling:'+kind+':'+s).digest('hex');
 type Params={p_owner:string|null;p_token:string|null;p_code:string|null;p_data:Record<string,unknown>};
-const releases={android:3,windows:2};
+const releases={android:4,windows:2};
 async function execute(params:Params):Promise<Record<string,unknown>>{
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY?.trim();
  if(!url||!key||process.env.CLASSROOM_DEMO_ENABLED==='true')throw Error('Unavailable');
@@ -79,9 +80,10 @@ export async function exchangeSibling(request:Request,invoke=execute){
  try{
   const parsed=deviceInput.safeParse(await readJson(request,24576));
   if(!parsed.success)return cors(json({ok:false},400),origin);
+  if(parsed.data.op==='probe')return cors(json({ok:true,reachable:true}),origin);
   const {code,...body}=parsed.data.op==='pair'?parsed.data:{...parsed.data,code:null};
   const result=await invoke({p_owner:null,p_token:digest('device',credential[1]),p_code:code?digest('code',code):null,p_data:body});
-  if(!result.ok)return cors(json({ok:false},403),origin);
+  if(!result.ok)return cors(json({ok:false,reason:body.op==='pair'?'code':'device'},403),origin);
   return cors(json(result),origin);
  }catch(e){return cors(errorResponse(e),origin)}
 }

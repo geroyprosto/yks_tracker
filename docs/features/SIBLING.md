@@ -20,3 +20,9 @@ Uygulamanın paket kimliğini ve Android imzasını koruyun. Windows sürümü m
 Yönetim çağrısı `/api/sibling` üzerinden sahip oturumuyla yapılır. `/api/sibling/device` yalnızca izin verilen iki uygulama kökeninden gelen çerezsiz, cihaza özel kimlik bilgili istekleri kabul eder. Asıl erişim denetimi sahip doğrulaması veya cihaz anahtarına dayanır. Veritabanında yalnız kod ve anahtar özetleri tutulur. Özel tablolar istemciye kapalıdır. Sunucu, veritabanı işlevini servis rolüyle çağırır.
 
 `pnpm test:all` içinde puanlama, erişim, kod tüketimi, eşzamanlı çalışma, hedefler, görevler ve cihaz iptali için testler yer alır.
+
+## Android bağlantı kontrolü
+
+2.2 ve sonraki Android sürümlerinde **Bağlantıyı sına** işlemi kimlik bilgisi veya yarış verisi döndürmeden erişimi kontrol eder. Bir bağlantı hatası olursa uygulama ikinci yolu dener. Supabase projesinde `kuromi-device` işlevi yalnız sabit YKSİM cihaz adresine istek iletir. Cihaz anahtarı ve eşleştirme kodu aynı sunucu işlevinde denetlenir. Başka bir adrese yönlendirme yapılamaz. İstek ve yanıt gövdelerini günlüklerde tutmayın. Yükleme öncesi iki bağlantı yolunu da doğrulayın.
+
+Eşleşme yanıtı yolda kaybolursa aynı cihaz anahtarıyla boş bir eşitleme yapılarak sonraki denemede bağlantı geri alınır. İptal edilmiş cihazlar yeniden bağlanmak için yeni kod ister.

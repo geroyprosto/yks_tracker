@@ -1,9 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {relay} from '../supabase/functions/kuromi-device/index';
 import {kuromiVersion,result} from '../src/lib/sibling';
 import {exchangeSibling,manageSibling} from '../src/lib/server/sibling';
 
-test('Kuromi version names distinguish Android 2.1 from the unchanged Windows client',()=>{
+test('Kuromi version names distinguish Android 2.2 from the unchanged Windows client',()=>{
+ assert.equal(kuromiVersion('android',4),'2.2');
  assert.equal(kuromiVersion('android',3),'2.1');
  assert.equal(kuromiVersion('android',2),'2.0');
  assert.equal(kuromiVersion('windows',2),'2.0');
@@ -42,4 +44,41 @@ test('only the bundled application with a separate token can sync; settings requ
  assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);
  assert.equal(r.status,200);
  assert.equal((await manageSibling(req({op:'open'}),ok,async()=>'owner')).status,403);
+});
+
+test('device probe is independent of pairing and does not read the room',async()=>{
+ const req=new Request('https://example.org/api/sibling/device',{method:'POST',body:'{"op":"probe"}',headers:{
+  'content-type':'application/json',authorization:'Bearer '+'d'.repeat(64),origin:'https://appassets.androidplatform.net'
+ }});
+ const r=await exchangeSibling(req,async()=>{throw Error('unexpected DB call')});
+ assert.deepEqual(await r.json(),{ok:true,reachable:true});
+});
+
+test('the alternate route only forwards bounded Android device calls to the fixed endpoint',async()=>{
+ const origin='https://appassets.androidplatform.net',authorization='Bearer '+'e'.repeat(64);
+ const req=(body:unknown,more:Record<string,string>={})=>new Request('https://example.org/kuromi-device',{
+  method:'POST',headers:{origin,authorization,'content-type':'application/json',...more},body:JSON.stringify(body)
+ });
+ const pair={op:'pair',code:'0'.repeat(16),slot:'android',build:4};
+ let calls=0;
+ const server:typeof fetch=async(url,init)=>{
+  calls++;
+  assert.equal(url,'https://yks-tracker-puce.vercel.app/api/sibling/device');
+  assert.equal(init?.redirect,'error');
+  assert.equal(new Headers(init?.headers).get('Authorization'),authorization);
+  assert.equal(new Headers(init?.headers).get('Cookie'),null);
+  return exchangeSibling(new Request(url,init),async p=>({ok:p.p_data.op==='sync'}));
+ };
+ assert.equal((await relay(req(pair,{origin:'https://example.org'}),server)).status,403);
+ assert.equal((await relay(req(pair,{authorization:'invalid'}),server)).status,403);
+ assert.equal((await relay(req(pair,{cookie:'a=b'}),server)).status,403);
+ assert.equal((await relay(req({op:'issue'}),server)).status,400);
+ assert.equal((await relay(req({...pair,slot:'windows'}),server)).status,400);
+ assert.equal((await relay(req({...pair,code:'0'.repeat(25000)}),server)).status,413);
+ assert.equal(calls,0);
+ const denied=await relay(req(pair),server);
+ assert.equal(denied.status,403);
+ assert.equal((await denied.json()).reason,'code');
+ assert.equal((await relay(req({op:'sync',marks:[],spans:[],build:4,live:false}),server)).status,200);
+ assert.equal(calls,2);
 });

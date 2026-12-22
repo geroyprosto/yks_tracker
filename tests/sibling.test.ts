@@ -1,7 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {result} from '../src/lib/sibling';
+import {kuromiVersion,result} from '../src/lib/sibling';
 import {exchangeSibling,manageSibling} from '../src/lib/server/sibling';
+
+test('Kuromi version names distinguish Android 2.1 from the unchanged Windows client',()=>{
+ assert.equal(kuromiVersion('android',3),'2.1');
+ assert.equal(kuromiVersion('android',2),'2.0');
+ assert.equal(kuromiVersion('windows',2),'2.0');
+ assert.equal(kuromiVersion('windows',null),'—');
+});
 
 test('score ranks by target and weights each day by assigned minutes',()=>{
  const a={me:14400,kid:2100,myGoal:360,kidGoal:40,bonus:10,day:'2026-12-21'};

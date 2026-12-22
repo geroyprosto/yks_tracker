@@ -1,7 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ArrowRight,Check,Download,Monitor,RefreshCw,Smartphone,Target,MessageCircle,History,ListChecks,MonitorSmartphone} from 'lucide-react';
-import {clock,defaults,result,showPct,type Goals,type Period,type Platform,type Race,type Task} from '@/lib/sibling';
+import {clock,defaults,kuromiVersion,result,showPct,type Goals,type Period,type Platform,type Race,type Task} from '@/lib/sibling';
 import {Modal} from './modal';
 import s from './sibling-race.module.css';
 
@@ -153,7 +153,7 @@ export function SiblingRace({onManage}:{onManage?:()=>void}){
       const d=data.devices?.[slot];
       return <div key={slot} className={s.device}>
        {slot==='android'?<Smartphone size={24}/>:<Monitor size={24}/>}
-       <div><b>{platforms[slot]}</b><small>{d?.connected?'Sürüm '+d.build+(d.build!<data.releases[slot]?' · Güncelleme var':'')+' · '+localDate(d.seen!):d?.expires?'Kod bekleniyor':'Henüz bağlı değil'}</small></div>
+       <div><b>{platforms[slot]}</b><small>{d?.connected?'Sürüm '+kuromiVersion(slot,d.build)+(d.build!==null&&d.build<data.releases[slot]?' · Güncelleme var':'')+' · '+localDate(d.seen!):d?.expires?'Kod bekleniyor':'Henüz bağlı değil'}</small></div>
        <button disabled={busy} onClick={()=>void call({op:'update',slot})}><Download size={15}/>{slot==='android'?'APK':'EXE'} indir</button>
        {d?.connected?<button disabled={busy} onClick={()=>{if(confirm(platforms[slot]+' bağlantısı kaldırılsın mı?'))void call({op:'revoke',slot})}}>Bağlantıyı kes</button>:
         <button disabled={busy} className={s.save} onClick={()=>void call({op:'issue',slot})}>{d?'Yeni kod':'Bağla'}</button>}

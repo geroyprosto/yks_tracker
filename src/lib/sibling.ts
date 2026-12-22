@@ -1,4 +1,9 @@
 export type Platform='android'|'windows';
+export function kuromiVersion(slot:Platform,build:number|null){
+ if(build===null)return '—';
+ if(slot==='android'&&build===3)return '2.1';
+ return build===2?'2.0':String(build);
+}
 export type Goals={me:number;kid:number;alias:string;name:string;weekly:number;gift:string;bonus:number;lock:boolean;enabled:boolean};
 export type Row={day:string;me:number;kid:number;myGoal:number;kidGoal:number;bonus:number};
 export type Task={id:string;day:string;title:string;done:boolean};

@@ -40,6 +40,7 @@ const StudentTopics=dynamic(()=>import('./medicine/student-views').then(module=>
 const sectionLoading=()=> <p className="loading" role="status">Bölüm yükleniyor…</p>;
 const StatisticsWorkspace=dynamic(()=>import('./statistics-workspace').then(module=>module.StatisticsWorkspace),{loading:sectionLoading});
 const FamilyWorkspace=dynamic(()=>import('./family-workspace').then(module=>module.FamilyWorkspace),{loading:sectionLoading});
+const SiblingRace=dynamic(()=>import('./sibling-race').then(module=>module.SiblingRace));
 const FriendsWorkspace=dynamic(()=>import('./friends-workspace').then(module=>module.FriendsWorkspace),{loading:sectionLoading});
 const Exams=dynamic(()=>import('./exams').then(module=>module.Exams),{loading:sectionLoading});
 const Journal=dynamic(()=>import('./journal').then(module=>module.Journal),{loading:sectionLoading});
@@ -607,6 +608,7 @@ export function Dashboard({initialState,familyEnabled=false}: {familyEnabled?:bo
        {offlineTaskNotice&&<div className="notice" role="status">{offlineTaskNotice} <a className="text-button" href="/offline.html?page=tasks">Görev eşitlemesini gör</a></div>}
        {(!online||networkRecovery)&&!offlineTaskNotice&&!queuedJobs&&!busy&&<OfflineSummaryLink owner={offlineOwner}/>}
        {page==='today'&&(!profile||welcome)&&<div className="setup-banner"><GraduationCap size={22}/><div><strong>{welcome?'Çalışma alanın hazır.':'Okul ve üniversite derslerine de yer aç.'}</strong><p>{welcome?'İlk görevini oluşturabilir, dersini seçip sayacı başlatabilir veya sınav sonuçlarını girebilirsin.':'YKS geçmişini koruyarak öğrenci profilini ve derslerini kişiselleştir.'}</p></div><button className="text-button" onClick={()=>{setPersonalizing(true);go('settings');}}>Öğrenci profilim<ChevronRight size={16}/></button>{welcome&&<button className="icon-button" aria-label="Karşılama bilgisini kapat" onClick={()=>setWelcome(false)}><X size={16}/></button>}</div>}
+       {todayState&&familyEnabled&&page==='today'&&<SiblingRace onManage={()=>go('family')}/>}
        {todayState&&page==='today'&&<Today state={todayState} preview={previewEnabled} command={command} busy={instantBusy} offset={offset} go={go} openTimer={openTimer} expandTimer={openFocusTimer} onTask={id=>openSearchResult('tasks',id)} addTask={()=>{go('tasks');setNewTask(true)}} openExamDateSettings={openExamDateSettings} openPractice={openPractice}/>}
        {state&&page==='tasks'&&<Tasks key={searchTarget?.visit} initialTaskId={searchTarget?.id} state={state} command={command} busy={instantBusy} requestNew={newTask} onNewHandled={()=>setNewTask(false)}/>}
        {state&&page==='coach'&&(state.configured&&state.authenticated?
@@ -624,7 +626,7 @@ export function Dashboard({initialState,familyEnabled=false}: {familyEnabled?:bo
        {state&&page==='analysis'&&<Analysis initialFocus={reportFocus} onOpenDay={date=>goFromReport('stats',date)} onOpenTasks={()=>go('tasks')} onOpenJournal={()=>go('journal')} journalAnalysisEnabled={state.settings?.journal_analysis_enabled===true}/>}
        {state&&page==='stats'&&<StatisticsWorkspace initialDate={linkedDate} state={state} practiceState={previewEnabled&&todayState?todayState:state} command={command} busy={instantBusy} preview={previewEnabled} go={goFromReport} view={statisticsView} onViewChange={setStatisticsView}/>}
        {state&&page==='friends'&&<FriendsWorkspace/>}
-       {familyEnabled&&page==='family'&&<FamilyWorkspace/>}
+       {familyEnabled&&page==='family'&&<><SiblingRace/><FamilyWorkspace/></>}
        <footer className="page-footer"><span>Her gün aynı olmak zorunda değil.</span><a href="/classroom">Hesap ve sınıf alanı</a><span>YKSim <span className="subtle">·</span> Kişisel çalışma alanın</span></footer>
      </main>
    </div>

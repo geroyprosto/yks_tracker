@@ -33,7 +33,7 @@ const deviceInput=z.discriminatedUnion('op',[
 const origins=['https://appassets.androidplatform.net','https://kuromi-akademi.localhost'];
 const digest=(kind:string,s:string)=>createHash('sha256').update('sibling:'+kind+':'+s).digest('hex');
 type Params={p_owner:string|null;p_token:string|null;p_code:string|null;p_data:Record<string,unknown>};
-const releases={android:4,windows:2};
+const releases={android:4,windows:4};
 async function execute(params:Params):Promise<Record<string,unknown>>{
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY?.trim();
  if(!url||!key||process.env.CLASSROOM_DEMO_ENABLED==='true')throw Error('Unavailable');

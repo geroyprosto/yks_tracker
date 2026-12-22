@@ -4,7 +4,8 @@ import {relay} from '../supabase/functions/kuromi-device/index';
 import {kuromiVersion,result} from '../src/lib/sibling';
 import {exchangeSibling,manageSibling} from '../src/lib/server/sibling';
 
-test('Kuromi version names distinguish Android 2.2 from the unchanged Windows client',()=>{
+test('Kuromi versions include the Windows race panel and Android 2.2',()=>{
+ assert.equal(kuromiVersion('windows',4),'2.2');
  assert.equal(kuromiVersion('android',4),'2.2');
  assert.equal(kuromiVersion('android',3),'2.1');
  assert.equal(kuromiVersion('android',2),'2.0');

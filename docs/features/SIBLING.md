@@ -8,6 +8,8 @@ Masaüstü sunucusu `GET /api/sibling/desktop` için ayrı bir okuma yetkisi kul
 
 ## Kuromi Akademi
 
+Windows 2.2 sürümünü **Ailem → Cihazlar → Bilgisayar → EXE indir** ile alın. Önceki pencereyi kapatın ve yeni EXE’yi kardeşinizin bilgisayarında açın. **Ayarlar → Masaüstüne kur** ile kısayol oluşturabilirsiniz. İlk bağlantıda ana sayfada **Kardeşler yarışı → YKSİM’e bağla** görünür. Aile PIN’ini bu cihazda girin ya da oluşturun. YKSİM’de **Bilgisayar** satırından aldığınız kodu kullanın. Telefonda yeniden bağlantı gerekmez. Bağlanan cihaz, yarışın görünürlüğü için YKSİM’deki seçimi izler.
+
 YKSİM sahibi **Ailem → Kuromi Akademi · Kardeşim** üzerinden telefon ve bilgisayarı ayrı ayrı bağlar. Her kod tek kullanımlıktır ve 10 dakika geçerlidir. Kuromi'de **Ayarlar → Aile ayarları → YKSİM’e bağla** yolunu izleyin. Cihazları ayrı ayrı iptal edebilirsiniz. Giriş bilgilerini veya aile PIN'ini diğer uygulamaya vermeyin.
 
 - **Hedefler** bölümünde iki adı, günlük hedefleri, günlük bonusu, haftalık süre ve ödülü, görev kilidini ve yarışın görünürlüğünü ayarlayın. Ayarlar bugünden itibaren geçerlidir. Önceki günlerin hedefleri korunur.

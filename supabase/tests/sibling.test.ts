@@ -22,18 +22,27 @@ test('sibling room: grants, pairing, time union, goals, messages and tasks',asyn
   }
   await db.query("insert into public.owner_allowlist(user_id) values($1)",[owner]);
   const device='a'.repeat(64),pc='b'.repeat(64),code='c'.repeat(64),code2='d'.repeat(64);
+  const desktop='1'.repeat(64),calendar='2'.repeat(64),race='3'.repeat(64);
+  const board=async(hash:string)=>(await db.query<{v:null|{enabled:boolean;days:unknown[];name:string}}>(
+    'select public.yks_desktop_race($1) v',[hash])).rows[0].v;
+  await assert.rejects(db.query("insert into private.time_devices(token_hash,user_id,kind,race_read_hash) values($1,$2,'watch',$3)",[desktop,owner,race]),/desktop_race_only/);
+  await db.query("insert into private.time_devices(token_hash,user_id,kind,calendar_read_hash,race_read_hash) values($1,$2,'desktop',$3,$4)",[desktop,owner,calendar,race]);
+  await assert.rejects(db.query('update private.time_devices set race_read_hash=calendar_read_hash'),/desktop_race_only/);
   type Score={ok:boolean;room:boolean;today:string;days:{kid:number;me:number;kidGoal:number}[];tasks:{done:boolean}[];devices?:unknown;myLive:boolean};
   const rpc=async(data:object,token:string|null=null,key:string|null=null,actor=owner)=>
     (await db.query<{v:Score}>('select public.yks_sibling_exchange($1,$2,$3,$4) v',[token?null:actor,token,key,JSON.stringify(data)])).rows[0].v;
   for(const role of ['anon','authenticated']){
     await db.exec('set role '+role);
     await assert.rejects(rpc({op:'open'}),/permission denied/);
+    await assert.rejects(board(race),/permission denied/);
     await assert.rejects(db.query('select * from private.sibling_room'),/permission denied/);
     await db.exec('reset role');
   }
   await db.exec('set role service_role');
   assert.equal((await rpc({op:'open'},null,null,other)).ok,false);
   assert.equal((await rpc({op:'open'})).room,false);
+  for(const wrong of [desktop,calendar,pc,device])assert.equal(await board(wrong),null);
+  assert.deepEqual(await board(race),{enabled:false});
   const cfg={me:360,kid:40,name:'Test',alias:'Ben',weekly:120,bonus:10,gift:'Test',lock:false,enabled:true};
   await rpc({op:'settings',settings:cfg});
   const {today}=await rpc({op:'issue',slot:'android'},null,code);
@@ -60,6 +69,14 @@ test('sibling room: grants, pairing, time union, goals, messages and tasks',asyn
   assert(view.tasks[0].done&&!view.devices&&!JSON.stringify(view).includes(owner));
   const changed=await rpc({op:'settings',settings:{...cfg,kid:30}});
   assert.deepEqual(changed.days.map(d=>d.kidGoal),[40,30]);
+  const snapshot=await board(race);
+  assert.deepEqual(snapshot?.days,changed.days);
+  assert.equal(snapshot?.name,cfg.name);
+  assert.deepEqual(Object.keys(snapshot!).sort(),['asOf','days','enabled','kidLive','myLive','name']);
+  await rpc({op:'settings',settings:{...cfg,enabled:false}});
+  assert.deepEqual(await board(race),{enabled:false});
+  await db.exec('reset role;update private.time_devices set race_read_hash=null;set role service_role');
+  assert.equal(await board(race),null);
   await rpc({op:'revoke',slot:'android'});
   assert(!(await rpc(sync,device)).ok);assert((await rpc(sync,pc)).ok);
   assert((await rpc({op:'leave'},pc)).ok);assert(!(await rpc(sync,pc)).ok);

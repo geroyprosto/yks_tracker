@@ -1,5 +1,13 @@
 # Kardeşler yarışı
 
+## YKSİM Koç masaüstü
+
+**Bugün** sayfasındaki tablo web ile aynı puanı okur. **Yönet** düğmesi tarayıcıda YKSİM → Ailem sayfasını açar. Masaüstünde tamamlanan oturumlar süre eşitlemesiyle puana katılır. Bu bilgisayar Kuromi'nin bilgisayar bağlantısını kullanmaz.
+
+Masaüstü sunucusu `GET /api/sibling/desktop` için ayrı bir okuma yetkisi kullanır. Eşleşmiş bilgisayarın yerel `raceCredential` çıktısının SHA-256 özetini o cihazın `private.time_devices.race_read_hash` alanına tanımlayın. Yetkiyi geri almak için alanı NULL yapın. Ham anahtarlar kullanıcı arayüzüne, depoya veya günlüklere yazılmaz.
+
+## Kuromi Akademi
+
 YKSİM sahibi **Ailem → Kuromi Akademi · Kardeşim** üzerinden telefon ve bilgisayarı ayrı ayrı bağlar. Her kod tek kullanımlıktır ve 10 dakika geçerlidir. Kuromi'de **Ayarlar → Aile ayarları → YKSİM’e bağla** yolunu izleyin. Cihazları ayrı ayrı iptal edebilirsiniz. Giriş bilgilerini veya aile PIN'ini diğer uygulamaya vermeyin.
 
 - **Hedefler** bölümünde iki adı, günlük hedefleri, günlük bonusu, haftalık süre ve ödülü, görev kilidini ve yarışın görünürlüğünü ayarlayın. Ayarlar bugünden itibaren geçerlidir. Önceki günlerin hedefleri korunur.

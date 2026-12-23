@@ -71,7 +71,7 @@ export function useChartTooltip(className?: string) {
     };
   }
 
-  return {triggerProps, close, tooltip: active ? <ChartTooltip id={id} active={active} className={className} onPointerEnter={cancelClose} onPointerLeave={leave}/> : null};
+  return {triggerProps, close, activeKey: active?.key, tooltip: active ? <ChartTooltip id={id} active={active} className={className} onPointerEnter={cancelClose} onPointerLeave={leave}/> : null};
 }
 
 function ChartTooltip({id, active, className, onPointerEnter, onPointerLeave}: {

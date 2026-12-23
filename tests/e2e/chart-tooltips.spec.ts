@@ -100,6 +100,33 @@ test('monthly chart hover targets stay centered on their visible SVG dots', asyn
   }
 });
 
+test('the same eight results fit both panels down to a 320px screen', async ({page}) => {
+  await openExams(page, [72, 78, 75, 82, 79, 84, 81, 86.5].map((net, index) =>
+    exam('TYT ' + index, '2026-09-' + String(index * 3 + 2).padStart(2, '0'), net)));
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({width, height: 900});
+    for (const tab of ['Aylık görünüm', 'Ayrıntılı analiz']) {
+      await page.getByRole('tab', {name: tab}).click();
+      const plot = page.getByRole('tabpanel', {name: tab}).locator('.net-plot-scroll');
+      await expect(plot.locator('[data-chart-point]')).toHaveCount(8);
+      await expect(plot.locator('.net-current')).toHaveText('23 Eyl');
+      await expect.poll(() => plot.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test('an empty month offers a single action for the selected month and format', async ({page}) => {
+  await openExams(page, []);
+  await page.getByRole('button', {name: 'Önceki ay'}).click();
+  const monthly = page.getByRole('tabpanel', {name: 'Aylık görünüm'});
+  await expect(monthly.locator('[data-chart-point]')).toHaveCount(0);
+  await expect(monthly.locator('.net-summary')).toHaveCount(0);
+  await page.getByRole('button', {name: 'Deneme ekle', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'Yeni deneme ekle'});
+  await expect(dialog.getByRole('combobox', {name: 'Tür', exact: true})).toHaveValue('TYT');
+  await expect(dialog.locator('.exam-editor-date summary')).toContainText('31 Ağu 2026');
+});
+
 test('study bars show readable values on hover and focus without clipping the chart edge', async ({page}) => {
   await openExams(page, []);
   await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Çalışma İstatistikleri', exact: true}).click();

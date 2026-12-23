@@ -24,18 +24,18 @@
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 650;
   text-wrap: balance;
 }
 
 .tabs button[aria-selected=true] {
-  background: var(--primary);
+  background: var(--net-line);
   color: var(--on-primary);
 }
 
 .tabs button:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--net-line);
   outline-offset: 3px;
 }
 
@@ -62,50 +62,13 @@
 .panel { min-width: 0; }
 .panel[hidden] { display: none; }
 
-.panel :global(.monthly-exam-chart-card) {
-  flex: none;
-  min-height: 0;
-  padding: 22px;
-  container-type: inline-size;
-}
-
-.panel :global(.monthly-exam-plot-frame) {
-  flex: none;
-  min-height: 190px;
-}
-
-.panel :global(.monthly-exam-plot-wrap) { margin-inline: auto; }
-.panel :global(.monthly-exam-plot-desktop) { min-width: 0; max-width: 684px; }
-.panel :global(.monthly-exam-plot-mobile) { max-width: 328px; }
-.panel :global(.monthly-exam-plot-scroll) { overflow: hidden; }
-.panel :global(.monthly-exam-summary) { margin-bottom: 10px; }
-.panel :global(.monthly-exam-note) { margin-top: 10px; }
-
-.branch, .pair {
+.pair {
   display: grid;
-  align-items: center;
   gap: 12px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
-
-.branch {
-  grid-template-columns: auto minmax(0, 1fr);
-  margin-bottom: 12px;
-}
-
-.branch select, .pair select {
-  min-height: 38px;
-  padding: 8px 10px;
-  color: var(--foreground);
-  border-color: var(--border);
-  background: var(--surface);
-  font-size: 12px;
-  text-overflow: ellipsis;
-}
-
-.branch option, .pair option { background: var(--feature-end); }
-.branch select:focus-visible, .pair select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pair select { text-overflow: ellipsis; }
 
 .comparison {
   display: grid;
@@ -115,15 +78,15 @@
   border-top: 1px solid var(--border);
 }
 
-.comparison h3 { font-size: 15px; }
-.comparison p { font-size: 11px; line-height: 1.5; color: var(--muted); }
+.comparison h3 { font-size: 18px; letter-spacing: -.45px; font-weight: 720; }
+.comparison p { font-size: 13px; line-height: 1.5; color: var(--muted); }
 .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .pair > * { display: grid; min-width: 0; gap: 4px; }
-.pair strong { display: flex; align-items: center; min-height: 38px; overflow-wrap: anywhere; font-size: 12px; }
+.pair strong { display: flex; align-items: center; min-height: 38px; overflow-wrap: anywhere; font-size: 14px; }
 
 .comparison table {
   width: 100%;
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   border-collapse: collapse;
   text-align: right;
@@ -132,29 +95,22 @@
 .comparison th, .comparison td { padding: 8px; font-weight: 500; }
 .comparison tr + tr { border-top: 1px solid var(--border); }
 .comparison th:first-child { text-align: left; overflow-wrap: anywhere; }
-.comparison thead { color: var(--muted); font-size: 11px; }
+.comparison thead { color: var(--muted); font-size: 13px; }
 .comparison .selected { background: var(--surface-raised); }
 .comparison .selected > * { font-weight: 700; }
 .comparison td span { display: inline-block; min-width: 48px; padding: 2px 6px; border-radius: 6px; }
-.gain { color: #a6f4d5; background: #29d1971c; }
-.loss { color: #ffc7be; background: #ff8a781c; }
+.gain { color: var(--net-line); background: color-mix(in srgb, var(--net-line) 10%, transparent); }
+.loss { color: var(--net-loss); background: color-mix(in srgb, var(--net-loss) 10%, transparent); }
 
 @container (max-width: 400px) {
   .pair { grid-template-columns: minmax(0, 1fr); }
   .pair strong { min-height: 0; }
   .comparison th, .comparison td { padding: 8px 3px; }
   .comparison td span { min-width: 0; padding-inline: 4px; }
-  .comparison table { font-size: 11px; }
-}
-
-@container (max-width: 470px) {
-  .panel :global(.monthly-exam-plot-desktop) { display: none; }
-  .panel :global(.monthly-exam-plot-mobile) { display: block; }
-  .panel :global(.monthly-exam-controls) { flex-wrap: wrap; }
+  .comparison table { font-size: 12px; }
 }
 
 @media (max-width: 520px) {
   .tabs { width: 100%; }
-  .tabs button { flex: 1; padding-inline: 8px; }
-  .panel :global(.monthly-exam-chart-card) { padding: 17px; }
+  .tabs button { flex: 1; padding-inline: 3px; font-size: 12px; }
 }

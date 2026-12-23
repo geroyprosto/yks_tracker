@@ -4,13 +4,14 @@ import {useMemo, useRef, useState} from 'react';
 import {ArrowUpRight, CalendarDays, ChartNoAxesCombined, ChevronDown, PenLine, Plus, Trash2} from 'lucide-react';
 import type {AppState, ExamFormat, ExamRecord} from '@/lib/domain/types';
 import {examRange, examRangeError, examSeries, examValue, type ExamGrouping, type ExamPeriod} from '@/lib/exam-analysis';
-import {activeBranchSeries, branchSeries, comparableExams} from '@/lib/exam-comparison';
+import {activeBranchSeries, branchSeries, comparableExams, type BranchSeries} from '@/lib/exam-comparison';
 import {calculateExamResults, calculatePerformanceScore, type AnswerCounts} from '@/lib/exam-results';
 import {formatDay, localDate, type CommandFn} from '@/lib/ui';
 import {Card, Empty} from './primitives';
 import {Modal} from './modal';
 import {MonthlyExamChart} from './monthly-exam-chart';
 import {ExamPlot} from './exam-plot';
+import {NetEmpty, NetSummary} from './net-panel';
 import {ExamComparison} from './exam-comparison';
 import {ExamReview} from './exam-review';
 import styles from './exams-analysis.module.css';
@@ -20,6 +21,7 @@ const codes = [['TYT', 'TYT genel'], ['AYT_SAYISAL', 'AYT sayısal'], ['BRANCH',
 const views = ['monthly', 'details', 'review'] as const;
 type EditorResult = {section_key: string; correct: number; wrong: number; blank?: number} | {section_key: string; net: number};
 type SubjectOption = {value: string; label: string};
+type NewExam = {format: ExamRecord['format_code']; date: string; branch?: BranchSeries};
 
 function subjectOptions(exams: ExamRecord[], formats: ExamFormat[], format: ExamRecord['format_code']): SubjectOption[] {
   const options = new Map<string, SubjectOption>();
@@ -49,6 +51,7 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
   const today = localDate(undefined, state.settings?.timezone);
   const [analysisView, setAnalysisView] = useState<typeof views[number]>(initialReviewId ? 'review' : initialDate ? 'details' : 'monthly');
   const [editing, setEditing] = useState<ExamRecord | null | undefined>(undefined);
+  const [defaults, setDefaults] = useState<NewExam>();
   const [deleting, setDeleting] = useState<ExamRecord | null>(null);
   const [format, setFormat] = useState<ExamRecord['format_code']>(() =>
     exams.find(exam => exam.exam_date === initialDate)?.format_code ?? 'TYT');
@@ -83,6 +86,11 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
     : baseline === earlier[0] ? 'Önceki sonuca göre' : 'Seçili denemeye göre';
   const change = latest?.value == null || prior == null ? null : latest.value - prior;
 
+  function addExam(format: ExamRecord['format_code'], date: string, branch?: BranchSeries) {
+    setDefaults({format, date, branch});
+    setEditing(null);
+  }
+
   function openReview(id: string) {
     setReviewId(id);
     setAnalysisView('review');
@@ -96,7 +104,7 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
         <h2>Deneme sonuçların</h2>
         <p>Derslerinin doğru ve yanlışlarını gir, net gelişimini zaman içinde gör.</p>
       </div>
-      <button className="button primary" disabled={!state.authenticated} onClick={() => setEditing(null)}><Plus size={17}/>Deneme ekle</button>
+      <button className="button primary" disabled={!state.authenticated} onClick={() => addExam('TYT', today)}><Plus size={17}/>Deneme ekle</button>
     </div>
     {preview && <p className="practice-preview-note">Bu denemeler yalnız grafik önizlemesidir; gerçek sonuçlar değildir ve kaydedilmez.</p>}
     <div className="exam-overview">
@@ -115,7 +123,7 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
           <button ref={reviewTab} type="button" role="tab" id="exam-review-tab" aria-controls="exam-review-panel" aria-selected={analysisView === 'review'} tabIndex={analysisView === 'review' ? 0 : -1} onClick={() => setAnalysisView('review')}>Yanlış ve boşlar</button>
         </div>
         <div className={styles.panel} role="tabpanel" id="exam-monthly-panel" aria-labelledby="exam-monthly-tab" hidden={analysisView !== 'monthly'}>
-          <MonthlyExamChart exams={exams} preview={preview} today={today} branches={branches} onOpen={selection => {
+          <MonthlyExamChart exams={exams} today={today} branches={branches} onAdd={state.authenticated ? addExam : undefined} onOpen={selection => {
             setFormat(selection.format);
             setSubject(selection.subject);
             setPeriod(selection.start.slice(0, 7) === today.slice(0, 7) ? 'month' : 'custom');
@@ -127,7 +135,8 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
           }}/>
         </div>
         <div className={styles.panel} role="tabpanel" id="exam-details-panel" aria-labelledby="exam-details-tab" hidden={analysisView !== 'details'}>
-          <Card className="ambient-card exam-chart-card" title="Net gelişimi" eyebrow="DENEME ANALİZİ" action={<ChartNoAxesCombined size={18}/> }>
+          <section className="net-surface net-panel exam-chart-card">
+            <header className="net-head"><h2>Net gelişimi</h2></header>
             <div className="exam-filters">
               <label>Tür<select value={format} onChange={event => {setFormat(event.target.value as typeof format); setSubject('total');}}>{codes.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
               <label>Ders<select value={activeSubject} onChange={event => setSubject(event.target.value)} disabled={format === 'BRANCH' && !branch}>
@@ -141,20 +150,20 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
               <label>Başlangıç<input type="date" aria-invalid={!!rangeError} value={customStart} onChange={event => setCustomStart(event.target.value)}/></label>
               <label>Bitiş<input type="date" aria-invalid={!!rangeError} value={customEnd} onChange={event => setCustomEnd(event.target.value)}/></label>
             </div>}
-            {rangeError ? <p className="soft-copy" role="alert">{rangeError}</p> : <>
-              <div className="exam-chart-summary" aria-live="polite">
-                <div><span>{grouping === 'exam' ? 'Son net' : 'Son ortalama'}</span><strong>{latest?.value == null ? '—' : tr(latest.value)}</strong></div>
-                <div><span>{changeLabel}</span><strong>{change === null ? '—' : (change > 0 ? '+' : '') + tr(change)}</strong></div>
-                <div><span>Deneme sayısı</span><strong>{examCount}</strong></div>
-              </div>
-              {valid.length ? <ExamPlot key={[format, activeSubject, grouping, start, end].join('|')} points={points} measure="net" exams={filtered} grouping={grouping} sectionLabel={selectedSubject ? `${selectedSubject.label} net` : 'Toplam net'}/> : <Empty icon={<ChartNoAxesCombined/>} title="Bu seçimde sonuç yok" text={selectedSubject ? 'Bu dersin netlerini görmek için denemelerindeki ders sonuçlarını gir.' : 'İlk denemeni eklediğinde net grafiğin burada oluşacak.'}/>}
+            {rangeError ? <p className="net-note" role="alert">{rangeError}</p> : latest?.value == null ?
+              <NetEmpty title="Bu seçimde sonuç yok"
+                text={filtered.length && selectedSubject ? 'Bu dersin netlerini görmek için denemelerindeki ders sonuçlarını gir.' : 'Dönemi değiştir veya yeni bir deneme ekle.'}
+                onAdd={state.authenticated ? () => addExam(format, end < today ? end : today, branch) : undefined}/> : <>
+              <NetSummary latest={latest.value} average={grouping !== 'exam'} change={change} changeLabel={changeLabel} count={examCount}/>
+              <ExamPlot key={[format, activeSubject, grouping, start, end].join('|')} points={points}
+                exams={filtered} grouping={grouping} sectionLabel={selectedSubject ? `${selectedSubject.label} net` : 'Toplam net'}/>
               {baseline && <ExamComparison latest={latestExam} earlier={earlier} prior={baseline} section={sectionKey}
                 onSelect={priorId => setComparison({latestId: latestExam.id, priorId})}/>}
               {latestExam && <button className={`text-button ${styles.reviewLink}`} type="button" onClick={() => openReview(latestExam.id)}>
                 Bu denemenin yanlış ve boşlarını incele <ArrowUpRight size={15} aria-hidden="true"/>
               </button>}
             </>}
-          </Card>
+          </section>
         </div>
         <div className={styles.panel} role="tabpanel" id="exam-review-panel" aria-labelledby="exam-review-tab" hidden={analysisView !== 'review'}>
           {analysisView === 'review' && <ExamReview exam={reviewed} archive={archive} onSelect={setReviewId}
@@ -162,7 +171,7 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
             readOnly={preview || !state.authenticated} onEdit={setEditing}/>}
         </div>
       </div>
-      <Card className="ambient-card exam-list-card" title="Deneme kayıtların" eyebrow="SONUÇ ARŞİVİ" action={<span className="pill">{exams.length} kayıt</span>}>
+      <Card className="net-surface exam-list-card" title="Deneme kayıtların" action={<span className="pill">{exams.length} kayıt</span>}>
         {exams.length === 0 ? <Empty icon={<ChartNoAxesCombined/>} title="Henüz deneme kaydı yok" text="Derslerinin doğru ve yanlışlarını girerek ilk denemeni kaydet."/> :
           <div className="exam-records">{archive.map(exam => <article className="exam-record" key={exam.id}>
             <div className="exam-record-main">
@@ -185,21 +194,22 @@ export function Exams({state, command, busy, preview = false, initialDate, initi
           </article>)}</div>}
       </Card>
     </div>
-    {editing !== undefined && <ExamEditor key={editing?.id ?? 'new'} record={editing} formats={formats} today={today} examCount={preview ? 0 : exams.length} busy={busy} onClose={() => setEditing(undefined)} onSave={async (type, payload) => {if (await command(type, payload)) setEditing(undefined);}}/>}
+    {editing !== undefined && <ExamEditor key={editing?.id ?? 'new'} record={editing} defaults={editing ? undefined : defaults} formats={formats} today={today} examCount={preview ? 0 : exams.length} busy={busy} onClose={() => setEditing(undefined)} onSave={async (type, payload) => {if (await command(type, payload)) setEditing(undefined);}}/>}
     {deleting && <Modal title="Denemeyi sil" onClose={() => setDeleting(null)}><div className="exam-delete-dialog"><p><strong>{deleting.name}</strong> kaydı ve grafiklerdeki sonucu silinecek.</p><div className="form-actions"><button className="button secondary" onClick={() => setDeleting(null)}>Vazgeç</button><button className="button primary" disabled={busy} onClick={async () => {if (await command('exam.delete', {id: deleting.id, expected_revision: deleting.revision})) setDeleting(null);}}>Kaydı sil</button></div></div></Modal>}
   </div>;
 }
 
-function ExamEditor({record, formats, today, examCount, busy, onClose, onSave}: {
-  record: ExamRecord | null; formats: ExamFormat[]; today: string; examCount: number; busy: boolean;
+function ExamEditor({record, defaults, formats, today, examCount, busy, onClose, onSave}: {
+  record: ExamRecord | null; defaults?: NewExam; formats: ExamFormat[]; today: string; examCount: number; busy: boolean;
   onClose: () => void; onSave: (type: string, payload: Record<string, unknown>) => Promise<void>;
 }) {
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [formatCode, setFormatCode] = useState<'TYT' | 'AYT_SAYISAL' | 'BRANCH'>(record?.format_code ?? 'TYT');
-  const [branchSubject, setBranchSubject] = useState(record?.format_code === 'BRANCH' ? record.format_snapshot.sections[0]?.label ?? '' : '');
-  const [branchCount, setBranchCount] = useState(record?.format_code === 'BRANCH' ? String(record.format_snapshot.total_questions) : '40');
-  const [examDate, setExamDate] = useState(record?.exam_date ?? today);
+  const [formatCode, setFormatCode] = useState<ExamRecord['format_code']>(record?.format_code ?? defaults?.format ?? 'TYT');
+  const branchFormat = record?.format_code === 'BRANCH' ? record.format_snapshot : defaults?.branch?.exams[0]?.format_snapshot;
+  const [branchSubject, setBranchSubject] = useState(branchFormat?.sections[0]?.label ?? '');
+  const [branchCount, setBranchCount] = useState(String(branchFormat?.total_questions ?? 40));
+  const [examDate, setExamDate] = useState(record?.exam_date ?? defaults?.date ?? today);
   const [answers, setAnswers] = useState<Record<string, {correct: string; wrong: string}>>(() => Object.fromEntries(
     (record?.results ?? []).filter(row => row.correct !== null && row.wrong !== null).map(row => [row.section_key, {correct: String(row.correct), wrong: String(row.wrong)}]),
   ));

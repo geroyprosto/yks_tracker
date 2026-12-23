@@ -113,7 +113,7 @@ export function ExamReview({exam, archive, onSelect, topics, onOpenTopic, comman
   readOnly: boolean; onEdit: (record: ExamRecord) => void;
 }) {
   const [editingNote, setEditingNote] = useState<ExamRecord>();
-  return <Card className={styles.review} title="Yanlış ve boşlar" eyebrow="DENEME İNCELEMESİ">
+  return <Card className={`net-surface ${styles.review}`} title="Yanlış ve boşlar">
     {!exam ? <Empty title="Henüz deneme yok" text="İlk denemeni eklediğinde yanlış ve boşlarını ders ders inceleyebilirsin."/> : <>
       <div className={styles.picker}>
         <select aria-label="İncelenen deneme" value={exam.id} onChange={event => onSelect(event.target.value)}>

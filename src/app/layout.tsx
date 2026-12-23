@@ -7,7 +7,7 @@ import './timer-setup.css';
 import './ambient-cards.css';
 import './practice-insights.css';
 import './exams.css';
-import './monthly-exam-chart.css';
+import './net-panel.css';
 import './today-layout.css';
 import './google-calendar.css';
 import './study-statistics.css';

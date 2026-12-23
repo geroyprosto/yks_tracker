@@ -1,0 +1,265 @@
+/* Separate chart inks keep the same visual hierarchy in all ten theme/appearance pairs. */
+:root, :root[data-theme=ocean] {
+  --net-base: #040f19; --net-edge: #042933; --net-line: #65e7ff; --net-tide: #219df1;
+}
+:root[data-theme=black] {
+  --net-base: #030c0e; --net-edge: #02231f; --net-line: #74f8c7; --net-tide: #16c6b5;
+}
+:root[data-theme=rose] {
+  --net-base: #180c15; --net-edge: #391426; --net-line: #ff93b0; --net-tide: #fb5970;
+}
+:root[data-theme=plum] {
+  --net-base: #100c20; --net-edge: #291639; --net-line: #dfacff; --net-tide: #9a7aff;
+}
+:root[data-theme=pastel] {
+  --net-base: #171324; --net-edge: #372132; --net-line: #ffc5b3; --net-tide: #c5a1ff;
+}
+:root[data-appearance=light][data-theme=ocean] {
+  --net-base: #fcfeff; --net-edge: #ddf6ff; --net-line: #006b89; --net-tide: #009ddd;
+}
+:root[data-appearance=light][data-theme=rose] {
+  --net-base: #fffdfd; --net-edge: #ffe7ee; --net-line: #ac1c50; --net-tide: #df5067;
+}
+:root[data-appearance=light][data-theme=plum] {
+  --net-base: #fefcff; --net-edge: #f2e5ff; --net-line: #7736a1; --net-tide: #935bd8;
+}
+:root[data-appearance=light][data-theme=pastel] {
+  --net-base: #fffcfb; --net-edge: #f9e8f7; --net-line: #a43d29; --net-tide: #a580df;
+}
+:root[data-theme=white] {
+  --net-base: #fff; --net-edge: #e0f6ef; --net-line: #006952; --net-tide: #2fa994;
+}
+
+.net-surface, .net-tooltip {
+  --foreground: #fbfcff;
+  --muted: #c2c8d0;
+  --net-tip: #f0fff9;
+  --net-loss: #ffb09d;
+  --on-primary: #051416;
+  --surface: var(--net-base);
+  --primary: var(--net-line);
+  --feature-glow: var(--net-line);
+  --border: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --surface-raised: color-mix(in srgb, var(--net-line) 9%, var(--net-base));
+  color: var(--foreground);
+  color-scheme: dark;
+}
+:is(:root[data-appearance=light], :root[data-theme=white]) :is(.net-surface,.net-tooltip) {
+  --foreground: #141e29;
+  --muted: #465263;
+  --net-tip: var(--net-line);
+  --net-loss: #a0241b;
+  --on-primary: #fff;
+  color-scheme: light;
+}
+.exam-page .net-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--net-line) 13%, var(--panel-edge));
+  border-radius: 18px;
+  background: radial-gradient(ellipse 85% 145% at 110% 17%, var(--net-edge), transparent 95%), var(--net-base);
+  box-shadow: var(--panel-shadow);
+}
+.net-panel {
+  --pad: clamp(18px, 2vw, 32px);
+  padding: var(--pad);
+  container-type: inline-size;
+}
+.net-panel :is(select, input), .net-surface select {
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 29%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 620;
+  text-overflow: ellipsis;
+}
+.net-surface select { cursor: pointer; }
+.net-surface :is(select, input):hover { border-color: var(--net-line); }
+.net-surface option { color: var(--foreground); background: var(--net-base); }
+.net-surface :is(select, button, input):focus-visible { outline: 2px solid var(--net-line); outline-offset: 2px; }
+.net-surface .card-head h2, .net-head h2 {
+  color: var(--foreground);
+  font-size: clamp(22px, 3.15cqi, 34px);
+  line-height: 1.25;
+  letter-spacing: -.04em;
+  font-weight: 780;
+}
+.net-surface.exam-list-card .card-head h2 { font-size: 19px; }
+.net-head {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: clamp(10px, 2.3cqi, 32px);
+  align-items: center;
+}
+.net-head h2 { grid-column: 1; }
+.net-head button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  min-height: 36px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+.net-head :is(select, button, strong) { font-size: clamp(14px, 1.85cqi, 18px); font-weight: 670; }
+.net-format { position: relative; }
+.net-format select {
+  appearance: none;
+  width: 10em;
+  field-sizing: content;
+  padding: 7px 38px 7px 13px;
+  border-color: color-mix(in srgb, var(--foreground) 47%, transparent);
+}
+@supports (field-sizing: content) { .net-format select { width: auto; } }
+.net-format svg { position: absolute; right: 10px; top: 50%; translate: 0 -50%; pointer-events: none; }
+.net-month { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
+.net-month strong { min-width: 7.25em; text-align: center; }
+.net-month button { width: 34px; border-radius: 7px; }
+.net-month button:not(:disabled):hover { color: var(--net-line); background: var(--surface-raised); }
+.net-head .net-open { gap: 6px; white-space: nowrap; }
+.net-open::before { content: ''; height: 1.25em; width: 1px; background: var(--muted); margin-right: clamp(6px, 1.8cqi, 22px); }
+.net-head .net-open:hover { color: var(--net-line); }
+.net-branch, .exam-filters, .exam-dates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.net-branch, .exam-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.net-branch { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.net-branch, .net-panel label:not(.net-format) { min-width: 0; font-size: 13px; color: var(--muted); font-weight: 570; }
+.net-panel label:not(.net-format) :is(select,input) { display: block; margin-top: 4px; }
+.net-summary {
+  display: flex;
+  align-items: center;
+  gap: clamp(24px, 4cqi, 52px);
+  margin: clamp(20px, 3.15cqi, 40px) 0 clamp(12px, 2.3cqi, 32px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.net-summary span { font-size: clamp(13px, 1.8cqi, 18px); color: var(--muted); }
+.net-summary strong { display: flex; gap: .24em; align-items: center; font-size: clamp(21px, 2.9cqi, 32px); font-weight: 760; letter-spacing: -.035em; }
+.net-result { display: flex; align-items: baseline; gap: .45em; white-space: nowrap; }
+.net-result strong { font-size: clamp(43px, 6.8cqi, 78px); line-height: 1.12; letter-spacing: -.052em; font-weight: 800; }
+.net-result span:last-child { font-size: clamp(17px, 2.4cqi, 25px); letter-spacing: -.025em; }
+.net-change strong { color: var(--net-line); }
+.net-change .net-loss { color: var(--net-loss); }
+.net-change svg { width: .95em; height: .95em; }
+.net-count { padding-left: clamp(22px, 3.35cqi, 46px); border-left: 1px solid color-mix(in srgb, var(--muted) 60%, transparent); }
+.net-note { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.net-note[role=alert] { color: var(--net-loss); }
+
+.net-plot-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.net-plot-canvas { height: clamp(190px, 24cqi, 315px); position: relative; }
+.net-plot { display: block; position: relative; width: 100%; height: 100%; overflow: visible; }
+.net-plot text { fill: var(--muted); font-weight: 560; font-size: clamp(12px, 1.7cqi, 16px); font-variant-numeric: tabular-nums; }
+.net-plot .net-current { fill: var(--net-line); font-weight: 780; }
+.net-plot .exam-plot-value {
+  fill: var(--foreground);
+  stroke: var(--net-base);
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-weight: 720;
+}
+.net-gridline { stroke: var(--muted); opacity: .31; stroke-dasharray: 4 5; }
+.net-axis { stroke: var(--muted); opacity: .48; }
+.net-tick { stroke: var(--muted); }
+.net-guide { stroke: var(--net-line); stroke-width: 1.4; stroke-dasharray: 3 4; }
+.net-plot-canvas [data-chart-point] { max-width: var(--target-size); }
+.net-plot-canvas [data-chart-point]:is(:hover,[data-tooltip-active])::after { border-color: var(--net-line); }
+.net-empty {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-height: clamp(228px, 29cqi, 370px);
+}
+.net-empty h3 { font-size: clamp(22px, 3.3cqi, 36px); line-height: 1.25; font-weight: 770; letter-spacing: -.04em; }
+.net-empty p { color: var(--muted); font-size: clamp(14px, 1.95cqi, 19px); margin-top: 9px; max-width: 39ch; }
+.net-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  margin-top: clamp(18px, 3.5cqi, 34px);
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--net-line);
+  color: var(--on-primary);
+  font-size: clamp(15px, 2cqi, 18px);
+  font-weight: 750;
+}
+.net-add:hover { background: color-mix(in srgb, var(--net-line) 88%, var(--foreground)); }
+.net-horizon { position: absolute; z-index: -1; pointer-events: none; }
+.net-empty .net-horizon {
+  bottom: calc(-1 * var(--pad));
+  left: calc(-1 * var(--pad));
+  width: calc(100% + 2 * var(--pad));
+  height: 100%;
+  mask-image: linear-gradient(90deg, #0004, #0002 29%, #000 65%);
+}
+.net-plot-canvas .net-horizon { width: 100%; bottom: 31px; height: 76%; opacity: .56; mask-image: linear-gradient(90deg,transparent,black 30%,black 70%,transparent); }
+:root[data-simple=true] .exam-page .net-surface { background: var(--net-base); }
+:root[data-simple=true] :is(.net-strands, .net-horizon) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced=true],[data-simple=true]) .net-strands { animation: net-appear .55s ease-out; }
+  @keyframes net-appear { from { opacity: 0; } to { opacity: 1; } }
+}
+
+@container (max-width: 660px) {
+  .exam-filters { grid-template-columns: repeat(2,minmax(0, 1fr)); gap: 10px; }
+  .net-head { grid-template-columns: minmax(0,1fr) auto; gap: 15px 6px; }
+  .net-head h2 { grid-column: 1/-1; grid-row: 1; justify-self: start; }
+  .net-head .net-open { grid-column: 2; grid-row: 1; justify-self: end; }
+  .net-open::before { display: none; }
+  .net-format { grid-column: 1; grid-row: 2; justify-self: start; max-width: 100%; }
+  .net-month { grid-column: 2; grid-row: 2; justify-self: end; }
+  .net-month button { width: 30px; }
+  .net-summary { gap: 18px; }
+  .net-count { padding-left: 18px; }
+  .net-summary strong { font-size: 19px; }
+  .net-result strong { font-size: 40px; }
+}
+@container (max-width: 510px) {
+  .net-empty { align-items: start; padding-top: 25px; min-height: 290px; }
+  .net-empty .net-horizon { height: 60%; mask-image: linear-gradient(90deg, #0004, #000 80%); }
+  .net-summary { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px 17px; }
+  .net-result { grid-column: 1/-1; }
+  .net-result strong { font-size: 46px; }
+  .net-count { padding-left: 16px; }
+  .net-change[hidden] + .net-count { border: none; padding-left: 0; }
+  .net-result:has(+ [hidden]) { grid-column: auto; }
+  .net-summary span { font-size: 12px; }
+  .net-plot-canvas { height: 176px; }
+  .net-format select { max-width: 100%; padding-inline: 9px 27px; }
+  .net-format svg { right: 6px; }
+  .net-plot text { font-size: 12px; }
+}
+@container (max-width: 340px) {
+  .net-head h2 { font-size: 19px; }
+  .net-head :is(select, button, strong) { font-size: 13px; }
+  .net-head .net-open { gap: 2px; }
+  .net-head { grid-template-columns: minmax(0,1fr) auto; }
+  .net-month strong { min-width: 6.2em; }
+  .net-month { gap: 0; }
+  .net-month button { width: 27px; }
+  .net-summary { gap: 10px; }
+  .net-summary strong { font-size: 17px; }
+  .net-result strong { font-size: 37px; }
+  .net-count { padding-left: 10px; }
+  .net-panel :is(select, input) { font-size: 13px; padding-inline: 6px; }
+  .net-panel .net-format select { padding-right: 25px; }
+  .exam-dates { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .net-panel { --pad: 15px; }
+}

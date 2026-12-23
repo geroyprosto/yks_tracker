@@ -44,7 +44,7 @@ test('monthly progress lives in Exams and Today task actions still raise the rin
   expect(transition).toContain('0.85s');
   await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Sınav Sonuçları', exact: true}).click();
   const chart = page.locator('.monthly-exam-chart-card');
-  await expect(chart.getByRole('heading', { name: 'Aylık deneme gelişimin' })).toBeVisible();
+  await expect(chart.getByRole('heading', { name: 'Net gelişimi', exact: true })).toBeVisible();
   const plot = chart.getByRole('img', { name: /net gelişimi/i });
   await expect(plot).toBeVisible();
   await expect(chart.locator('.monthly-exam-summary')).toContainText('52');

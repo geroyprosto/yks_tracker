@@ -91,7 +91,7 @@ test('a known cache generation skips projection but a post-save miss returns fre
  }
 });
 
-test('task, journal, manual-time and education commits advance generations; replay does not',async()=>{
+test('task, day mark, manual-time and education commits advance generations; replay does not',async()=>{
  let previous=(await context()).version;
  const id=randomUUID();
  const task=await command('task.create',{title:'Yeni görev',plan_date:'2026-10-05'},id);
@@ -100,7 +100,7 @@ test('task, journal, manual-time and education commits advance generations; repl
  assert.equal((await context()).version,afterTask);
  await command('task.update',{id:task.id,expected_revision:1,progress:1});
  previous=(await context()).version;assert.notEqual(previous,afterTask);
- const journal=await command('journal.create',{journal_date:'2026-10-05',original_text:'Özel günlük'});
+ const mark=await command('day.mark',{mark_date:'2026-10-05',kind:'rest'});
  assert.notEqual((await context()).version,previous);previous=(await context()).version;
  const manual=await command('manual_study.create',{confirmed_by_user:true,study_date:'2026-10-05',subject:'TYT Matematik',minutes:25});
  assert.notEqual((await context()).version,previous);previous=(await context()).version;
@@ -108,7 +108,7 @@ test('task, journal, manual-time and education commits advance generations; repl
   [randomUUID(),'draft.save',JSON.stringify({expected_revision:0,step:0,data:defaultSetup()})]);
  const full=await snapshot();assert.notEqual(full.version,previous);
  assert.equal(full.state.tasks.find(row=>row.id===task.id)?.progress,1);
- assert.equal(full.state.journal_entries.find(row=>row.id===journal.id)?.original_text,'Özel günlük');
+ assert.equal(full.state.day_marks.find(row=>row.id===mark.id)?.kind,'rest');
  assert.equal(full.state.manual_study_entries?.find(row=>row.id===manual.id)?.duration_seconds,1500);
  assert.equal(full.state.education?.draft?.step,0);
 });

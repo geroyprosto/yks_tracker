@@ -1,6 +1,6 @@
 'use client';
 
-import {ArrowRight, BookOpen, CheckCircle2, ChevronDown, ClipboardList, Clock3, Moon, Smile, Sun, TriangleAlert, Zap} from 'lucide-react';
+import {ArrowRight, BookOpen, CheckCircle2, ChevronDown, ClipboardList, Clock3, Sun, TriangleAlert} from 'lucide-react';
 import type {CoachingReportMetrics} from '@/lib/coaching-report';
 import {formatDay} from '@/lib/ui';
 import styles from './analysis.module.css';
@@ -9,8 +9,6 @@ export type CoachingView = CoachingReportMetrics & {
   directions?: unknown[];
   repetition_results?: unknown[];
   homework_results?: unknown[];
-  diary_observations?: {date: string; text: string; study_label: string}[];
-  journal_note?: string;
   exam_note?: string;
 };
 
@@ -20,12 +18,10 @@ type Props = {
   repetitionResults?: unknown[];
   repetitionCutoff?: string | null;
   homeworkResults?: unknown[];
-  journalNote?: string | null;
   examNote?: string | null;
   live: boolean;
   savedCutoff?: string | null;
   onOpenTasks?: () => void;
-  onOpenJournal?: () => void;
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -108,25 +104,6 @@ function RepetitionRow({item, onOpenTasks}: {item: unknown; onOpenTasks?: () => 
   </div>;
 }
 
-const diaryInfo = {
-  early_wake: {label: 'ERKEN KALKIŞ', Icon: Sun, className: styles.diaryEarly},
-  stress: {label: 'STRES', Icon: Zap, className: styles.diaryStress},
-  sleep: {label: 'UYKU SÜRESİ', Icon: Moon, className: styles.diarySleep},
-  mood: {label: 'RUH HÂLİ', Icon: Smile, className: styles.diaryMood},
-} as const;
-
-function DiaryCard({insight}: {insight: CoachingReportMetrics['diary_insights'][number]}) {
-  const meta = diaryInfo[insight.kind];
-  const groupsReady = insight.type === 'association' && insight.sufficient_data && insight.group_a.count > 0 && insight.group_b.count > 0;
-  return <article className={`${styles.diaryCard} ${meta.className}`} data-testid={`diary-${insight.kind}`}>
-    <div className={styles.diaryTitle}><span className={styles.diaryIcon}><meta.Icon size={23} aria-hidden="true"/></span><div><strong>{meta.label}</strong><p>{insight.text}</p></div></div>
-    {groupsReady ? <div className={styles.diaryComparison}>
-      <span>{insight.group_a.label}<strong>{insight.group_a.average_label}</strong><small>{insight.group_a.count} gün</small></span>
-      <span>{insight.group_b.label}<strong>{insight.group_b.average_label}</strong><small>{insight.group_b.count} gün</small></span>
-    </div> : <p className={styles.diarySample}>{insight.matched_days} eşleşen günlük ve çalışma günü · Şimdilik gözlem</p>}
-  </article>;
-}
-
 function ExamWeek({type, period}: {type: 'TYT' | 'AYT'; period: CoachingReportMetrics['weekly_exam']['TYT']}) {
   if (!period.exams.length) return <div className={styles.examEmpty}><strong>{type}</strong><span>Bu hafta kayıtlı deneme yok.</span></div>;
   const multiple = period.exams.length > 1;
@@ -157,7 +134,7 @@ function ExamWeek({type, period}: {type: 'TYT' | 'AYT'; period: CoachingReportMe
   </article>;
 }
 
-export function AnalysisCoachingPanel({metrics, directions = [], repetitionResults = [], repetitionCutoff, homeworkResults = [], journalNote, examNote, live, savedCutoff, onOpenTasks, onOpenJournal}: Props) {
+export function AnalysisCoachingPanel({metrics, directions = [], repetitionResults = [], repetitionCutoff, homeworkResults = [], examNote, live, savedCutoff, onOpenTasks}: Props) {
   const high = metrics.priority_summary.high;
   const completed = high.done;
   const total = high.total;
@@ -166,7 +143,6 @@ export function AnalysisCoachingPanel({metrics, directions = [], repetitionResul
   const savedDate = dateLabel(savedCutoff);
   const previousDate = dateLabel(metrics.context.previous_cutoff);
   const shownDirections = directions.map(directionParts).filter((item): item is NonNullable<typeof item> => item !== null).slice(0, 3);
-  const diary = metrics.diary_insights.filter(item => item && item.kind in diaryInfo);
   const repetitionTaskCount = new Set(repetitionResults.flatMap(item => {
     const ids = record(item)?.task_ids;
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string' && !!id) : [];
@@ -208,12 +184,6 @@ export function AnalysisCoachingPanel({metrics, directions = [], repetitionResul
         <div className={styles.repetitionRows}>{repetitionResults.slice(0, 4).map((item, index) => <RepetitionRow key={index} item={item} onOpenTasks={onOpenTasks}/>)}</div>
         {repetitionResults.length > 4 && <details className={styles.moreRepetitions}><summary>{repetitionResults.length - 4} konuyu daha göster <ChevronDown size={15} aria-hidden="true"/></summary><div className={styles.repetitionRows}>{repetitionResults.slice(4).map((item, index) => <RepetitionRow key={index + 4} item={item} onOpenTasks={onOpenTasks}/>)}</div></details>}</>
         : <p className={styles.mutedText}>Bu analizde yeni tekrar görevi kaydı yok.</p>}
-    </section>
-    <section className={`${styles.panel} ${styles.diaryPanel}`} aria-labelledby="diary-title"><div className={styles.panelHeading}><span className={styles.panelIcon}><Sun size={22} aria-hidden="true"/></span><div><h3 id="diary-title">Günlüklerin ne söylüyor?</h3><p>Günlük kayıtlarınla aynı günün çalışma süresi</p></div>{onOpenJournal && <button type="button" className={styles.outlineAction} onClick={onOpenJournal}>Günlük kayıtlarını gör <ArrowRight size={15} aria-hidden="true"/></button>}</div>
-      {diary.length ? <div className={styles.diaryGrid}>{diary.map(item => <DiaryCard key={item.kind} insight={item}/>)}</div> : <p className={styles.mutedText}>Günlük ve çalışma günleri arasında henüz eşleşen kayıt yok.</p>}
-      {Array.isArray(metrics.diary_observations) && metrics.diary_observations.length > 0 && <div className={styles.diaryObservations}><strong>Kayıtlı günlerden gözlemler</strong><div>{metrics.diary_observations.slice(0, 4).map((item, index) => <p key={`${item.date}:${index}`}><b>{dateLabel(item.date) ?? item.date}</b><span>{item.text}</span><strong>{item.study_label} çalışma</strong></p>)}</div></div>}
-      {journalNote && <div className={styles.reportNote}><strong>Son raporun günlük yorumu</strong><p>{journalNote}</p></div>}
-      <p className={styles.diaryCaveat}>Günlük gözlemleri neden–sonuç kanıtı değildir. Kayıt sayısı sınırlıysa ilişki yorumu yapılmaz.</p>
     </section>
     <section className={`${styles.panel} ${styles.weeklyPanel}`} aria-labelledby="weekly-title"><div className={styles.panelHeading}><span className={styles.panelIcon}><BookOpen size={22} aria-hidden="true"/></span><div><h3 id="weekly-title">Bu haftanın TYT ve AYT netleri</h3><p>Kaydedilen denemelerin ders netleri ve alt ders odağı</p></div></div><div className={styles.examGrid}><ExamWeek type="TYT" period={metrics.weekly_exam.TYT}/><ExamWeek type="AYT" period={metrics.weekly_exam.AYT}/></div>{examNote && <div className={styles.reportNote}><strong>Son raporun deneme yorumu</strong><p>{examNote}</p></div>}</section>
   </div>;

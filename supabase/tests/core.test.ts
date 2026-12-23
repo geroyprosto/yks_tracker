@@ -35,25 +35,20 @@ async function command(type:string,payload:Record<string,unknown>,request_id:str
 async function ageActive(seconds:number){await admin("update public.study_sessions set started_at=started_at-make_interval(secs=>$1),active_since=active_since-make_interval(secs=>$1) where status='running'",[seconds]);await admin("update public.study_intervals set started_at=started_at-make_interval(secs=>$1) where ended_at is null",[seconds]);}
 
 test("first owner load has settings and editable zero-progress topics, no invented records",async()=>{
- const value=await state();assert.equal(value.settings?.display_name,"Sümeyra");assert.equal(value.settings?.journal_analysis_enabled,true);assert.ok(value.topics.length>60);assert.ok(value.topics.every(t=>t.mastery===0));assert.equal(value.tasks.length,0);assert.equal(value.sessions.length,0);assert.equal(value.practice_entries.length,0);assert.equal(value.day_plans.length,1);
+ const value=await state();assert.equal(value.settings?.display_name,"Sümeyra");assert.ok(!("journal_analysis_enabled" in value.settings!));assert.ok(value.topics.length>60);assert.ok(value.topics.every(t=>t.mastery===0));assert.equal(value.tasks.length,0);assert.equal(value.sessions.length,0);assert.equal(value.practice_entries.length,0);assert.equal(value.day_plans.length,1);
 });
-test("journal analysis setting is owner-controlled, versioned and can be turned off and on",async()=>{
- const initial=(await state()).settings!;
- const requestId=randomUUID();
- const payload={expected_revision:initial.revision,enabled:false};
- const parsed=commandSchema.parse({request_id:requestId,type:"settings.journal_analysis.set",payload});
- await command(parsed.type,parsed.payload,requestId);
- assert.equal((await state()).settings?.journal_analysis_enabled,false);
- assert.equal((await command(parsed.type,parsed.payload,requestId)).replayed,true);
- await assert.rejects(()=>command(parsed.type,payload),/CONFLICT/);
- const next=(await state()).settings!;
- await command(parsed.type,{expected_revision:next.revision,enabled:true});
- assert.equal((await state()).settings?.journal_analysis_enabled,true);
- await assert.rejects(()=>command(parsed.type,{expected_revision:next.revision+1,enabled:"yes"}),/INVALID_INPUT/);
- await db.exec(`select set_config('request.jwt.claim.sub','${OTHER}',false)`);
- try { await assert.rejects(()=>command(parsed.type,{expected_revision:1,enabled:false}),/OWNER_REQUIRED/); }
- finally { await asOwner(); }
- await admin("update public.profiles set revision=$1 where user_id=$2",[initial.revision,OWNER]);
+test("retired journal commands are rejected by both the schema and the public RPC",async()=>{
+ const revision=(await state()).settings!.revision;
+ for(const [type,payload] of [
+   ["journal.create",{journal_date:"2026-09-24",original_text:"Private"}],
+   ["journal.update",{id:randomUUID(),expected_revision:1,original_text:"Private"}],
+   ["journal.delete",{id:randomUUID(),expected_revision:1}],
+   ["settings.journal_analysis.set",{expected_revision:revision,enabled:true}]
+ ] as const){
+   assert.equal(commandSchema.safeParse({request_id:randomUUID(),type,payload}).success,false);
+   await assert.rejects(()=>command(type,payload),/INVALID_INPUT/);
+ }
+ assert.equal((await state()).settings!.revision,revision);
 });
 test("an anonymous or non-owner account cannot read records or call the service",async()=>{
  await db.exec(`select set_config('request.jwt.claim.sub','${OTHER}',false)`);
@@ -466,60 +461,6 @@ test("exam writes are owner-only; deletion records audit and removes child resul
  assert.deepEqual(audit.rows.map(row=>(row as {action:string}).action),["exam.create","exam.delete"]);
 });
 
-test("journal preserves the exact original text and only shares chosen fields",async()=>{
- const original="  Bugün biraz yoruldum.\nAkşam matematik daha iyi gitti.  ";
- const payload={journal_date:"2026-09-24",original_text:original,
-  structured_fields:{sleep_at:"23:30",wake_at:"07:10",mood:"Sakin",energy:3,
-   interruptions:2,activities:["Yürüyüş"]},
-  exclude_from_analysis:true,ai_shared_fields:["mood","energy"]};
- const request_id=randomUUID();
- const parsed=commandSchema.parse({request_id,type:"journal.create",payload});
- const created=await command(parsed.type,parsed.payload,request_id);
- assert.equal((await command(parsed.type,parsed.payload,request_id)).replayed,true);
- let journal=(await state()).journal_entries.find(e=>e.id===created.id)!;
- assert.equal(journal.original_text,original);
- assert.deepEqual(journal.structured_fields,payload.structured_fields);
- assert.equal(journal.exclude_from_analysis,true);
- assert.deepEqual(journal.ai_shared_fields,["mood","energy"]);
- assert.equal(journal.revision,1);
- await assert.rejects(()=>command("journal.create",{...payload,original_text:"Farklı"}),/JOURNAL_EXISTS/);
- await command("journal.update",{id:created.id,expected_revision:1,
-  structured_fields:{mood:"Daha iyi",thoughts:"Tekrar gerekli"},
-  ai_shared_fields:["original_text","mood"],exclude_from_analysis:false});
- journal=(await state()).journal_entries.find(e=>e.id===created.id)!;
- assert.equal(journal.original_text,original);
- assert.equal(journal.structured_fields.mood,"Daha iyi");
- assert.equal(journal.structured_fields.energy,undefined);
- assert.deepEqual(journal.ai_shared_fields,["original_text","mood"]);
- assert.equal(journal.revision,2);
- await assert.rejects(()=>command("journal.update",{id:created.id,expected_revision:1,
-  original_text:"Eski sürüm"}),/CONFLICT/);
- const audit=await admin("select old_value,new_value from public.audit_log where entity_id=$1 and action='journal.update'",[created.id]);
- assert.equal((audit.rows[0] as {old_value:{original_text:string}}).old_value.original_text,original);
- await command("journal.delete",{id:created.id,expected_revision:2});
- assert.equal((await state()).journal_entries.some(e=>e.id===created.id),false);
-});
-
-test("journal rejects invented fields, unselected private data and invalid time or lists",async()=>{
- const base={journal_date:"2026-09-19",original_text:"Kısa kayıt"};
- const invalid=[
-  {...base,structured_fields:{wake_at:"25:10"}},
-  {...base,structured_fields:{unknown:"Uydurma"}},
-  {...base,structured_fields:{energy:6}},
-  {...base,structured_fields:{activities:[""]}},
-  {...base,structured_fields:{mood:"İyi"},ai_shared_fields:["mood","mood"]},
-  {...base,structured_fields:{mood:"İyi"},ai_shared_fields:["energy"]},
-  {...base,original_text:"",structured_fields:{}},
-  {...base,ai_shared_fields:["unknown"]},
- ];
- for(const payload of invalid){
-  await assert.rejects(()=>command("journal.create",payload),/INVALID_INPUT|check constraint/);
- }
- const parsed=commandSchema.safeParse({request_id:randomUUID(),type:"journal.create",
-  payload:{...base,structured_fields:{wake_at:"25:10"}}});
- assert.equal(parsed.success,false);
-});
-
 test("rest and confirmed-zero day markers are explicit, revisioned and removable",async()=>{
  const request_id=randomUUID();
  const marked=await command("day.mark",{mark_date:"2026-09-18",kind:"rest"},request_id);
@@ -541,20 +482,14 @@ test("rest and confirmed-zero day markers are explicit, revisioned and removable
  assert.equal(parsed.success,false);
 });
 
-test("journal and day marks do not leak to another account and cannot be directly written",async()=>{
- const journal=await command("journal.create",{journal_date:"2026-09-17",
-  original_text:"Özel not",exclude_from_analysis:true});
+test("day marks do not leak to another account and cannot be directly written",async()=>{
  const day=await command("day.mark",{mark_date:"2026-09-17",kind:"rest"});
- await assert.rejects(()=>db.query("update public.journal_entries set original_text='sızma' where id=$1",[journal.id]),/permission denied/);
  await assert.rejects(()=>db.query("insert into public.day_marks(user_id,mark_date,kind) values($1,'2026-09-16','zero')",[OWNER]),/permission denied/);
  try {
   await db.exec("select set_config('request.jwt.claim.sub','" + OTHER + "',false)");
-  assert.equal((await db.query("select * from public.journal_entries")).rows.length,0);
   assert.equal((await db.query("select * from public.day_marks")).rows.length,0);
-  await assert.rejects(()=>command("journal.delete",{id:journal.id,expected_revision:1}),/OWNER_REQUIRED/);
   await assert.rejects(()=>command("day.unmark",{id:day.id,expected_revision:1}),/OWNER_REQUIRED/);
  } finally { await asOwner(); }
- assert.equal((await state()).journal_entries.find(e=>e.id===journal.id)!.original_text,"Özel not");
  assert.equal((await state()).day_marks.find(e=>e.id===day.id)!.kind,"rest");
 });
 

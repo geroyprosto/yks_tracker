@@ -7,7 +7,7 @@ const config:AnalysisProviderConfig={apiKey:'synthetic-key',model:'test',inputPr
   monthlyRequests:4,monthlyUsd:2};
 const valid={schema_version:4,directions:[{title:'TYT Kimya · Mol',
   text:'Bu hafta Mol konu anlatımını ve bağımsız uygulamayı tamamla.',topic_id:'topic-1',task_ids:['task-1']}],
-  journal_note:'Üç kayıtlı gün için yalnız gün bazında gözlem var.',exam_note:'TYT Coğrafya alt netini ayrı izle.'};
+  exam_note:'TYT Coğrafya alt netini ayrı izle.'};
 
 test('v4 provider sends strict schema and returns only verified topic and task references',async()=>{
   let calls=0;
@@ -17,9 +17,10 @@ test('v4 provider sends strict schema and returns only verified topic and task r
     assert.equal(body.store,false);
     assert.equal(body.tools,undefined);
     assert.equal(body.text.format.strict,true);
-    assert.deepEqual(body.text.format.schema.required,['schema_version','directions','journal_note','exam_note']);
+    assert.deepEqual(body.text.format.schema.required,['schema_version','directions','exam_note']);
     assert.match(body.input[0].content,/homework_results/);
     assert.match(body.input[0].content,/weekly_exam/);
+    assert.doesNotMatch(JSON.stringify(body.text.format.schema), /diary|journal/);
     return Response.json({status:'completed',output_text:JSON.stringify(valid),usage:{input_tokens:100,output_tokens:50}});
   };
   const result=await requestCoachingAnalysis(config,'{"coaching":{}}',['topic-1'],['task-1'],fetcher);

@@ -45,7 +45,7 @@ function SearchDialog({state, pages, showYks, today, navigate, close}: Props & {
   const [index, setIndex] = useState(0);
   const canShowTasks = pages.some(p => p.id === 'tasks');
   const canShowTopics = showYks && pages.some(p => p.id === 'topics');
-  // Index only visible names and subjects, never notes or journal entries.
+  // Index only visible names and subjects, never notes.
   const tasks = useMemo(() => canShowTasks ? state.tasks
     .filter(t => isRetainedTask(t, today))
     .map(t => ({t, text: normalizeSearchText([t.title, t.exam, t.subject, t.study_type].join(' '))}))

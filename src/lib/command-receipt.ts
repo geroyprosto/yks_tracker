@@ -5,7 +5,7 @@ export function acknowledgeCommandReceipt(state: AppState, type: string, provisi
   if (provisionalId === id) return state;
   const collections = {
     'task.create': 'tasks', 'topic.create': 'topics', 'practice.create': 'practice_entries',
-    'exam.create': 'exams', 'journal.create': 'journal_entries', 'day.mark': 'day_marks',
+    'exam.create': 'exams', 'day.mark': 'day_marks',
     'manual_study.create': 'manual_study_entries',
     'timer.start': 'sessions',
   } as const;

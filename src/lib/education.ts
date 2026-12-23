@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-export const defaultModules = { tasks: true, timer: true, results: true, statistics: true, journal: true };
+export const defaultModules = { tasks: true, timer: true, results: true, statistics: true };
 export const educationProfileSchema = z.object({
   education_level: z.enum(['high_school', 'university', 'graduate']),
   yks_goal: z.boolean(), grade: z.number().int().min(9).max(12).nullable(),
   department: z.string().trim().max(160), university_year: z.string().trim().max(40),
   yks_track: z.enum(['sayisal', 'esit_agirlik', 'sozel', 'dil', 'undecided']),
-  modules: z.object({tasks:z.boolean(),timer:z.boolean(),results:z.boolean(),statistics:z.boolean(),journal:z.boolean()}).strict(),
+  modules: z.object({tasks:z.boolean(),timer:z.boolean(),results:z.boolean(),statistics:z.boolean()}).strict(),
 }).strict().superRefine((profile, ctx) => {
   if (profile.education_level === 'high_school' && profile.grade === null) ctx.addIssue({code:'custom',path:['grade'],message:'Lise sınıfını seçin.'});
   if (profile.education_level !== 'high_school' && profile.grade !== null) ctx.addIssue({code:'custom',path:['grade'],message:'Sınıf bilgisi yalnızca lise profiline aittir.'});

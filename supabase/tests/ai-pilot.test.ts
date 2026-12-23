@@ -23,9 +23,9 @@ test('default DB kill switch and browser edits fail closed',async()=>{
  await assert.rejects(()=>db.exec('update private.ai_budget_policy set enabled=true'),/permission denied/);
  await assert.rejects(()=>db.query("select public.ai_mark_sent($1,'report',$2,$3)",[OWNER,randomUUID(),randomUUID()]),/permission denied/);
 });
-test('four shared report/diary requests, fifth rejection, cached read free and profile-independent account quota',async()=>{
+test('four report requests, fifth rejection, cached read free and profile-independent account quota',async()=>{
  await reset();const first=await claim();await claim(OWNER,2);
- await db.query('select public.journal_ai_suggestion_claim($1,$2,$3,999,100,.1)',[OWNER,randomUUID(),'e'.repeat(64)]);
+ await claim(OWNER,5);
  await claim(OWNER,3);await assert.rejects(()=>claim(OWNER,4),/AI_LIMIT_REACHED/);
  const cached=await claim(OWNER,1);assert.equal(cached.report.id,first.report.id);assert.equal(cached.claimed,false);
  await db.exec('reset role;set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[OWNER]);

@@ -75,12 +75,14 @@ test("ordinary browser owner still reads data and calls existing RPCs", async ()
 
 test("OAuth client bearer is denied on direct owner tables, all public owner RPCs and private Storage", async () => {
   await oauth();
-  for (const table of ["owner_allowlist", "tasks", "topics", "journal_entries",
-    "exam_documents", "exam_imports", "analysis_reports", "journal_ai_suggestions",
+  for (const table of ["owner_allowlist", "tasks", "topics",
+    "exam_documents", "exam_imports", "analysis_reports",
     "manual_study_entries"]) {
     const rows = await db.query(`select * from public.${table}`);
     assert.equal(rows.rows.length, 0, table);
   }
+  for (const table of ["journal_entries", "journal_ai_suggestions"])
+    await assert.rejects(() => db.query('select * from public.' + table), /permission denied/);
   const directRpc = [
     "select public.yks_state()",
     "select public.yks_command($1::uuid,'task.create',$2::jsonb)",

@@ -86,7 +86,7 @@ test('eski rapor gözlemleri saklı başlar; ham saniye dönüştürülür ve es
   await expect(reports.nth(0)).not.toHaveAttribute('open');
   await expect(reports.nth(1)).not.toHaveAttribute('open');
   await reports.nth(0).locator('summary').click();
-  await expect(reports.nth(0)).toContainText('Günlük gözlemi');
+  await expect(reports.nth(0)).not.toContainText('Günlük gözlemi');
   await expect(reports.nth(0)).toContainText('12 sa 27 dk');
   for (const removed of ['Konu İlerlemesi', 'Kayıt Düzeni', 'İyileştirilecekler', 'Döneme Göre Yol Haritası', '20 soru', '44.817 saniye'])
     await expect(reports.nth(0)).not.toContainText(removed);

@@ -2,8 +2,6 @@ import {expect, test} from '@playwright/test';
 import {emptyState, type AppState} from '../../src/lib/domain/types';
 
 const now = '2026-10-01T09:00:00.000Z';
-const diaryKinds = ['early_wake', 'stress', 'sleep', 'mood'] as const;
-const diaryLabels = {early_wake: 'ERKEN KALKIŞ', stress: 'STRES', sleep: 'UYKU SÜRESİ', mood: 'RUH HÂLİ'};
 
 function metrics() {
   return {
@@ -23,11 +21,6 @@ function metrics() {
     },
     study: {start: '2026-09-18', end: '2026-10-01', total_seconds: 44817, duration_label: '12 sa 27 dk', question_count: 210, test_count: 15},
     retrospective_changes: [],
-    diary_insights: diaryKinds.map(kind => ({kind, type: 'observation', sufficient_data: false, matched_days: 3,
-      group_a: {label: 'Birinci grup', count: 2, average_seconds: 9000, average_label: '2 sa 30 dk'},
-      group_b: {label: 'İkinci grup', count: 1, average_seconds: 3600, average_label: '1 sa 0 dk'},
-      text: 'Üç kayıtlı gün için yalnız tarihli gözlem yapılabilir.'})),
-    diary_observations: [{date: '2026-09-29', text: '10.08 kalkış, stres 5, enerji 1.', study_label: '2 sa 45 dk'}],
     weekly_exam: {start: '2026-09-28', end: '2026-10-04', TYT: {exams: [{id: 'exam-1', date: '2026-09-30', name: 'TYT Deneme 1', total_net: 57.5,
       sections: [{key: 'matematik', label: 'Matematik', net: 22.5, question_count: 40}, {key: 'cografya', label: 'Coğrafya', net: 0, question_count: 5}]}],
       warnings: ['Coğrafya alt dersinde net düşük; yanlışları incele.']}, AYT: {exams: [], warnings: []}},
@@ -94,14 +87,8 @@ for (const width of [360, 1280]) test(`çalışma analizi gerçek ölçütleri v
   await expect(current).toContainText('Kimya · Gazlar için bekleyen tekrarlar, günlük planda yer açıldığında eklenecek.');
   await expect(current).not.toContainText('Solunum Sistemi konusu tekrar görevlerine eklendi.');
   await expect(current.getByRole('button', {name: 'Görevlerim’de gör'}).first()).toBeVisible();
-  for (const kind of diaryKinds) {
-    const card = current.getByTestId(`diary-${kind}`);
-    await expect(card).toContainText(diaryLabels[kind]);
-    await expect(card).toContainText('Şimdilik gözlem');
-    await expect(card).not.toContainText('2 sa 30 dk');
-  }
-  await expect(current).toContainText('29 Eylül 2026');
-  await expect(current).toContainText('10.08 kalkış, stres 5, enerji 1.');
+  await expect(current.getByText('Günlüklerin ne söylüyor?')).toHaveCount(0);
+  await expect(current.getByRole('button', {name:'Günlük kayıtlarını gör'})).toHaveCount(0);
   await expect(current.getByTestId('weekly-exam-tyt')).toContainText('Coğrafya alt dersinde net düşük');
   await expect(current).toContainText('Bu hafta kayıtlı deneme yok.');
   await expect(page.getByTestId('analysis-controls')).not.toHaveAttribute('open');
@@ -119,7 +106,7 @@ for (const width of [360, 1280]) test(`çalışma analizi gerçek ölçütleri v
       document.documentElement.dataset.appearance = value === 'white' ? 'light' : 'dark';
     }, theme);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${theme} horizontal overflow`).toBe(true);
-    for (const kind of diaryKinds) await expect(current.getByTestId(`diary-${kind}`)).toBeVisible();
+    await expect(current.getByTestId('weekly-exam-tyt')).toBeVisible();
     if (theme === 'white' && process.env.CAPTURE_REPORT_SCREENSHOT === '1') await page.screenshot({path: 'artifacts/analysis-coaching-white-360.png', fullPage: true});
   }
   if (process.env.CAPTURE_REPORT_SCREENSHOT === '1') await page.screenshot({path: `artifacts/analysis-coaching-${width}.png`, fullPage: true});
@@ -152,7 +139,7 @@ test('güncel ölçütler ile son kaydedilmiş koçluk yönlendirmesi ayrı tari
   await expect(current).toContainText('Yönlendirmeler son kaydedilmiş rapordan: 30 Eylül 2026');
   await expect(current).toContainText('AI yönlendirmesi');
   await expect(current).not.toContainText('Canlı görev önerisi');
-  await expect(current).toContainText('30 Eylül kaydı çalışma süresiyle birlikte incelendi.');
+  await expect(current).not.toContainText('30 Eylül kaydı çalışma süresiyle birlikte incelendi.');
   await expect(current).toContainText('Coğrafya netini ayrıca izle.');
   await expect(page.getByTestId('report-card').first()).toHaveAttribute('open');
 });

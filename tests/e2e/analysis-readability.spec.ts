@@ -22,10 +22,6 @@ function coaching() {
       overdue: {high: 0, count: 0, task_ids: []}},
     study: {start: '2026-09-18', end: '2026-10-01', total_seconds: 3600, duration_label: '1 sa 0 dk', question_count: 20, test_count: 1},
     retrospective_changes: [],
-    diary_insights: (['early_wake', 'stress', 'sleep', 'mood'] as const).map(kind => ({kind, type: 'observation', sufficient_data: false, matched_days: 1,
-      group_a: {label: 'Erken', count: 1, average_seconds: 3600, average_label: '1 sa 0 dk'},
-      group_b: {label: 'Geç', count: 0, average_seconds: null, average_label: '—'}, text: 'Kayıtlı gün için gözlem.'})),
-    diary_observations: [{date: '2026-09-30', text: '07.00 kalkış kaydedildi.', study_label: '1 sa 0 dk'}],
     weekly_exam: {start: '2026-09-28', end: '2026-10-04', TYT: {exams: [{id: 'exam', date: '2026-09-30', name: 'TYT Deneme', total_net: 42.5,
       sections: [{key: 'matematik', label: 'Matematik', net: 12.5, question_count: 40}]}], warnings: ['Matematik alt dersini incele.']},
       AYT: {exams: [], warnings: []}},
@@ -54,7 +50,6 @@ test('analiz metni mobilde okunur, konu vurguları ayrılır ve temalarda taşma
     const selectors = {
       subject: '[class*="subjectRow"]', direction: '[class*="directions"] p',
       repetition: '[class*="repetitionRows"] > [class*="repetitionRow"]',
-      diary: '[data-testid="diary-early_wake"] p', observation: '[class*="diaryObservations"] p',
       exam: '[data-testid="weekly-exam-tyt"] [role="group"]',
       warning: '[class*="examWarnings"] p',
     };
@@ -67,7 +62,7 @@ test('analiz metni mobilde okunur, konu vurguları ayrılır ve temalarda taşma
     expect(size, `${name} body text size`).not.toBeNull();
     expect(size!, `${name} body text should be at least 14px`).toBeGreaterThanOrEqual(14);
   }
-  for (const heading of ['Öncelikli görevler', 'Gelişim ve yönlendirme', 'Tekrar görevlerine eklenenler', 'Günlüklerin ne söylüyor?', 'Bu haftanın TYT ve AYT netleri']) {
+  for (const heading of ['Öncelikli görevler', 'Gelişim ve yönlendirme', 'Tekrar görevlerine eklenenler', 'Bu haftanın TYT ve AYT netleri']) {
     const size = await page.getByRole('heading', {name: heading}).first().evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize));
     expect(size, `${heading} heading size`).toBeGreaterThanOrEqual(16);
   }
@@ -80,12 +75,8 @@ test('analiz metni mobilde okunur, konu vurguları ayrılır ve temalarda taşma
       const root = document.querySelector('[data-testid="analysis-coaching"]')!;
       const colors = [...root.querySelectorAll('[class*="directions"] li>div>strong')]
         .map(element => getComputedStyle(element).color);
-      const diary = [...root.querySelectorAll('[data-testid^="diary-"]')].map(card => ({
-        label: card.getAttribute('data-testid'), background: getComputedStyle(card).backgroundColor,
-        ink: getComputedStyle(card.querySelector('strong')!).color,
-      }));
       const style = getComputedStyle(html);
-      return {overflow: html.scrollWidth > window.innerWidth, colors, diary,
+      return {overflow: html.scrollWidth > window.innerWidth, colors,
         surface: style.getPropertyValue('--surface').trim(), foreground: style.getPropertyValue('--foreground').trim(),
         muted: style.getPropertyValue('--muted').trim(), primary: style.getPropertyValue('--primary').trim()};
     }, {theme, appearance});
@@ -94,10 +85,6 @@ test('analiz metni mobilde okunur, konu vurguları ayrılır ve temalarda taşma
     for (const color of ['foreground', 'muted', 'primary'] as const) {
       const contrast = contrastRatio(state[color], state.surface);
       expect(contrast, `${label} ${color} text contrast`).toBeGreaterThanOrEqual(4.5);
-    }
-    for (const diary of state.diary) {
-      const contrast = contrastRatio(diary.ink, diary.background);
-      expect(contrast, `${label} ${diary.label} semantic text contrast`).toBeGreaterThanOrEqual(4.5);
     }
   }
 });

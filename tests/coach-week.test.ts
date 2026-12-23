@@ -123,8 +123,8 @@ test('feedback uses next week workload, avoids rest and zero-target days and pre
   state.tasks=[task('2026-12-30',40,1),task('2026-12-30',20),task('2027-01-04',90)];
   state.day_marks=[mark('2027-01-05','rest')];
   state.day_plans=[plan('2027-01-06',0)];
-  state.journal_entries=[{id:'j',journal_date:today,original_text:'private-journal',structured_fields:{thoughts:'private-thoughts'},
-    exclude_from_analysis:false,ai_shared_fields:[],created_at:stamp,updated_at:stamp,revision:1}];
+  Object.assign(state,{journal_entries:[{id:'j',journal_date:today,original_text:'private-journal',structured_fields:{thoughts:'private-thoughts'},
+    exclude_from_analysis:false,ai_shared_fields:[],created_at:stamp,updated_at:stamp,revision:1}]});
   const before=structuredClone(state);
   const report=coachWeek(state,today,now);
   assert.equal(report.completedTasks,1);

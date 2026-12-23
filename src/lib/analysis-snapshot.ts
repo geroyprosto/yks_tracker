@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AppState, JournalEntry, Task, Topic } from './domain/types';
+import type { AppState, Task, Topic } from './domain/types';
 import { taskCompletion } from './progress';
 import { buildStudyReport } from './study-report';
 import { localDate } from './ui';
@@ -14,13 +14,6 @@ export function validAnalysisRange(start:string,end:string,today:string):boolean
   if(!Number.isFinite(first.getTime())||!Number.isFinite(last.getTime()))return false;
   return first.toISOString().slice(0,10)===start&&last.toISOString().slice(0,10)===end
     &&(last.getTime()-first.getTime())/86400000<=365;
-}
-
-function permittedJournal(entry:JournalEntry) {
-  const fields:Record<string,unknown>={};
-  if(entry.original_text.trim())fields.original_text=entry.original_text;
-  for(const [name,value] of Object.entries(entry.structured_fields))fields[name]=value;
-  return Object.keys(fields).length?{date:entry.journal_date,fields}:null;
 }
 
 function taskWeights(tasks:Task[],factors:Record<'easy'|'medium'|'hard',number>) {
@@ -40,9 +33,6 @@ export function buildAnalysisSnapshot(state:AppState,start:string,end:string,now
   const report=buildStudyReport(state,{start,end},now);
   const latestPlans=new Map<string,(typeof state.day_plans)[number]>();
   for(const plan of state.day_plans){const old=latestPlans.get(plan.plan_date);if(!old||old.version<plan.version)latestPlans.set(plan.plan_date,plan)}
-  const journalByDate=new Map((state.settings?.journal_analysis_enabled===true?state.journal_entries:[])
-    .filter(entry=>entry.journal_date>=start&&entry.journal_date<=end)
-    .map(entry=>[entry.journal_date,permittedJournal(entry)]));
   const days=report.days.map(day=>{
     const plan=latestPlans.get(day.date);
     const tasks=plan?.snapshot??state.tasks.filter(task=>task.plan_date===day.date);
@@ -53,10 +43,9 @@ export function buildAnalysisSnapshot(state:AppState,start:string,end:string,now
       task_count:tasks.length,task_done:weights.done,task_weight:Math.round(weights.planned*100)/100,
       task_weight_done:Math.round(weights.completed*100)/100,
       question_count:practice.reduce((n,row)=>n+row.question_count,0),test_count:practice.reduce((n,row)=>n+row.test_count,0),
-      exam_count:examRows.length,exam_nets:examRows.map(exam=>({id:exam.id,format:exam.format_code,net:exam.total_net})),
-      journal:journalByDate.get(day.date)??null};
+      exam_count:examRows.length,exam_nets:examRows.map(exam=>({id:exam.id,format:exam.format_code,net:exam.total_net}))};
   });
-  const sourceDays=days.filter(day=>day.seconds>0||day.task_count>0||day.question_count>0||day.exam_count>0||day.journal!==null)
+  const sourceDays=days.filter(day=>day.seconds>0||day.task_count>0||day.question_count>0||day.exam_count>0)
     .map(day=>day.date);
   const half=Math.ceil(days.length/2);
   const summarizeHalf=(items:typeof days)=>({days:items.length,worked_days:items.filter(day=>day.seconds>0).length,
@@ -110,7 +99,7 @@ export function buildStudentAnalysisSnapshot(state:AppState,start:string,end:str
       seconds:Object.entries(totals).filter(([date])=>date>=start&&date<=end).reduce((n,[,seconds])=>n+seconds,0),
       task_count:tasks.length,completed_task_count:tasks.filter(task=>taskCompletion(task)===1).length};
   });
-  const recordCount=base.snapshot.days.reduce((n,day)=>n+day.task_count+day.exam_count+(day.journal?1:0),0)
+  const recordCount=base.snapshot.days.reduce((n,day)=>n+day.task_count+day.exam_count,0)
     +selectedSessions.length+selected.length
     +state.practice_entries.filter(row=>row.practice_date>=start&&row.practice_date<=end).length
     +(state.manual_study_entries??[]).filter(row=>row.study_date>=start&&row.study_date<=end).length;
@@ -197,7 +186,7 @@ function preparationPhase(daysUntilExam:number|null,month:number){
 }
 
 /** New six-card input. The v2 builder above remains stable for saved report hashes. */
-export function buildSixInsightSnapshot(state:AppState,start:string,end:string,guidanceAsOf?:string){
+export function buildReportSnapshot(state:AppState,start:string,end:string,guidanceAsOf?:string){
   const base=buildStudentAnalysisSnapshot(state,start,end);
   const timezone=state.settings?.timezone??'Europe/Istanbul';
   const asOf=guidanceAsOf??localDate(Date.parse(state.server_now),timezone);
@@ -240,12 +229,10 @@ export function buildSixInsightSnapshot(state:AppState,start:string,end:string,g
   const weekPriority=taskPrioritySummary(state.tasks.filter(task=>task.plan_date>=weekStart&&task.plan_date<=asOf));
   const pastDueThrough=shiftDay(asOf,-1);
   const pastDuePriority=taskPrioritySummary(state.tasks.filter(task=>task.plan_date>=weekStart&&task.plan_date<=pastDueThrough));
-  const sharedDayCount=current.filter(day=>day.journal!==null).length;
   const currentStudySeconds=current.reduce((sum,day)=>sum+day.seconds,0);
   const reportMetrics={
     topics:{completed,progressed},
     regularity:{days:current.slice(-7).map(day=>({date:day.date,seconds:day.seconds>0||day.status==='zero'?day.seconds:null,status:day.status}))},
-    journal:{shared_day_count:sharedDayCount},
     wins:{current:{observed_days:observed(current),study_seconds:currentStudySeconds},previous:{observed_days:priorObserved,study_seconds:previous.totalSeconds}},
     improvements:{task_done:periodPriority.overall.total_done,task_count:periodTasks.length,priority:periodPriority.overall},
     timing:{month:Number(asOf.slice(5,7)),phase,as_of:asOf},

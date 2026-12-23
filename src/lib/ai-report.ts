@@ -1,8 +1,8 @@
 import {z} from 'zod';
 
 export const REPORT_SCHEMA_VERSION = 3;
-export const REPORT_KEYS = ['topics','regularity','journal','wins','improvements','timing'] as const;
-export const REPORT_HEADINGS = ['Konu İlerlemesi','Çalışma Düzeni','Günlükten Notlar','Bu Haftanın Güçlü Yanları','İyileştirilecekler','Döneme Göre Yol Haritası'] as const;
+export const REPORT_KEYS = ['topics','regularity','wins','improvements','timing'] as const;
+export const REPORT_HEADINGS = ['Konu İlerlemesi','Çalışma Düzeni','Bu Haftanın Güçlü Yanları','İyileştirilecekler','Döneme Göre Yol Haritası'] as const;
 export const GUIDANCE_SOURCES = [
   {title:'MEB · YKS hazırlık programları',url:'https://seben.meb.gov.tr/www/yks039ye-hazirlik-programlari-yks039ye-nasil-hazirlanmaliyim/icerik/503',principle:'Programı okul saatlerine ve günlük rutine göre uyarlamak gerekir.'},
   {title:'MEB · 2026-2027 MEBİ deneme takvimi',url:'https://www.meb.gov.tr/mebi-2026-2027-yks-ve-lgs-deneme-takvimi-belli-oldu/haber/41943/tr',principle:'Yıl boyunca aralıklı denemeler ve sonuçlardan konu eksiklerini belirleyip planı bireysel ihtiyaçlara göre düzenleme önerilir.'},
@@ -14,7 +14,7 @@ const shortText = (words: number) => z.string().trim().min(1).max(words * 30).re
 const reportCardSchema = z.object({headline:shortText(8),text:shortText(45),evidence_ids:z.array(z.string().max(100)).max(4),course_id:z.string().max(100).nullable()}).strict();
 export const reportSchema = z.object({
   schema_version:z.literal(REPORT_SCHEMA_VERSION),
-  topics:reportCardSchema,regularity:reportCardSchema,journal:reportCardSchema,
+  topics:reportCardSchema,regularity:reportCardSchema,
   wins:reportCardSchema,improvements:reportCardSchema,timing:reportCardSchema,
 }).strict();
 export type StructuredReport = z.infer<typeof reportSchema>;

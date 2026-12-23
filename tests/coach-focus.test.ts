@@ -16,7 +16,7 @@ const state = {...emptyState(true), server_now: cutoff, manual_study_entries: [{
 }]};
 const options = {owner: 'student', requestId: 'request', state, start: '2026-09-25', end: '2026-10-01'};
 const config = {apiKey: 'fake', model: 'test', inputPrice: 1, outputPrice: 1, monthlyRequests: 4, monthlyUsd: 1};
-const result = {schema_version: 4, directions: [], exam_note: '', journal_note: ''};
+const result = {schema_version: 4, directions: [], exam_note: ''};
 const invalidInput = (error: unknown) => error instanceof ApiError && error.status === 400 && error.code === 'INVALID_INPUT';
 
 test('only four question codes are allowed, even for direct service and provider calls', async context => {

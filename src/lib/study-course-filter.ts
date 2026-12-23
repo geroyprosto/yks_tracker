@@ -23,7 +23,7 @@ export function filterStudyState(state: AppState, filter: StudyCourseFilter): Ap
   return {...state, tasks: state.tasks.filter(includes), sessions,
     intervals: state.intervals.filter(interval => sessionIds.has(interval.session_id)),
     manual_study_entries: (state.manual_study_entries ?? []).filter(includes),
-    // Whole-day targets, confirmations and private journals cannot be attributed to one course.
-    day_plans: [], day_marks: [], journal_entries: [], exams: [],
+    // Whole-day targets and confirmations cannot be attributed to one course.
+    day_plans: [], day_marks: [], exams: [],
   };
 }

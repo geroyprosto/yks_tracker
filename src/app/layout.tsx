@@ -13,7 +13,6 @@ import './google-calendar.css';
 import './study-statistics.css';
 import './study-stats-charts.css';
 import './study-goal-calendar.css';
-import './journal.css';
 import './product-polish.css';
 const manrope = Manrope({subsets: ['latin', 'latin-ext'], variable: '--font-ui', display: 'swap'});
 export const metadata: Metadata = { title:'YKSim · Kişisel çalışma alanın', description:'YKS, lise ve üniversite için derslerini planla, çalışma süreni kaydet ve sonuçlarını takip et.', applicationName:'YKSim', icons:{icon:'/icon-192.png',apple:'/icon-192.png'}, appleWebApp:{capable:true,statusBarStyle:'default',title:'YKSim'} };

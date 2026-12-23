@@ -118,28 +118,17 @@ test("a rejected save restores the previous task state", async ({ page }) => {
   await expect(page.getByRole('alert').filter({hasText: 'Kayıt başka yerde değişti.'})).toBeVisible();
 });
 
-test('a journal entry appears before its delayed save response', async ({page}) => {
+test('retired journal links open the dashboard without exposing cached entries', async ({page}) => {
   const state = authenticatedState();
-  await mockState(page, state);
-  let finish!: () => void;
-  const held = new Promise<void>(resolve => {finish = resolve;});
-  await page.route('**/api/command', async route => {
-    const command = route.request().postDataJSON();
-    await held;
-    state.journal_entries = [{id: 'saved-journal', journal_date: command.payload.journal_date,
-      original_text: command.payload.original_text, structured_fields: {}, exclude_from_analysis: false,
-      ai_shared_fields: [], revision: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString()}];
-    await route.fulfill({json: {ok: true, id: 'saved-journal', request_id: command.request_id, replayed: false}});
-  });
-  await page.goto('/');
-  await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Günlüğüm'}).click();
-  await page.getByLabel('Bugün aklında neler kaldı?').fill('Hızlı kayıt');
-  await page.getByRole('button', {name: 'Günlüğü kaydet'}).click();
-  await expect(page.getByText('Son kayıt:', {exact: false})).toBeVisible();
-  await expect(page.locator('.sync-status')).toContainText('Kaydediliyor');
-  finish();
-  await expect(page.locator('.sync-status')).toContainText('Hesabın güncel');
-  await expect(page.getByLabel('Bugün aklında neler kaldı?')).toHaveValue('Hızlı kayıt');
+  Object.assign(state,{journal_entries:[{original_text:'ARCHIVED_PRIVATE_NOTE',journal_date:'2026-09-24'}]});
+  await mockState(page,state);
+  await page.goto('/?page=journal');
+  const nav = page.getByRole('navigation',{name:'Ana gezinme'});
+  await expect(nav.getByRole('button',{name:'Görevlerim'})).toBeVisible();
+  await expect(nav.getByRole('button',{name:'Günlüğüm'})).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('ARCHIVED_PRIVATE_NOTE');
+  await expect(page.locator('.journal-page')).toHaveCount(0);
+  expect((await page.request.post('/api/journal/suggest',{data:{}})).status()).toBe(404);
 });
 
 test('timer finish closes and updates study time before its delayed save response', async ({ page }) => {

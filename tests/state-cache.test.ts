@@ -21,7 +21,7 @@ function state(label = 'cached'): AppState {
       difficulty_factors: { easy: 1, medium: 1.25, hard: 1.5 },
       weekday_targets: [120, 120, 120, 120, 120, 180, 60], theme: 'ocean',
       appearance: 'system', reduced_motion: false, simple_view: true,
-      journal_analysis_enabled: false, revision: 4,
+      revision: 4,
     },
     manual_study_entries: [{
       id: 'manual-1', course_id: null, study_date: '2026-10-05', subject: 'Matematik',
@@ -282,7 +282,7 @@ test('corrupt or mismatched cache entries are replaced by the authorized databas
     { user_id: userId, version: 1, state: stale },
     { user_id: userId, version: '1', state: { ...stale, tasks: null } },
     { user_id: userId, version: '1', state: { ...stale, sessions: {} } },
-    { user_id: userId, version: '1', state: { ...stale, journal_entries: undefined } },
+    { user_id: userId, version: '1', state: { ...stale, day_marks: undefined } },
   ];
   for (const cached of entries) {
     const db = rpc([snapshot(durable)]);

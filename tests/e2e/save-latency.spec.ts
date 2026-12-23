@@ -188,45 +188,6 @@ test('an older refresh cannot overwrite a second accepted task change', async ({
   } finally {reads.forEach(read => read.release());}
 });
 
-test('journal creation uses its confirmed ID for another save during a held refresh', async ({page}) => {
-  const state: AppState = {...emptyState(true), authenticated: true};
-  const id = '33333333-3333-4333-8333-333333333333';
-  let writes = 0;
-  const releases: (() => void)[] = [];
-  await page.route('**/api/state', async route => {
-    if (!writes) return route.fulfill({json: state});
-    const snapshot = structuredClone(state);
-    await new Promise<void>(resolve => {releases.push(resolve);});
-    await route.fulfill({json: snapshot});
-  });
-  await page.route('**/api/command', async route => {
-    const command = route.request().postDataJSON();
-    if (!writes) {
-      expect(command.type).toBe('journal.create');
-      state.journal_entries = [{id, journal_date: command.payload.journal_date,
-        original_text: command.payload.original_text, structured_fields: {}, ai_shared_fields: [],
-        exclude_from_analysis: false, revision: 1, created_at: state.server_now, updated_at: state.server_now}];
-    } else {
-      expect(command).toMatchObject({type: 'journal.update', payload: {id, expected_revision: 1}});
-      state.journal_entries[0] = {...state.journal_entries[0], original_text: command.payload.original_text, revision: 2};
-    }
-    writes++;
-    await route.fulfill({json: {ok: true, id, request_id: command.request_id, replayed: false}});
-  });
-  await page.goto('/');
-  await page.getByRole('navigation', {name: 'Ana gezinme'}).getByRole('button', {name: 'Günlüğüm', exact: true}).click();
-  try {
-    await page.getByLabel('Bugün aklında neler kaldı?').fill('İlk kayıt');
-    await page.getByRole('button', {name: 'Günlüğü kaydet'}).click();
-    await expect.poll(() => releases.length).toBe(1);
-    await expect(page.getByRole('button', {name: 'Günlüğü kaydet'})).toBeEnabled({timeout: 1000});
-    await page.getByLabel('Bugün aklında neler kaldı?').fill('İkinci kayıt');
-    await page.getByRole('button', {name: 'Günlüğü kaydet'}).click();
-    await expect.poll(() => writes).toBe(2);
-  } finally {releases.forEach(release => release());}
-  await expect(page.getByLabel('Bugün aklında neler kaldı?')).toHaveValue('İkinci kayıt');
-});
-
 test('failed state refresh preserves an accepted task save and allows another action', async ({page}) => {
   const state: AppState = {...emptyState(true), authenticated: true, tasks: [task()]};
   let writes = 0;

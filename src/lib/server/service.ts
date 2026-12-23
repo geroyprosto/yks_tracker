@@ -43,7 +43,6 @@ export function databaseError(error:{message:string;code?:string;status?:number}
   OWNER_REQUIRED:[403,"Bu hesap için erişim tanımlı değil."],NOT_FOUND:[404,"Kayıt bulunamadı."],
   INVALID_INPUT:[400,"Girdi veya ilişkili kayıt geçerli değil."],
   IDEMPOTENCY_CONFLICT:[409,"İstek kimliği başka bir işlem için kullanılmış."],
-  JOURNAL_EXISTS:[409,"Bu gün için bir günlük kaydı zaten var. Mevcut kaydı düzenleyin."],
   IMPORT_ALREADY_SAVED:[409,"Bu PDF sonucu zaten kaydedildi."],
   POSSIBLE_DUPLICATE:[409,"Benzer bir deneme kaydı var. Kaydetmeden önce karşılaştırın."],
   RATE_LIMITED:[429,"Çok sayıda işlem yapıldı. Bir dakika sonra yeniden deneyin."],

@@ -8,7 +8,7 @@ Hesap rolü `student`, `teacher` veya `admin`; erişim durumu ayrıca saklanır.
 
 Öğretmen alanı mevcut kaynakta geçici olarak duraklatılmıştır: öğrenci ilerlemesi, sınıf bildirimleri ve ilgili sınıf işlemleri paylaşılmaz. Yönetici için başvuru değerlendirme, askıya alma, hesap silme ve öğrenci çıkarma; öğrenci için sınıftan ayrılma istisnaları korunur. Ayrıntı: [mimari](ARCHITECTURE.md).
 
-Öğrenci panelindeki Bugün, Koçum, Görevlerim, Konularım, Sınav Sonuçları, Çalışma İstatistikleri, Arkadaşlar, Günlüğüm, Analiz ve Ayarlar çoğunlukla aynı `/` sayfasındaki görünümlerdir. Her menü öğesi ayrı bir URL değildir.
+Öğrenci panelindeki Bugün, Koçum, Görevlerim, Konularım, Sınav Sonuçları, Çalışma İstatistikleri, Arkadaşlar, Analiz ve Ayarlar çoğunlukla aynı `/` sayfasındaki görünümlerdir. Her menü öğesi ayrı bir URL değildir.
 
 ## Kişisel çalışma koçu
 
@@ -16,14 +16,14 @@ Hesap rolü `student`, `teacher` veya `admin`; erişim durumu ayrıca saklanır.
 
 - **Bugünkü planım** son 28 günde en az üç uygun oturum varsa ortanca süreyi beş dakikaya yuvarlar. Normal tempo 10–50 dakika aralığındadır. Yeterli kayıt yoksa 30 dakika seçilir. Hafif ve yoğun tempoların üst sınırları 15 ve 50 dakikadır. Öğrenci mevcut andan itibaren 1–360 net dakika seçebilir. Bu seçimin ardından eklenen süre düşülür. Belirtilmezse günlük hedeften kalan ilk 60 dakikaya kadar öneri gösterilir.
 - Ders seçimi ve süre bugün için bu sayfada kalır. Yalnızca öğrenci isterse tempo ve öncelik doğrulanmış hesap anahtarıyla tarayıcıda saklanır. **Tercihleri sıfırla** seçimi siler. Dinlenme gününde çalışma önerilmez. Açık veya duraklatılmış sayaca dönülebilir.
-- **Önceliklerin** son 90 günün karşılaştırılabilir deneme bölümlerini, etkin dönemin okul sonuçlarını ve işaretli konuları kullanır. Kırklareli Tıp alanı açıksa etkin akademik yılın seçili konuları da değerlendirilir. Özel notlar, günlük metinleri ve takvim etkinlikleri hızlı yanıtlara katılmaz. Hedef sıralaması başarı tahmini olarak yorumlanmaz.
+- **Önceliklerin** son 90 günün karşılaştırılabilir deneme bölümlerini, etkin dönemin okul sonuçlarını ve işaretli konuları kullanır. Kırklareli Tıp alanı açıksa etkin akademik yılın seçili konuları da değerlendirilir. Özel notlar ve takvim etkinlikleri hızlı yanıtlara katılmaz. Hedef sıralaması başarı tahmini olarak yorumlanmaz.
 - **7 günlük plan** açık işin tahmini süresini ve günlük hedefi gösterir. Görev taşımaları tek tek onaylanır ve kaydın sürümü kontrol edilir. Yeni çalışma önerileri yalnızca uygun boşluklara yerleştirilir. Kaydetmeden önce gün, süre ve adımlar düzenlenebilir.
 - **Haftalık özet** son 7 günü önceki 7 günle karşılaştırır. Dinlenme, kayıt eksikliği ve açıkça işaretli sıfır günleri ayrıdır. Bugün bitmeden hedef değerlendirmesine katılmaz.
-- **Koça sor** desteklenen çalışma sorularını yerel kurallarla yanıtlar. Serbest metin kaydedilmez. Daha ayrıntılı değerlendirme için Analiz ekranı seçili hazır soruyla açılır. Öğrenci ayrıca rapor oluşturursa mevcut erişim, bütçe, günlük paylaşımı ve ödev kuralları çalışır. Rapor üretimi sırasında plana görev eklenebilir.
+- **Koça sor** desteklenen çalışma sorularını yerel kurallarla yanıtlar. Serbest metin kaydedilmez. Daha ayrıntılı değerlendirme için Analiz ekranı seçili hazır soruyla açılır. Öğrenci ayrıca rapor oluşturursa mevcut erişim, bütçe ve ödev kuralları çalışır. Rapor üretimi sırasında plana görev eklenebilir.
 
 ## Planlama ve arama
 
-- Üst çubuktaki **Ara** düğmesi veya Ctrl+K (Mac’te ⌘K) ile açık modüllerdeki sayfaları, görevleri ve YKS konularını ara. Türkçe harflerin düz klavye karşılıkları ve farklı kelime sıraları desteklenir. Ok tuşları seçim yapar, Enter açar, Escape kapatır. Görev kendi gününde, konu tek başına açılır. **Filtreleri temizle** tüm konulara döner. Arama tarayıcıda çalışır ve günlük ya da özel notları taramaz.
+- Üst çubuktaki **Ara** düğmesi veya Ctrl+K (Mac’te ⌘K) ile açık modüllerdeki sayfaları, görevleri ve YKS konularını ara. Türkçe harflerin düz klavye karşılıkları ve farklı kelime sıraları desteklenir. Ok tuşları seçim yapar, Enter açar, Escape kapatır. Görev kendi gününde, konu tek başına açılır. **Filtreleri temizle** tüm konulara döner. Arama tarayıcıda çalışır ve özel notları taramaz.
 - **Görevlerim** içinde gün seçerek o güne geç. Haftalık şeritte çubuklar planlanan dakikaları haftanın en yoğun gününe göre gösterir. Sayılar tamamlanan ve toplam görevlerdir. Devreden bir görev yalnız ilk plan gününde sayılır. Günlük hedef kıyaslaması en güncel plan sürümünü, yoksa profilin o gün için belirlediği süreyi kullanır.
 - Yeni görevde **Alt adımlar, zorluk ve notlar** bölümünü isteğe bağlı aç. **Görev günü** ile açık bir görevi bugüne veya ileri bir tarihe al. Görev kimliği, ilerleme ve alt adımlar korunur. Geçmiş bir günü görüntülerken yeni görev bugüne önerilir. Kaydetmeden önce tarihi değiştirebilirsin.
 - **Konularım** içinde yer imi ile konuları tekrar listene ekle. **Tekrar listem** sınav, ders araması ve düzey filtresiyle birlikte çalışır. **Tekrar planla** seçili konuya bağlı bir görev taslağı açar. Görev ancak kaydettiğinde oluşur. Konu düzeyi ve tekrar işareti değişmez. Üst konu seçimi aynı sınav ve dersle sınırlıdır. Bir konu kendisine veya alt konularına bağlanamaz.
@@ -65,7 +65,7 @@ Hesaplamalar [progress.ts](../src/lib/progress.ts), [timing.ts](../src/lib/timin
 | Kırklareli Tıp | Sürümlü katalog, Dönem I–IV, KEG ve ayrı not kuralları. [Ayrıntı](features/KIRKLARELI_MEDICINE.md). |
 | Arkadaşlar | Onaylı hesaplar arasında grup ve yarış; kişiler adlarının baş harfleriyle gösterilir. Sınıf yetkilerinden ayrı kurallar içerir. |
 | Google Takvim | Seçilen takvimlerden bugünün etkinliklerini salt okunur getirir; çalışma süresine eklemez. [Kurulum](integrations/GOOGLE_CALENDAR.md). |
-| Günlük ve AI | Günlük paylaşım tercihi ve manuel istekle analiz; sunucu anahtarı, hesap kotası ve uygulama bütçesi gerekir. Otomatik ücretli rapor üretimi kapalıdır. [Ayrıntı](integrations/AI_MCP.md). |
+| AI raporları | Öğrencinin isteğiyle hazırlanan analiz için sunucu anahtarı, hesap kotası ve uygulama bütçesi gerekir. Otomatik ücretli rapor üretimi kapalıdır. [Ayrıntı](integrations/AI_MCP.md). |
 | MCP | OAuth ve sahip hesabıyla sınırlandırılmış okuma/yazma araçları; genel veritabanı erişimi değildir. [Ayrıntı](integrations/AI_MCP.md). |
 | Eski PDF kayıtları | PDF yükleme/içe aktarma özelliği kaldırılmıştır; `exam-documents` bucket'ına tarayıcıdan yeni yükleme, üzerine yazma ve taşıma da kapalıdır. Mevcut izinli PDF dosyaları okunabilir ve silinebilir. |
 

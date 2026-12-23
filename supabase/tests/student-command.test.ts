@@ -44,16 +44,15 @@ async function command(type:string,payload:unknown,requestId=randomUUID()){
 async function state(){return (await db.query<{value:AppState}>('select public.yks_state() value')).rows[0].value;}
 async function receipts(id:string){return (await admin('select request_id from public.command_receipts where user_id=$1',[id])).rows.length;}
 
-test('approved student delegates task, journal and manual-time saves to existing durable command receipts',async()=>{
+test('approved student delegates task and manual-time saves to existing durable command receipts',async()=>{
  const task=await command('task.create',{title:'Yeni görev',plan_date:day});
  await command('task.update',{id:task.id,expected_revision:1,progress:1});
- const journal=await command('journal.create',{journal_date:day,original_text:'Özel günlük'});
+ await assert.rejects(()=>command('journal.create',{journal_date:day,original_text:'Özel günlük'}),/INVALID_INPUT/);
  const manual=await command('manual_study.create',{confirmed_by_user:true,study_date:day,subject:'TYT Matematik',minutes:25});
  const full=await state();
  assert.equal(full.tasks.find(row=>row.id===task.id)?.progress,1);
- assert.equal(full.journal_entries.find(row=>row.id===journal.id)?.original_text,'Özel günlük');
  assert.equal(full.manual_study_entries?.find(row=>row.id===manual.id)?.duration_seconds,1500);
- assert.equal(await receipts(STUDENT),4);await browser();
+ assert.equal(await receipts(STUDENT),3);await browser();
 });
 
 test('missing identity, teacher, original owner/admin and every unapproved state deny before creating a receipt',async()=>{

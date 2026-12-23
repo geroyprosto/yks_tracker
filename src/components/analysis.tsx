@@ -79,7 +79,7 @@ function coachingFrom(value: unknown): CoachingView | null {
     || !record(priority?.high) || !record(priority?.all) || !record(priority?.overdue) || !Array.isArray(priority?.by_subject)
     || !record(metrics.study) || !Array.isArray(tyt?.exams) || !Array.isArray(tyt?.warnings)
     || !Array.isArray(ayt?.exams) || !Array.isArray(ayt?.warnings)
-    || !Array.isArray(metrics.retrospective_changes) || !Array.isArray(metrics.diary_insights)) return null;
+    || !Array.isArray(metrics.retrospective_changes)) return null;
   return {...metrics, directions: Array.isArray(outer.directions) ? outer.directions : [],
     repetition_results: Array.isArray(outer.repetition_results) ? outer.repetition_results : [],
     homework_results: Array.isArray(outer.homework_results) ? outer.homework_results : []} as CoachingView;
@@ -142,28 +142,25 @@ function LegacyContext({report, onOpenDay}: {report: Report; onOpenDay: (date: s
       ...(Array.isArray(structured.limitations) ? structured.limitations : [])].map(item => typeof item === 'string' ? item : record(item)?.text)
       .filter((item): item is string => typeof item === 'string' && !!item.trim()).map(legacyText).filter(Boolean);
   } else if (structured?.schema_version === 3) {
-    paragraphs = ['journal', 'wins'].flatMap(key => {
-      const entry = record(structured[key]);
-      return [entry?.headline, entry?.text].filter((item): item is string => typeof item === 'string' && !!item.trim());
-    }).map(legacyText).filter(Boolean);
+    const wins = record(structured.wins);
+    paragraphs = [wins?.headline, wins?.text]
+      .filter((item): item is string => typeof item === 'string' && !!item.trim()).map(legacyText).filter(Boolean);
   }
   const safeBody = report.body ? legacyText(report.body) : '';
   return <section className={styles.legacyContext} aria-label="Kaydedilmiş eski rapor">
     <h4>Kaydedilmiş değerlendirme · eski rapor biçimi</h4>
     <small>Bu tarihî kayıtta yalnız gözlemler gösterilir. Eski yönlendirme alanları güncel koçluk değerlendirmesine uymaz.</small>
     {paragraphs.length ? paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
-      : structured?.schema_version === 3 ? <p>Bu eski raporda gösterilebilecek günlük veya çalışma gözlemi yok.</p>
+      : structured?.schema_version === 3 ? <p>Bu eski raporda gösterilebilecek çalışma gözlemi yok.</p>
         : safeBody ? <ReportText body={safeBody} sourceDays={report.summary?.source_days ?? []} onOpenDay={onOpenDay}/>
         : <p>Bu raporda okunabilir değerlendirme bulunmuyor.</p>}
   </section>;
 }
 
-export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysisEnabled, initialFocus}: {
+export function Analysis({onOpenDay, onOpenTasks, initialFocus}: {
   initialFocus?: CoachFocus;
   onOpenDay: (date: string) => void;
   onOpenTasks?: () => void;
-  onOpenJournal?: () => void;
-  journalAnalysisEnabled: boolean;
 }) {
   const day = localDate();
   const [data, setData] = useState<AnalysisResponse | null>(null);
@@ -229,16 +226,16 @@ export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysis
   const savedDirections = latest?.summary?.schema_version === 4 ? reportDirections(latest) : [];
   const topDirections = savedDirections.length ? savedDirections : live?.directions ?? [];
   const savedNotes = latest?.summary?.schema_version === 4 ? saved : null;
-  const overview = topMetrics ? <AnalysisCoachingPanel metrics={topMetrics} live={Boolean(live)} savedCutoff={savedDirections.length || savedNotes?.journal_note || savedNotes?.exam_note ? latest?.created_at : null}
+  const overview = topMetrics ? <AnalysisCoachingPanel metrics={topMetrics} live={Boolean(live)} savedCutoff={savedDirections.length || savedNotes?.exam_note ? latest?.created_at : null}
     directions={topDirections} repetitionResults={currentRepetitions ?? reportRepetitions(latest)}
     repetitionCutoff={currentRepetitions ? data?.current_repetition_cutoff : latest?.created_at}
     homeworkResults={live?.homework_results?.length ? live.homework_results : saved?.homework_results}
-    journalNote={savedNotes?.journal_note} examNote={savedNotes?.exam_note}
-    onOpenTasks={onOpenTasks} onOpenJournal={onOpenJournal}/>
+    examNote={savedNotes?.exam_note}
+    onOpenTasks={onOpenTasks}/>
     : <div className={styles.emptyHistory}><strong>Güncel koçluk ölçütleri henüz hazır değil.</strong><span>{latest ? 'En son kaydedilmiş değerlendirmeyi rapor geçmişinde açabilirsin.' : 'İlk analizini oluşturduğunda burada görev, günlük ve deneme verilerini birlikte göreceksin.'}</span></div>;
 
   return <div className={styles.workspace}>
-    <div className={styles.intro}><p><strong>Kaydedilmiş çalışmaların, görevlerin ve denemelerin</strong> birlikte değerlendiriliyor. {journalAnalysisEnabled ? 'Günlük analizi hesap ayarında açık.' : 'Günlük analizi hesap ayarında kapalı.'}</p></div>
+    <div className={styles.intro}><p><strong>Kaydedilmiş çalışmaların, görevlerin ve denemelerin</strong> birlikte değerlendiriliyor.</p></div>
     {error && <div className={styles.alert} role="alert"><AlertCircle size={18} aria-hidden="true"/><span>{error}</span></div>}
     {message && <div className={styles.success} role="status"><Check size={18} aria-hidden="true"/><span>{message}</span></div>}
     {loading && <div className={styles.loading} role="status">Analiz durumu yükleniyor…</div>}
@@ -265,7 +262,7 @@ export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysis
           {!rangeValid && <p className={styles.formHint} role="alert">7, 14 veya 30 günlük bir tarih aralığı seç.</p>}
           <div className={styles.technical} style={{gridColumn: '1 / -1'}} id="report-consent">
             <strong>{remaining ? `Bu ay ${remaining} AI hakkın kaldı. Rapor oluşturmak 1 hak kullanır.` : 'Bu ayki AI hakkın doldu.'}</strong>
-            <span>Rapor istediğinde çalışma, görev, konu, plan ve sınav bilgilerin OpenAI’a gönderilir. {journalAnalysisEnabled ? 'Dönemdeki günlüklerinin metni ve tüm kayıtlı alanları da gönderilir.' : 'Günlüklerin gönderilmez.'}</span>
+            <span>Rapor istediğinde çalışma, görev, konu, plan ve sınav bilgilerin OpenAI’a gönderilir.</span>
             <span>Planına ödev ve tekrar görevleri eklenebilir. Rapor tamamlanamasa da bu görevler kayıtlı kalabilir.</span>
           </div>
           <button className={styles.primaryButton} type="submit" aria-describedby="report-consent" disabled={!data.configured || !rangeValid || busy || !remaining}>{busy ? 'Rapor hazırlanıyor…' : 'Rapor oluştur'} <ArrowRight size={16} aria-hidden="true"/></button>
@@ -287,7 +284,7 @@ export function Analysis({onOpenDay, onOpenTasks, onOpenJournal, journalAnalysis
                 {report.status === 'uncertain' && <p className={styles.failedText}>Son isteğin sonucu doğrulanamadı. Yenile ile durumunu kontrol et.</p>}
                 {(report.status === 'running' || report.status === 'pending') && <p className={styles.runningText}>Rapor hazırlanıyor. Bir süre sonra yenile.</p>}
                 {report.status === 'completed' && (coaching
-                  ? <AnalysisCoachingPanel metrics={coaching} live={false} directions={reportDirections(report)} repetitionResults={reportRepetitions(report)} repetitionCutoff={coaching.context.current_cutoff} homeworkResults={coaching.homework_results} journalNote={coaching.journal_note} examNote={coaching.exam_note} onOpenTasks={onOpenTasks} onOpenJournal={onOpenJournal}/>
+                  ? <AnalysisCoachingPanel metrics={coaching} live={false} directions={reportDirections(report)} repetitionResults={reportRepetitions(report)} repetitionCutoff={coaching.context.current_cutoff} homeworkResults={coaching.homework_results} examNote={coaching.exam_note} onOpenTasks={onOpenTasks}/>
                   : <LegacyContext report={report} onOpenDay={onOpenDay}/>)}
                 {Boolean(report.summary?.source_days?.length) && <div className={styles.sourceDays}><strong>Kaynak günler</strong><div>{report.summary?.source_days?.filter(isDate).map(sourceDay => <button key={sourceDay} type="button" onClick={() => onOpenDay(sourceDay)}>{dateLabel(sourceDay)} <ArrowRight size={12} aria-hidden="true"/></button>)}</div></div>}
               </div>

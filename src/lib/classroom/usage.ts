@@ -5,7 +5,7 @@ export type UsageRange = typeof ranges[number];
 export const featureNames = {
   tasks: 'Görevler', timer: 'Sayaç', topics: 'Konular', practice: 'Soru ve test',
   exams: 'Denemeler', manual: 'Süre girişi', plan: 'Günlük plan', settings: 'Ayarlar',
-  journal: 'Günlük', education: 'Öğrenci profili ve dersler', medicine: 'Tıp modülü', other: 'Diğer',
+  education: 'Öğrenci profili ve dersler', medicine: 'Tıp modülü', other: 'Diğer',
 } as const;
 const count = z.int().nonnegative();
 const day = z.iso.date();

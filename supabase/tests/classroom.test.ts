@@ -89,9 +89,10 @@ test("teachers get exactly their 10/25 students and cannot query or mutate any s
     assert.equal(data.students.length, index === 0 ? 10 : 25);
     assert.deepEqual(new Set(data.students.map(s => s.id)), new Set(STUDENTS.slice(index === 0 ? 0 : 10, index === 0 ? 10 : 35)));
     assert.equal(data.accounts.length, 0);
-    for (const table of ["profiles", "study_sessions", "study_intervals", "exams", "topics", "journal_entries", "analysis_reports"]) {
+    for (const table of ["profiles", "study_sessions", "study_intervals", "exams", "topics", "analysis_reports"]) {
       assert.equal((await db.query(`select * from public.${table}`)).rows.length, 0, table);
     }
+    await assert.rejects(() => db.query("select * from public.journal_entries"), /permission denied/);
     await assert.rejects(() => db.query("select public.yks_state()"), /OWNER_REQUIRED/);
     await assert.rejects(() => db.query("select public.yks_command($1::uuid,'task.create',$2::jsonb)",
       [randomUUID(), JSON.stringify({ title: "Forbidden", plan_date: "2026-09-25", user_id: STUDENTS[0] })]), /OWNER_REQUIRED/);

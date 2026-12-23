@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AppState } from '../domain/types';
 import { isCoachFocus, type CoachFocus } from '../coach-focus';
-import { buildAnalysisSnapshot, buildSixInsightSnapshot, buildStudentAnalysisSnapshot } from '../analysis-snapshot';
+import { buildAnalysisSnapshot, buildReportSnapshot, buildStudentAnalysisSnapshot } from '../analysis-snapshot';
 import { buildCoachingReportMetrics } from '../coaching-report';
 import { coachingRpc,loadCoachingContext,prepareCoachingRun,receiptDirections,type TaskReceipt } from './coaching';
 import {createHash} from 'node:crypto';
@@ -29,6 +29,23 @@ export async function ownerId(client:SupabaseClient){
   if(error||!data.user)throw new ApiError(401,'SIGN_IN_REQUIRED','Devam etmek için giriş yapın.');
   return data.user.id;
 }
+// Return only fields used by history. Older reports can contain private notes in
+// the original body, observations, calculated metrics and generated cards.
+export function reportHistorySummary(summary:ReportRow['summary']){
+  if (!summary) return null;
+  function select(value:unknown,keys:string[]){
+    if(!value || typeof value!=='object' || Array.isArray(value))return undefined;
+    return Object.fromEntries(Object.entries(value).filter(([key])=>keys.includes(key)));
+  }
+  const metrics=['schema_version','context','priority_summary','study','retrospective_changes','weekly_exam'];
+  const coaching=select(summary.coaching,[...metrics,'directions','repetition_results','homework_results','exam_note']);
+  if(coaching && summary.coaching && typeof summary.coaching==='object' && 'metrics' in summary.coaching)
+    coaching.metrics=select(summary.coaching.metrics,metrics);
+  return {schema_version:summary.schema_version,focus:summary.focus,source_days:summary.source_days,coaching,
+    structured_report:select(summary.structured_report,['schema_version','overview','study_observations',
+      'result_observations','limitations','wins','directions','exam_note'])};
+}
+
 export async function getAnalysisStatus(client:SupabaseClient,verifiedUserId?:string){
   // Only server authentication helpers may supply an already verified identity.
   const id=verifiedUserId??await ownerId(client);
@@ -52,7 +69,7 @@ export async function getAnalysisStatus(client:SupabaseClient,verifiedUserId?:st
       const asOf=version===3&&typeof row.summary?.guidance_as_of==='string'?row.summary.guidance_as_of:'';
       const key=row.start_date+'/'+row.end_date+'/'+version+'/'+asOf;
       if(!hashes.has(key)){
-        try{hashes.set(key,version===3?buildSixInsightSnapshot(state,row.start_date,row.end_date,asOf||undefined).sourceHash
+        try{hashes.set(key,version===3?buildReportSnapshot(state,row.start_date,row.end_date,asOf||undefined).sourceHash
           :version===2?buildStudentAnalysisSnapshot(state,row.start_date,row.end_date).sourceHash
           :buildAnalysisSnapshot(state,row.start_date,row.end_date).sourceHash);}catch{hashes.set(key,'');}
       }
@@ -63,10 +80,10 @@ export async function getAnalysisStatus(client:SupabaseClient,verifiedUserId?:st
     scheduler_ready:schedulerReady(),schedule:settings.data as ScheduleRow,
     current_coaching:{...currentCoaching,directions:receiptDirections(context?.homework_results??[]),homework_results:context?.homework_results??[]},
     current_repetition_results:repetition.results,current_repetition_cutoff:'current_cutoff' in repetition?repetition.current_cutoff:null,annual_plan:context?.plan??null,
-    reports:rows.map(row=>({id:row.id,start_date:row.start_date,end_date:row.end_date,status:row.status,body:row.body,
+    reports:rows.map(row=>({id:row.id,start_date:row.start_date,end_date:row.end_date,status:row.status,body:row.summary?.structured_report || row.summary?.coaching ? null : row.body,
       created_at:row.created_at,stale:row.summary?.schema_version===4?false:row.status==='completed'&&hashes.get(row.start_date+'/'+row.end_date+'/'+(row.summary?.schema_version??1)+'/'+
         (row.summary?.schema_version===3&&typeof row.summary?.guidance_as_of==='string'?row.summary.guidance_as_of:''))!==row.source_hash,
-      error_message:row.error_message,summary:row.summary,usage:row.usage})),
+      error_message:row.error_message,summary:reportHistorySummary(row.summary),usage:row.usage})),
     resets_at:(usage.data as UsageRow)?.resets_at??null,
     limits:{monthly_requests:4,
       monthly_usd:(config?.monthlyUsd??Number(process.env.AI_MONTHLY_BUDGET_USD))||0},
@@ -95,7 +112,7 @@ export async function generateAnalysisForState(options:{owner:string;state:AppSt
   try{
     const prepared=await prepareCoachingRun(admin,options.owner,options.requestId,options.start,options.end);
     ownsRun=true;
-    const {snapshot}=buildSixInsightSnapshot(prepared.state,options.start,options.end);
+    const {snapshot}=buildReportSnapshot(prepared.state,options.start,options.end);
     if(snapshot.summary.data_days===0)throw new ApiError(400,'ANALYSIS_NO_DATA','Bu aralıkta değerlendirilecek kayıt yok. AI hakkı kullanılmadı.');
     const prompt=providerPayload({...snapshot,focus,weekly_task_priority:prepared.coaching.priority_summary,
       task_priority_by_subject:prepared.coaching.priority_summary.by_subject,coaching:{...prepared.coaching,
@@ -121,11 +138,11 @@ export async function generateAnalysisForState(options:{owner:string;state:AppSt
     const taskIds=[...prepared.coaching.homework_results,...prepared.coaching.repetition_results].flatMap(item=>item.task_ids??[]);
     const generated=await requestCoachingAnalysis(config,prompt,prepared.state.topics.map(topic=>topic.id),taskIds,fetch,focus);
     const coaching={...prepared.coaching,context:{...prepared.coaching.context,current_analysis_id:report.id},
-      directions:generated.analysis.directions,journal_note:generated.analysis.journal_note,exam_note:generated.analysis.exam_note};
+      directions:generated.analysis.directions,exam_note:generated.analysis.exam_note};
     const summary={...snapshot.summary,schema_version:4,focus,coaching,structured_report:generated.analysis,
       evidence:snapshot.evidence,report_metrics:snapshot.report_metrics,guidance_as_of:coaching.context.cutoff_local_date};
     return await coachingRpc<ReportRow>(admin,'coaching_report_finalize',{p_user_id:options.owner,p_run_id:options.requestId,
-      p_report_id:report.id,p_body:[...coaching.directions.map(item=>item.title+'\n'+item.text),coaching.journal_note,coaching.exam_note].filter(Boolean).join('\n\n'),
+      p_report_id:report.id,p_body:[...coaching.directions.map(item=>item.title+'\n'+item.text),coaching.exam_note].filter(Boolean).join('\n\n'),
       p_summary:summary,p_usage:generated.usage,p_actual_cost_usd:generated.cost});
   }catch(error){
     if(report)await admin.rpc('analysis_report_fail',{p_user_id:options.owner,p_report_id:report.id,

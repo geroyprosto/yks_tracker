@@ -7,7 +7,7 @@ export type Settings = {
   timezone: string; daily_target_minutes: number; task_share: number;
   difficulty_factors: Record<Difficulty, number>; weekday_targets: number[];
   theme: Theme; appearance: "dark" | "light" | "system"; reduced_motion: boolean; simple_view: boolean;
-  journal_analysis_enabled?: boolean; revision: number;
+  revision: number;
 };
 export type TaskStep = { id: string; title: string; completed: boolean };
 export type Task = {
@@ -59,16 +59,6 @@ export type ExamRecord = {
   import_metadata: Record<string, unknown> | null; results: ExamSectionResult[];
   reported_total_net: number | null; total_net: number | null;
   total_net_source: "sections" | "reported" | null; revision: number; created_at: string; updated_at: string;
-};export type JournalStructuredFields = {
-  sleep_at?: string; wake_at?: string; sleep_quality?: number;
-  mood?: string; energy?: number; stress?: number; environment?: string;
-  interruptions?: number; activities?: string[]; people_tags?: string[];
-  food_drink?: string; thoughts?: string;
-};
-export type JournalEntry = {
-  id: string; journal_date: string; original_text: string;
-  structured_fields: JournalStructuredFields; exclude_from_analysis: boolean;
-  ai_shared_fields: string[]; revision: number; created_at: string; updated_at: string;
 };
 export type DayMark = {
   id: string; mark_date: string; kind: "rest" | "zero";
@@ -79,9 +69,9 @@ export type DayMark = {
   education?: EducationState; configured: boolean; authenticated: boolean; server_now: string; settings: Settings | null;
   tasks: Task[]; topics: Topic[]; sessions: StudySession[]; intervals: StudyInterval[];
   manual_study_entries?: ManualStudyEntry[];
-  day_plans: DayPlan[]; topic_history: TopicHistory[]; practice_entries: PracticeEntry[]; exam_formats: ExamFormat[]; exams: ExamRecord[]; journal_entries: JournalEntry[]; day_marks: DayMark[];
+  day_plans: DayPlan[]; topic_history: TopicHistory[]; practice_entries: PracticeEntry[]; exam_formats: ExamFormat[]; exams: ExamRecord[]; day_marks: DayMark[];
 };
 export function emptyState(configured = false): AppState {
   return { configured, authenticated: false, server_now: new Date().toISOString(), settings: null,
-    tasks: [], topics: [], sessions: [], intervals: [], manual_study_entries: [], day_plans: [], topic_history: [], practice_entries: [], exam_formats: [], exams: [], journal_entries: [], day_marks: [] };
+    tasks: [], topics: [], sessions: [], intervals: [], manual_study_entries: [], day_plans: [], topic_history: [], practice_entries: [], exam_formats: [], exams: [], day_marks: [] };
 }

@@ -1,4 +1,4 @@
-import type {AppState, ExamRecord, JournalEntry, Task} from './domain/types';
+import type {AppState, ExamRecord, Task} from './domain/types';
 import {taskCompletion} from './progress';
 import {secondsByDay} from './timing';
 import {localDate} from './ui';
@@ -6,10 +6,7 @@ import {localDate} from './ui';
 const TIMEZONE='Europe/Istanbul';
 const DAY=/^\d{4}-\d{2}-\d{2}$/;
 type ExamKind='TYT'|'AYT';
-type DiaryKind='early_wake'|'stress'|'sleep'|'mood';
-type Group={label:string;count:number;average_seconds:number|null;average_label:string};
 type Rate={done:number;total:number;remaining:number;rate_percent:number|null};
-export type DiaryObservation={date:string;text:string;study_label:string};
 
 export type CoachingReportMetrics={
   schema_version:1;
@@ -21,9 +18,6 @@ export type CoachingReportMetrics={
   study:{start:string;end:string;total_seconds:number;duration_label:string;question_count:number;test_count:number};
   retrospective_changes:{metric:'high_priority_rate'|'all_task_rate'|'study_duration';previous:number;current:number;
     difference:number;unit:'percentage_points'|'seconds';evidence_ids:string[]}[];
-  diary_insights:{kind:DiaryKind;type:'observation'|'association';sufficient_data:boolean;matched_days:number;
-    group_a:Group;group_b:Group;text:string}[];
-  diary_observations:DiaryObservation[];
   weekly_exam:{start:string;end:string;TYT:ExamSeries;AYT:ExamSeries};
   data_gaps:string[];
 };
@@ -80,84 +74,6 @@ function priorityMetrics(tasks:Task[],weekStart:string,weekEnd:string,today:stri
     overdue:{high:overdue.filter(task=>task.priority==='high').length,count:overdue.length,
       task_ids:overdue.map(task=>task.id).sort()}};
 }
-function clockMinutes(value:unknown){
-  if(typeof value!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return null;
-  return Number(value.slice(0,2))*60+Number(value.slice(3));
-}
-function normalizedMood(value:unknown){
-  if(typeof value!=='string')return null;
-  const mood=value.trim().toLocaleLowerCase('tr');
-  if(['iyi','mutlu','sakin','keyifli','enerjik','happy','good'].includes(mood))return 'good';
-  if(['kötü','üzgün','mutsuz','kaygılı','gergin','berbat','bad'].includes(mood))return 'low';
-  return null;
-}
-function sleepMinutes(entry:JournalEntry){
-  // One entry's sleep_at is the preceding night; wake_at is the morning of journal_date.
-  const sleep=clockMinutes(entry.structured_fields.sleep_at),wake=clockMinutes(entry.structured_fields.wake_at);
-  if(sleep===null||wake===null)return null;
-  const duration=(wake-sleep+1440)%1440;
-  return duration>0&&duration<=960?duration:null;
-}
-function group(label:string,values:number[]):Group{
-  const average=values.length?Math.round(values.reduce((sum,value)=>sum+value,0)/values.length):null;
-  return {label,count:values.length,average_seconds:average,average_label:average===null?'—':formatHoursMinutes(average)};
-}
-function diaryMetrics(state:AppState,start:string,end:string,seconds:Record<string,number>){
-  const allowed=state.settings?.journal_analysis_enabled===true;
-  const zeroDays=new Set(state.day_marks.filter(mark=>mark.kind==='zero').map(mark=>mark.mark_date));
-  // Current account-wide opt-in supersedes legacy per-entry sharing and exclusion flags.
-  const entries=allowed?state.journal_entries.filter(entry=>entry.journal_date>=start&&entry.journal_date<=end
-    &&((seconds[entry.journal_date]??0)>0||zeroDays.has(entry.journal_date))):[];
-  const definitions:{kind:DiaryKind;key:JournalEntry['ai_shared_fields'][number];a:string;b:string;
-    classify:(entry:JournalEntry)=>'a'|'b'|null;describe:(entry:JournalEntry)=>string|null}[]=[
-    {kind:'early_wake',key:'wake_at',a:'08.00 öncesi',b:'08.00 ve sonrası',classify:entry=>{
-      const minute=clockMinutes(entry.structured_fields.wake_at);return minute===null?null:minute<480?'a':'b';},
-      describe:entry=>clockMinutes(entry.structured_fields.wake_at)===null?null:`${entry.structured_fields.wake_at} kalkış`},
-    {kind:'stress',key:'stress',a:'Düşük stres (1–2)',b:'Yüksek stres (4–5)',classify:entry=>{
-      const value=entry.structured_fields.stress;return value===1||value===2?'a':value===4||value===5?'b':null;},
-      describe:entry=>{const value=entry.structured_fields.stress;return typeof value==='number'&&value>=1&&value<=5?`stres ${value}/5`:null;}},
-    {kind:'sleep',key:'sleep_at',a:'En az 7 saat uyku',b:'7 saatten az uyku',classify:entry=>{
-      const duration=sleepMinutes(entry);return duration===null?null:duration>=420?'a':'b';},
-      describe:entry=>{const duration=sleepMinutes(entry);return duration===null?null:`${formatHoursMinutes(duration*60)} uyku`;}},
-    {kind:'mood',key:'mood',a:'Olumlu ruh hâli',b:'Olumsuz ruh hâli',classify:entry=>{
-      const value=normalizedMood(entry.structured_fields.mood);return value==='good'?'a':value==='low'?'b':null;},
-      describe:entry=>{const value=normalizedMood(entry.structured_fields.mood);return value==='good'?'olumlu ruh hâli':value==='low'?'olumsuz ruh hâli':null;}},
-  ];
-  const insights=definitions.map(({kind,a,b,classify,describe})=>{
-    const first:number[]=[],second:number[]=[];
-    const examples:{date:string;text:string}[]=[];
-    for(const entry of entries){
-      const category=classify(entry);
-      if(category==='a')first.push(seconds[entry.journal_date]??0);
-      if(category==='b')second.push(seconds[entry.journal_date]??0);
-      const detail=describe(entry);
-      if(category&&detail)examples.push({date:entry.journal_date,
-        text:`${entry.journal_date}: ${detail}, ${formatHoursMinutes(seconds[entry.journal_date]??0)} çalışma`});
-    }
-    const matched=first.length+second.length,sufficient=matched>=14&&first.length>=5&&second.length>=5;
-    const groupA=group(a,first),groupB=group(b,second);
-    const recent=examples.sort((x,y)=>y.date.localeCompare(x.date)).slice(0,2).map(item=>item.text);
-    return {kind,type:sufficient?'association' as const:'observation' as const,sufficient_data:sufficient,
-      matched_days:matched,group_a:groupA,group_b:groupB,
-      text:sufficient?`${a} (${first.length} gün) ve ${b} (${second.length} gün) için kayıtlı çalışma ortalamaları ${groupA.average_label} ve ${groupB.average_label}; bu birlikte görülmedir, neden-sonuç kanıtı değildir.`:
-        `Günlük–çalışma ilişkisi için kayıt sayısı sınırlı (${matched} eşleşmiş gün). ${recent.length?`Kayıtlı örnekler: ${recent.join('; ')}.`:'Şimdilik gün bazındaki gözlemleri izliyoruz.'}`};
-  });
-  const observations:DiaryObservation[]=entries.map(entry=>{
-    const fields=entry.structured_fields,parts:string[]=[];
-    if(clockMinutes(fields.wake_at)!==null)parts.push(`${fields.wake_at} kalkış`);
-    const sleep=sleepMinutes(entry);if(sleep!==null)parts.push(`${formatHoursMinutes(sleep*60)} uyku`);
-    if(typeof fields.stress==='number'&&fields.stress>=1&&fields.stress<=5)parts.push(`stres ${fields.stress}/5`);
-    if(typeof fields.energy==='number'&&fields.energy>=1&&fields.energy<=5)parts.push(`enerji ${fields.energy}/5`);
-    const mood=normalizedMood(fields.mood);if(mood)parts.push(mood==='good'?'olumlu ruh hâli':'olumsuz ruh hâli');
-    // Text-only diary days remain visible as the student's own words; do not infer structured mood/sleep values.
-    if(!parts.length&&entry.original_text.trim()){
-      const note=entry.original_text.trim().replace(/\s+/g,' ');
-      parts.push(`Günlük notun: “${note.slice(0,360)}${note.length>360?'…':''}”`);
-    }
-    return {date:entry.journal_date,text:parts.join(', '),study_label:formatHoursMinutes(seconds[entry.journal_date]??0)};
-  }).filter(item=>item.text).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
-  return {insights,observations};
-}
 function foldKey(value:string){return value.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');}
 function examSeries(exams:ExamRecord[],kind:ExamKind):ExamSeries{
   const selected=exams.filter(exam=>kind==='TYT'?exam.format_code==='TYT':exam.format_code==='AYT_SAYISAL')
@@ -188,7 +104,7 @@ function examSeries(exams:ExamRecord[],kind:ExamKind):ExamSeries{
   return {exams:rows,warnings};
 }
 
-/** Uses only persisted task, study, journal and exam records. It never mutates AppState. */
+/** Uses only persisted task, study and exam records. It never mutates AppState. */
 export function buildCoachingReportMetrics(state:AppState,options:CoachingReportOptions):CoachingReportMetrics{
   const cutoffMs=Date.parse(options.cutoff);
   if(!Number.isFinite(cutoffMs))throw new Error('Geçerli analiz kesim zamanı gerekli.');
@@ -220,12 +136,9 @@ export function buildCoachingReportMetrics(state:AppState,options:CoachingReport
       difference:studySeconds-previous.study.total_seconds,unit:'seconds',
       evidence_ids:evidenceIds});
   }
-  const diary=diaryMetrics(state,start,end,daily),insights=diary.insights;
   const gaps:string[]=[];
   if(!previous)gaps.push('Önceki başarılı analiz bulunmadığından dönem değişimi hesaplanmadı.');
   else if(!comparable)gaps.push('Önceki analiz aynı hafta günü ve saatinde kesilmediğinden haftalık oranlar kıyaslanmadı.');
-  if(state.settings?.journal_analysis_enabled!==true)gaps.push('Günlük analizi kapalı; günlük alanları rapora alınmadı.');
-  else if(insights.every(item=>item.matched_days<14))gaps.push('Günlük ve çalışma eşleşmeleri ilişki yorumu için yetersiz.');
   if(weekExams.length===0)gaps.push('Bu hafta kayıtlı TYT veya AYT denemesi yok.');
   return {schema_version:1,context:{timezone:TIMEZONE,current_cutoff:options.cutoff,current_analysis_id:options.currentAnalysisId??null,
       cutoff_local_date:today,previous_cutoff:previous?.context.current_cutoff??null,
@@ -234,7 +147,7 @@ export function buildCoachingReportMetrics(state:AppState,options:CoachingReport
     study:{start,end,total_seconds:studySeconds,duration_label:formatHoursMinutes(studySeconds),
       question_count:practice.reduce((sum,row)=>sum+row.question_count,0),
       test_count:practice.reduce((sum,row)=>sum+row.test_count,0)},
-    retrospective_changes:changes,diary_insights:insights,diary_observations:diary.observations,
+    retrospective_changes:changes,
     weekly_exam:{start:weekStart,end:weekEnd,TYT:examSeries(weekExams,'TYT'),AYT:examSeries(weekExams,'AYT')},
     data_gaps:gaps};
 }

@@ -29,7 +29,6 @@ before(async()=>{
  await browser();await legacy();
  await command('task.create',{title:'Plan geçmişi',plan_date:past,notes:'sentetik '.repeat(600)});
  await command('practice.create',{practice_date:past,question_count:12,test_count:1});
- await command('journal.create',{journal_date:past,original_text:'Sentetik günlük'});
  await command('day.mark',{mark_date:past,kind:'rest'});
  await command('manual_study.create',{study_date:past,subject:'Matematik',minutes:25,confirmed_by_user:true});
  await command('exam.create',{name:'Sentetik deneme',exam_date:past,format_code:'BRANCH',branch_subject:'Matematik',branch_question_count:20,results:[{section_key:'branch',correct:16,wrong:4,blank:0}]});
@@ -93,7 +92,7 @@ test('dashboard preserves every other array and education field without first co
  const {server_now:compactNow,day_plans:compactPlans,...compactRest}=compact;
  assert.ok(Number.isFinite(Date.parse(fullNow))&&Number.isFinite(Date.parse(compactNow)));
  assert.deepEqual(compactRest,rest);assert.deepEqual(compactPlans,latestPlans({...full,day_plans:fullPlans}));
- for(const key of ['tasks','topics','sessions','intervals','manual_study_entries','topic_history','practice_entries','exam_formats','exams','journal_entries','day_marks'] as const)
+ for(const key of ['tasks','topics','sessions','intervals','manual_study_entries','topic_history','practice_entries','exam_formats','exams','day_marks'] as const)
   assert.ok(compact[key]!.length>0,key);
  assert.ok(compact.education?.profile);assert.ok(compact.education?.draft);assert.ok(compact.education?.terms.length);assert.ok(compact.education?.courses.length);assert.ok(compact.education?.results.length);
  await adminExec(`alter function public.yks_state() rename to dashboard_test_legacy;
@@ -140,6 +139,6 @@ test('anonymous and service roles cannot call either dashboard helper even with 
 
 test('dashboard isolates approved accounts and never exposes another student records',async()=>{
  await browser(OTHER);const other=await dashboard();assert.equal(other.tasks.length,1);
- assert.equal(other.tasks[0].title,'Diğer hesabın özel görevi');assert.equal(other.journal_entries.length,0);
+ assert.equal(other.tasks[0].title,'Diğer hesabın özel görevi');assert.deepEqual(Reflect.get(other,'journal_entries'),[]);
  await browser();assert.ok((await dashboard()).tasks.every(row=>row.title!=='Diğer hesabın özel görevi'));
 });

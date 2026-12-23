@@ -67,7 +67,7 @@
 .homeworkDetails p{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;color:var(--muted);font-size:15px;line-height:1.5}
 .homeworkDetails button{display:inline-flex;align-items:center;gap:4px;flex:none;border:0;background:none;color:var(--primary);font-size:15px;font-weight:700;cursor:pointer}
 .mutedText{margin:8px 0 0;color:var(--muted);font-size:16px;line-height:1.55}
-.repetitionPanel .panelHeading,.diaryPanel .panelHeading{margin-bottom:17px}
+.repetitionPanel .panelHeading{margin-bottom:17px}
 .lowBadge{flex:none;color:var(--success);border-color:color-mix(in srgb,var(--success) 38%,var(--border));background:color-mix(in srgb,var(--success) 9%,var(--surface));white-space:nowrap}
 .repetitionSummary{margin:0 0 15px;color:var(--muted);font-size:16px;font-variant-numeric:tabular-nums}
 .repetitionSummary strong{color:var(--foreground)}
@@ -83,38 +83,10 @@
 .moreRepetitions>summary::-webkit-details-marker{display:none}
 .moreRepetitions[open]>summary{margin-bottom:9px}
 .moreRepetitions[open]>summary svg{transform:rotate(180deg)}
-.diaryGrid,.examGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.diaryCard{--diary-hue:#f0bf75;min-width:0;padding:21px;border:1px solid color-mix(in srgb,var(--diary-hue) 50%,var(--border));border-radius:11px;background:color-mix(in srgb,var(--diary-hue) 8%,var(--surface-raised))}
-.diaryEarly{--diary-hue:#f0bf75}
-.diaryStress{--diary-hue:#ef7777}
-.diarySleep{--diary-hue:#8ecaa4}
-.diaryMood{--diary-hue:#72c2ed}
-.diaryTitle{display:flex;align-items:flex-start;gap:14px}
-.diaryIcon{display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid var(--diary-hue);border-radius:10px;background:color-mix(in srgb,var(--diary-hue) 12%,var(--surface));color:var(--diary-hue)}
-.diaryTitle>div{min-width:0}
-.diaryTitle strong{color:var(--diary-hue);font-size:16px;letter-spacing:.04em}
-.diaryTitle p{margin:4px 0 0;font-size:17px;line-height:1.55}
-.diaryComparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:18px;padding-top:17px;border-top:1px solid var(--border)}
-.diaryComparison span{display:grid;gap:3px;min-width:0;color:var(--muted);font-size:15px}
-.diaryComparison span+span{padding-left:10px;border-left:1px solid var(--border)}
-.diaryComparison strong{color:var(--diary-hue);font-size:24px;font-variant-numeric:tabular-nums}
-.diaryComparison small{font-size:14px}
-.diarySample{margin:17px 0 0;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:15px}
-.diaryObservations{display:grid;gap:12px;margin-top:17px;padding:18px 20px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
-.diaryObservations>strong{font-size:18px}
-.diaryObservations>div{display:grid;gap:8px}
-.diaryObservations p{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;margin:0;padding-top:8px;border-top:1px solid var(--border);font-size:16px;line-height:1.6}
-.diaryObservations p>b{color:var(--primary);white-space:nowrap}
-.diaryObservations p>span{flex:1;min-width:160px;color:var(--muted)}
-.diaryObservations p>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.examGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .reportNote{display:grid;gap:9px;margin-top:18px;padding:17px 20px;border-left:3px solid var(--primary);border-radius:0 9px 9px 0;background:var(--surface-raised);font-size:16px;line-height:1.65}
 .reportNote strong{color:var(--primary)}
 .reportNote p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.diaryCaveat{margin:10px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
-:global(:root[data-appearance='light']) .diaryEarly{--diary-hue:#94601c}
-:global(:root[data-appearance='light']) .diaryStress{--diary-hue:#a83d3d}
-:global(:root[data-appearance='light']) .diarySleep{--diary-hue:#287347}
-:global(:root[data-appearance='light']) .diaryMood{--diary-hue:#176b99}
 .examCard,.examEmpty{min-width:0;padding:20px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised)}
 .examTop{display:flex;align-items:center;gap:13px;margin-bottom:18px}
 .examTop>span{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:9px;background:color-mix(in srgb,var(--primary) 13%,var(--surface));color:var(--primary);font-size:15px;font-weight:800}
@@ -206,7 +178,6 @@
 .priorityPanel{--section-accent:var(--analysis-warm)}
 .directionPanel{--section-accent:var(--analysis-cool)}
 .repetitionPanel{--section-accent:var(--analysis-green)}
-.diaryPanel{--section-accent:var(--analysis-rose)}
 .weeklyPanel{--section-accent:var(--analysis-sky)}
 .panelHeading h3{color:var(--section-accent)}
 .panelIcon{border-color:color-mix(in srgb,var(--section-accent) 48%,var(--border));background:color-mix(in srgb,var(--section-accent) 13%,var(--surface-raised));color:var(--section-accent)}
@@ -229,8 +200,6 @@
 .repetitionRow:nth-child(4n+4){--topic-accent:var(--analysis-rose)}
 .repetitionRow>span strong{color:var(--topic-accent);font-weight:800}
 
-/* Preserve the journal card hues; blend only text ink with foreground for contrast. */
-.diaryTitle strong,.diaryComparison strong{color:color-mix(in srgb,var(--diary-hue) 65%,var(--foreground))}
 
 .examTop{flex-wrap:wrap}
 .examTop>div strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
@@ -258,10 +227,7 @@
   .repetitionRow{align-items:flex-start}
   .repetitionRow>span{flex-basis:calc(100% - 32px)}
   .repetitionRow button{margin-left:31px}
-  .diaryCard,.examCard,.examEmpty{padding:17px}
-  .diaryComparison{gap:8px}
-  .diaryComparison span+span{padding-left:8px}
-  .diaryComparison strong{font-size:20px}
+  .examCard,.examEmpty{padding:17px}
 }
-@media(max-width:900px){.topGrid,.diaryGrid,.examGrid{grid-template-columns:1fr}}
-@media(max-width:600px){.workspace{gap:16px}.panel,.history{border-radius:12px}.panelHeading{align-items:flex-start;flex-wrap:wrap}.diaryPanel .panelHeading .outlineAction{width:100%;margin:4px 0 0}.repetitionRow{flex-wrap:wrap}.dateForm{grid-template-columns:repeat(2,minmax(0,1fr))}.dateForm label:first-child{grid-column:1/-1}.reportCard>summary{flex-wrap:wrap}.reportTitle{flex-basis:calc(100% - 31px)}.reportCard .pill{margin-left:27px}}
+@media(max-width:900px){.topGrid,.examGrid{grid-template-columns:1fr}}
+@media(max-width:600px){.workspace{gap:16px}.panel,.history{border-radius:12px}.panelHeading{align-items:flex-start;flex-wrap:wrap}.repetitionRow{flex-wrap:wrap}.dateForm{grid-template-columns:repeat(2,minmax(0,1fr))}.dateForm label:first-child{grid-column:1/-1}.reportCard>summary{flex-wrap:wrap}.reportTitle{flex-basis:calc(100% - 31px)}.reportCard .pill{margin-left:27px}}

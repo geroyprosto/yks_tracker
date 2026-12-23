@@ -1,6 +1,6 @@
 # YKSim
 
-Türkçe çalışma takip uygulaması. Günlük görevler, çalışma sayacı, konu ilerlemesi, deneme ve okul sonuçları, günlük, arkadaş grupları ve isteğe bağlı analiz araçlarını bir araya getirir. YKS, lise ve üniversite çalışma profilleri; ayrıca Kırklareli Tıp modülü bulunur.
+Türkçe çalışma takip uygulaması. Günlük görevler, çalışma sayacı, konu ilerlemesi, deneme ve okul sonuçları, arkadaş grupları ve isteğe bağlı analiz araçlarını bir araya getirir. YKS, lise ve üniversite çalışma profilleri; ayrıca Kırklareli Tıp modülü bulunur.
 
 **Geliştirici başlangıcı: [dokümantasyon ve okuma sırası](docs/README.md).**
 

@@ -22,13 +22,13 @@ Sunucu ortamında aşağıdakiler gerekir:
 
 Env tek başına AI'yi açmaz. [ai_student_reports migration'ındaki](../../supabase/migrations/20260927152814_ai_student_reports.sql) `private.ai_budget_policy` kaydı varsayılan kapalıdır. Yetkili DB yöneticisi, seçilen aylık uygulama bütçesini bu kayıtta ayrıca tanımlamalı ve sunucu bütçesiyle eşleştirmelidir. SQL policy, toplam uygulama harcamasını hesaplar; hesap silmek geçmiş uygulama maliyetini silmez.
 
-Hesap başına İstanbul ayı için **4 kullanım** sınırı sunucu ve SQL'de sabittir; env ile artırılmaz. Dönem raporları ve günlük AI önerileri ortak kullanım/bütçe mekanizmasını paylaşır. Sağlayıcıya gönderilmeden önceki hata rezervasyonu bırakabilir; gönderimden sonraki belirsiz sonuç kota ve maliyeti korur. Yeni `request_id` ile körlemesine ücretli tekrar yapma. `AI_ENABLED=false` sunucu kapatma anahtarıdır; DB politikası da ayrıca kapatılabilir.
+Hesap başına İstanbul ayı için **4 kullanım** sınırı sunucu ve SQL'de sabittir; env ile artırılmaz. Sağlayıcıya gönderilmeden önceki hata rezervasyonu bırakabilir; gönderimden sonraki belirsiz sonuç kota ve maliyeti korur. Yeni `request_id` ile körlemesine ücretli tekrar yapma. `AI_ENABLED=false` sunucu kapatma anahtarıdır; DB politikası da ayrıca kapatılabilir.
 
 `ai_usage_status()` yalnız uygun tarayıcı oturumlarının kendi kullanım bilgisini okumasına izin verir. Her iki JWT claim biçimindeki OAuth `client_id` kontrol edilir; bir OAuth tokenına sahip olmak Data API üzerinden AI kullanımını okuma izni vermez.
 
-Rapor API'si onaylı öğrenciye veya allowlist sahibi yöneticiye açıktır; `/api/journal/suggest` günlük önerisi yalnız ilk sahip hesabını kabul eder. İlk kabulü izole geliştirme ortamında gerçek bir dönem için yap; `/api/analysis` yalnız 7, 14 veya 30 günlük aralık kabul eder. Kaynak günler, eksik günlerin sıfır sayılmaması, günlük paylaşım tercihi, token/maliyet, aynı `request_id` davranışı ve raporun ekranda görünmesi birlikte kontrol edilir. Ücretli model çağrısını yalnız bu işlem için yetki varsa başlat.
+Rapor API'si onaylı öğrenciye veya allowlist sahibi yöneticiye açıktır. İlk kabulü izole geliştirme ortamında gerçek bir dönem için yap; `/api/analysis` yalnız 7, 14 veya 30 günlük aralık kabul eder. Kaynak günler, eksik günlerin sıfır sayılmaması, token/maliyet, aynı `request_id` davranışı ve raporun ekranda görünmesi birlikte kontrol edilir. Ücretli model çağrısını yalnız bu işlem için yetki varsa başlat.
 
-Kaynaklar: [AI snapshot](../../src/lib/analysis-snapshot.ts), [koçluk şeması](../../src/lib/coaching-analysis.ts), [rapor şemaları](../../src/lib/ai-report.ts), [journal-ai.ts](../../src/lib/server/journal-ai.ts). Şema sürümleri farklı rapor nesnelerine aittir; tek bir sürüm numarasıyla hepsini eşitleme.
+Kaynaklar: [AI snapshot](../../src/lib/analysis-snapshot.ts), [koçluk şeması](../../src/lib/coaching-analysis.ts), [rapor şemaları](../../src/lib/ai-report.ts). Şema sürümleri farklı rapor nesnelerine aittir; tek bir sürüm numarasıyla hepsini eşitleme.
 
 ## Özel MCP kurulumu
 
@@ -45,7 +45,7 @@ Bu MCP bağlantısı allowlist'teki sahip içindir; her öğrenci hesabına aç�
 
 ## MCP araçları ve kabul sınırı
 
-Araç sözleşmesinin kaynağı [mcp-tools.ts](../../src/lib/server/mcp-tools.ts), [konu aracı](../../src/lib/server/mcp-topic-tool.ts) ve [analiz kaynak aracı](../../src/lib/server/mcp-analysis-tool.ts) dosyalarıdır. Okumalar çalışma/görev/konu/deneme özetleri ve paylaşım tercihine uygun analiz kaynakları sunar. Analiz kaynak aracı varsayılan 14, en çok 31 günlük kayıt döndürür; ücretli AI çağrısı yapmaz.
+Araç sözleşmesinin kaynağı [mcp-tools.ts](../../src/lib/server/mcp-tools.ts), [konu aracı](../../src/lib/server/mcp-topic-tool.ts) ve [analiz kaynak aracı](../../src/lib/server/mcp-analysis-tool.ts) dosyalarıdır. Okumalar çalışma/görev/konu/deneme özetleri ve analiz kaynakları sunar. Analiz kaynak aracı varsayılan 14, en çok 31 günlük kayıt döndürür; ücretli AI çağrısı yapmaz.
 
 Yazmalar görev, tarihli elle çalışma, yapılandırılmış deneme ve konu durumu ile sınırlıdır. Çalışma, deneme ve konu güncellemeleri `confirmed_by_user:true` ister; tüm yazmalarda tekrar için aynı `request_id` kullanılır. Tarihli çalışma sahte sayaç başlangıcı/sonu üretmez; deneme aracı PDF yolu kabul etmez.
 
@@ -55,7 +55,7 @@ Kabulde OAuth onay/ret, araç listeleme, izinli okuma, onaylı yazma, tekrar ana
 
 `mcp_owner_state`, paneldeki `yks_dashboard_state` gibi her tarihin son planını getirir. Eski `yks_state` geçmiş plan sürümlerini isteyen denetim çağrıları için korunur; MCP okuması bu geçmişi tekrar tekrar birleştirmez. Görev, konu, çalışma kaydı ve deneme listeleri `mcp_owner_read` üzerinden yalnız istenen filtre ve sınırdaki alanları okur. Bu liste sorguları sayaç durumunu değiştirmez ve kullanıcı yazma kilidini almaz. Her iki MCP RPC'si de yalnız sunucu `service_role` çağrılarına açıktır ve sahip allowlist'ini denetler.
 
-Gateway aynı istemci ve kullanıcı için eşzamanlı tam durum okumalarının yalnız sürmekte olan isteğini paylaşır; tamamlanan sonuç saklanmaz. Başarılı yazmadan sonraki okuma eski isteğe katılmaz. Liste araçları görev/konu/deneme notlarını veya günlük metnini döndürmez; analiz kaynağının mevcut günlük paylaşım tercihi korunur.
+Gateway aynı istemci ve kullanıcı için eşzamanlı tam durum okumalarının yalnız sürmekte olan isteğini paylaşır; tamamlanan sonuç saklanmaz. Başarılı yazmadan sonraki okuma eski isteğe katılmaz. Liste araçları görev, konu ve deneme notlarını döndürmez. Eski günlük kayıtları yeni AI raporlarına, planlara ve analiz kaynaklarına dahil edilmez.
 
 `DATABASE_TIMEOUT` sorgu süresi aşıldığını, `DATABASE_BUSY` kilit beklemesi veya deadlock'u, `DATABASE_CONNECTION_FAILED` geçici bağlantı sorununu, `DATABASE_SETUP_REQUIRED` eksik veritabanı kurulumunu ayırır. Sunucu kaydı yalnız hata kategorisi, sınırlı SQL/PostgREST kodu ve bilinen RPC adını içerir; SQL metni, mesaj ayrıntısı ve kişisel değerler loglanmaz. Yazma zaman aşımında otomatik yeni işlem başlatılmaz; yeniden denemede mevcut `request_id` korunur.
 

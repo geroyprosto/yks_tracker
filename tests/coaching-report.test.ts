@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildCoachingReportMetrics, formatHoursMinutes} from '../src/lib/coaching-report';
-import {emptyState, type ExamRecord, type JournalEntry, type Task} from '../src/lib/domain/types';
+import {emptyState, type ExamRecord, type Task} from '../src/lib/domain/types';
 
 const stamp='2026-10-01T09:00:00Z';
 function task(id:string,plan_date:string,priority:Task['priority'],done:boolean,subject='Matematik',exam:Task['exam']='TYT'):Task{
@@ -9,11 +9,6 @@ function task(id:string,plan_date:string,priority:Task['priority'],done:boolean,
     difficulty:'medium',progress:done?1:0,weight_override:null,priority,position:0,notes:'',study_type:'Soru çözümü',
     steps:[],revision:1,created_at:stamp,updated_at:stamp};
 }
-function journal(id:string,date:string,fields:JournalEntry['structured_fields'],shared=Object.keys(fields)):JournalEntry{
-  return {id,journal_date:date,original_text:'Özel metin',structured_fields:fields,exclude_from_analysis:false,
-    ai_shared_fields:shared,revision:1,created_at:stamp,updated_at:stamp};
-}
-function day(date:string,offset:number){const value=new Date(`${date}T12:00:00Z`);value.setUTCDate(value.getUTCDate()+offset);return value.toISOString().slice(0,10)}
 function tytExam():ExamRecord{
   const sections=[
     {key:'turkce',label:'Türkçe',question_count:40},
@@ -67,70 +62,17 @@ test('comparable frozen snapshots produce percentage point changes with evidence
     difference:25,unit:'percentage_points',evidence_ids:['prior-id',`cutoff:${stamp}`]});
 });
 
-test('diary cards use account opt-in, actual matched study days, and conservative thresholds',()=>{
-  const state=emptyState(true);state.settings={display_name:'',exam_year:2027,exam_date:null,target_rank:null,
-    timezone:'Europe/Istanbul',daily_target_minutes:480,task_share:.5,difficulty_factors:{easy:1,medium:1,hard:1},
-    weekday_targets:[],theme:'graphite',appearance:'dark',reduced_motion:false,simple_view:false,journal_analysis_enabled:true,revision:1};
-  for(let i=0;i<14;i++){
-    const date=day('2026-09-18',i),early=i<7;
-    state.journal_entries.push(journal(`j${i}`,date,{wake_at:early?'07:00':'10:00',stress:early?1:5,
-      sleep_at:early?'23:00':'05:00',mood:early?'iyi':'kötü'}));
-    state.manual_study_entries!.push({id:`s${i}`,study_date:date,subject:'Matematik',duration_seconds:early?7200:3600,created_at:stamp});
-  }
-  state.journal_entries[0].ai_shared_fields=[];
-  state.journal_entries[0].exclude_from_analysis=true;
-  const metrics=buildCoachingReportMetrics(state,{cutoff:stamp,start:'2026-09-18',end:'2026-10-01'});
-  const wake=metrics.diary_insights.find(item=>item.kind==='early_wake')!;
-  assert.equal(wake.type,'association');
-  assert.equal(wake.matched_days,14);
-  assert.equal(wake.group_a.count,7);
-  assert.equal(wake.group_a.average_seconds,7200);
-  assert.equal(wake.group_b.average_seconds,3600);
-  assert.equal(metrics.diary_insights.find(item=>item.kind==='sleep')!.type,'association');
-  assert.equal(metrics.diary_insights.find(item=>item.kind==='mood')!.type,'association');
-  assert.equal(metrics.diary_observations.length,3);
-  assert.ok(!JSON.stringify(metrics).includes('Özel metin'));
-  assert.equal(formatHoursMinutes(44817),'12 sa 27 dk');
-});
-
-test('sparse diary data remains observation and unknown exam sections never become zero',()=>{
-  const state=emptyState(true);state.settings={display_name:'',exam_year:2027,exam_date:null,target_rank:null,
-    timezone:'Europe/Istanbul',daily_target_minutes:480,task_share:.5,difficulty_factors:{easy:1,medium:1,hard:1},
-    weekday_targets:[],theme:'graphite',appearance:'dark',reduced_motion:false,simple_view:false,journal_analysis_enabled:true,revision:1};
-  state.journal_entries=[journal('j','2026-09-30',{wake_at:'07:00',stress:5,mood:'iyi'}),
-    journal('without-study','2026-09-29',{wake_at:'09:00'})];
-  state.journal_entries[0].ai_shared_fields=[];
+test('legacy journals are ignored even for opted-in accounts and unknown exam sections never become zero',()=>{
+  const state=emptyState(true);
+  Object.assign(state,{settings:{journal_analysis_enabled:true},journal_entries:[{
+    journal_date:'2026-09-30',original_text:'PRIVATE',structured_fields:{wake_at:'07:00',stress:5,mood:'iyi'}}]});
   state.manual_study_entries=[{id:'s',study_date:'2026-09-30',subject:'Matematik',duration_seconds:9900,created_at:stamp}];
   state.exams=[tytExam()];
   const metrics=buildCoachingReportMetrics(state,{cutoff:stamp,start:'2026-09-18',end:'2026-10-01'});
-  assert.ok(metrics.diary_insights.every(item=>item.type==='observation'));
-  assert.equal(metrics.diary_insights.find(item=>item.kind==='early_wake')!.matched_days,1);
-  assert.match(metrics.diary_insights.find(item=>item.kind==='stress')!.text,/2026-09-30.*stres 5\/5.*2 sa 45 dk/);
-  assert.deepEqual(metrics.diary_observations,[{date:'2026-09-30',text:'07:00 kalkış, stres 5/5, olumlu ruh hâli',
-    study_label:'2 sa 45 dk'}]);
+  assert.doesNotMatch(JSON.stringify(metrics),/journal|diary|PRIVATE|07:00|günlük analizi/i);
+  assert.equal(metrics.study.duration_label,'2 sa 45 dk');
+  assert.equal(formatHoursMinutes(44817),'12 sa 27 dk');
   assert.equal(metrics.weekly_exam.TYT.exams[0].sections.length,4);
   assert.equal(metrics.weekly_exam.TYT.exams[0].total_net,null);
   assert.ok(metrics.weekly_exam.TYT.warnings.some(text=>text.includes('Coğrafya')));
-});
-
-test('disabled account diary analysis exposes neither observations nor structured field values',()=>{
-  const state=emptyState(true);
-  state.journal_entries=[journal('j','2026-09-30',{wake_at:'10:08',stress:5,mood:'iyi'})];
-  state.manual_study_entries=[{id:'s',study_date:'2026-09-30',subject:'Matematik',duration_seconds:9900,created_at:stamp}];
-  const metrics=buildCoachingReportMetrics(state,{cutoff:stamp});
-  assert.deepEqual(metrics.diary_observations,[]);
-  assert.ok(metrics.diary_insights.every(item=>item.matched_days===0));
-  assert.ok(!JSON.stringify(metrics).includes('10:08'));
-});
-
-test('text-only diary days remain visible without inferred mood or sleep measurements',()=>{
-  const state=emptyState(true);state.settings={journal_analysis_enabled:true} as typeof state.settings;
-  state.journal_entries=[{...journal('text-only','2026-09-30',{}),original_text:'Bugün iyi hissettim ama stresliydim.'}];
-  state.manual_study_entries=[{id:'study',study_date:'2026-09-30',subject:'Matematik',duration_seconds:9000,created_at:stamp}];
-  const metrics=buildCoachingReportMetrics(state,{cutoff:stamp});
-  assert.equal(metrics.diary_observations[0].study_label,'2 sa 30 dk');
-  assert.match(metrics.diary_observations[0].text,/Günlük notun: “Bugün iyi hissettim/);
-  assert.equal(metrics.diary_insights.find(item=>item.kind==='mood')!.matched_days,0);
-  state.settings!.journal_analysis_enabled=false;
-  assert.deepEqual(buildCoachingReportMetrics(state,{cutoff:stamp}).diary_observations,[]);
 });

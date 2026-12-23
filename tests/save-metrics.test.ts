@@ -49,7 +49,7 @@ test('metrics emit only known operation names and numeric server stages without 
 test('transport failures and unsuccessful refreshes retain timings without claiming persistence', () => {
   let now = 0;
   const metrics = createSaveMetrics(() => now);
-  const save = metrics.start('journal.create');
+  const save = metrics.start('practice.create');
   now = 8;
   save.visible('optimistic');
   now = 300;

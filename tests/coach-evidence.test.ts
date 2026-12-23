@@ -39,8 +39,8 @@ test('uses compatible earlier counts, even for a partial total, without inventin
     {...exam('changed', '2026-12-11', 15), format_snapshot: {...sample.format_snapshot, wrong_divisor: 3}},
     exam('future', '2026-12-13'), exam('old', '2026-09-01')];
   state.topics = [topic('candidate')];
-  state.journal_entries = [{id: 'note', journal_date: today, original_text: sensitive, structured_fields: {},
-    ai_shared_fields: [], exclude_from_analysis: false, revision: 1, created_at: now, updated_at: now}];
+  Object.assign(state,{journal_entries:[{id: 'note', journal_date: today, original_text: sensitive, structured_fields: {},
+    ai_shared_fields: [], exclude_from_analysis: false, revision: 1, created_at: now, updated_at: now}]});
   const original = structuredClone(state);
   const signals = coachEvidence(state, today);
   assert.deepEqual(state, original);

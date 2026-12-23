@@ -78,12 +78,11 @@ test('read-only Today calendar, selection, disconnect and Phase 2 navigation wor
   await expect(page.getByRole('heading', { name: 'Deneme sonuçların' })).toBeVisible();
   await nav.getByRole('button', { name: 'Çalışma İstatistikleri' }).click();
   await expect(page.getByRole('heading', { name: 'Odaklanma süresi grafiği' })).toBeVisible();
-  await nav.getByRole('button', { name: 'Günlüğüm' }).click();
-  await expect(page.getByRole('heading', { name: 'Bugünü kendi sözlerinle anlat.' })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Günlüğüm' })).toHaveCount(0);
   await page.setViewportSize({ width: 360, height: 800 });
   const size = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
   expect(size.content).toBeLessThanOrEqual(size.viewport + 1);
-  await page.screenshot({ path: testInfo.outputPath('phase2-journal-mobile.png'), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('phase2-statistics-mobile.png'), fullPage: true });
 });
 
 

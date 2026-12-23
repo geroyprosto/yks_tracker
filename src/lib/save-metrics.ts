@@ -27,8 +27,8 @@ export type SaveMeasurement = {
 const operationNames = new Set([
   'task.create', 'task.update', 'task.move', 'task.delete', 'topic.create', 'topic.update',
   'practice.create', 'practice.update', 'practice.delete', 'exam.create', 'exam.update', 'exam.delete',
-  'journal.create', 'journal.update', 'journal.delete', 'day.mark', 'day.unmark',
-  'settings.update', 'settings.journal_analysis.set', 'plan.update', 'manual_study.create',
+  'day.mark', 'day.unmark',
+  'settings.update', 'plan.update', 'manual_study.create',
   'timer.start', 'timer.pause', 'timer.resume', 'timer.finish',
   'education.draft.save', 'education.draft.discard', 'education.profile.save',
   'education.course.create', 'education.course.update', 'education.term.activate',

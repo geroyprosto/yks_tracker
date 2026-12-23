@@ -40,7 +40,7 @@ function currentRevision(state: AppState, type: string, id: unknown): number | u
     ?? (type === 'education.draft.save' || type === 'education.draft.discard' ? state.education?.draft?.revision ?? 0 : state.education?.profile?.revision);
   const collection = type.startsWith('task.') ? state.tasks : type.startsWith('timer.') ? state.sessions
     : type.startsWith('topic.') ? state.topics : type.startsWith('practice.') ? state.practice_entries
-    : type.startsWith('exam.') ? state.exams : type.startsWith('journal.') ? state.journal_entries
+    : type.startsWith('exam.') ? state.exams
     : type.startsWith('day.') ? state.day_marks : undefined;
   return collection?.find(row => row.id === id)?.revision ?? (type.startsWith('settings.') ? state.settings?.revision : undefined);
 }
@@ -180,7 +180,7 @@ export function createStudyCommandQueue(initial: AppState, options: Options) {
       const projection = previewStudyCommand(before, normalized, at);
       const optimistic = projection !== null;
       const effectKeys = effects(normalized, before);
-      if (projection) for (const key of ['tasks','topics','sessions','practice_entries','exams','journal_entries','day_marks'] as const) {
+      if (projection) for (const key of ['tasks','topics','sessions','practice_entries','exams','day_marks'] as const) {
         const previous = before[key], next = projection[key];
         if (previous === next) continue;
         const nextById = new Map(next.map(row => [row.id, row]));

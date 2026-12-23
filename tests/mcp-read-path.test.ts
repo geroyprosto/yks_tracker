@@ -127,7 +127,7 @@ test('MCP study summary keeps computed durations and excludes private record con
   const state=emptyState(true);
   state.server_now='2026-10-28T12:00:00Z';
   state.manual_study_entries=[{id:'manual-1',study_date:'2026-10-28',subject:'TYT Fizik',duration_seconds:3600,created_at:'2026-10-28T10:00:00Z'}];
-  state.journal_entries=[{original_text:'PRIVATE-JOURNAL'}] as typeof state.journal_entries;
+  Object.assign(state,{journal_entries:[{original_text:'PRIVATE-JOURNAL'}]});
   const call=toolCaller({rpc:async(name:string)=>{assert.equal(name,'mcp_owner_state');return {data:state,error:null};}});
   const result=await call('get_study_summary',{period:'day'});
   assert.equal(result.isError,undefined);

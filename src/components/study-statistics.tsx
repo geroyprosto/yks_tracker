@@ -148,7 +148,7 @@ export function StudyStatistics({state, command, busy, go, initialDate, scoped=f
         {scoped?<Card title="Bu seçimin çalışma kayıtları" className="study-panel"><p className="soft-copy">Grafikler ve görev özetleri seçtiğin ders veya döneme aittir. Günlük hedefler bütün çalışma alanını kapsadığı için bu filtrede hedef karşılaştırması yapılmaz.</p><p className="footnote">Günlük hedef takvimini görmek için ders ve dönem filtrelerini “Tüm” olarak değiştir.</p></Card>:<StudyGoalCalendar key={calendarMonth} state={state} now={now} initialMonth={calendarMonth} onSelectDate={selectDay}/>}
       </div>
       <details className="study-detail-disclosure" open={detailsOpen} onToggle={event => setDetailsOpen(event.currentTarget.open)}>
-        <summary><span><CalendarDays size={18}/><strong>Gün ayrıntıları</strong><small>{scoped?'Seçili dersin görev ve oturumları':'Hedef, oturumlar ve günlük notun'}</small></span><ChevronDown size={18}/></summary>
+        <summary><span><CalendarDays size={18}/><strong>Gün ayrıntıları</strong><small>{scoped?'Seçili dersin görev ve oturumları':'Hedef, oturumlar ve denemeler'}</small></span><ChevronDown size={18}/></summary>
         <div className="study-detail-content">
           <label className="study-detail-date">İncelenen gün<input type="date" max={today} value={selectedDate} onChange={event => {if (event.target.value && event.target.value <= today) setSelectedDate(event.target.value);}}/></label>
           <StudyDayDetail state={state} selected={selected} today={today} command={command} busy={busy} go={go} scoped={scoped}/>

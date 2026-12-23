@@ -116,29 +116,9 @@ test('an explicit unanswered count stays visible during exam reconciliation', ()
   assert.equal(next?.exams[0].results[0].net, 4.5);
 });
 
-test('a new journal appears immediately and an edit keeps its server identity', () => {
-  const original = {...emptyState(true)};
-  const created = optimisticCommand(original, 'journal.create', {
-    journal_date: '2026-10-03', original_text: 'Bugün tekrar yaptım', structured_fields: {energy: 4},
-  }, requestId, now);
-  assert.equal(created?.journal_entries[0].id, requestId);
-  assert.equal(created?.journal_entries[0].structured_fields.energy, 4);
-  assert.equal(original.journal_entries.length, 0);
-  const updated = optimisticCommand(created!, 'journal.update', {id: requestId, expected_revision: 1,
-    original_text: 'Bugün çok tekrar yaptım'}, requestId, now);
-  assert.equal(updated?.journal_entries[0].original_text, 'Bugün çok tekrar yaptım');
-  assert.equal(updated?.journal_entries[0].revision, 2);
-});
-
-test('a journal analysis switch stays on during background reconciliation', () => {
-  const original = {...emptyState(true), settings: {display_name: 'Ada', exam_year: 2027, exam_date: null,
-    target_rank: null, timezone: 'Europe/Istanbul', daily_target_minutes: 360, task_share: .7,
-    difficulty_factors: {easy: 1, medium: 1.25, hard: 1.5}, weekday_targets: [360, 360, 360, 360, 360, 360, 360],
-    theme: 'ocean' as const, appearance: 'dark' as const, reduced_motion: false, simple_view: false,
-    journal_analysis_enabled: false, revision: 2}};
-  const next = optimisticCommand(original, 'settings.journal_analysis.set',
-    {expected_revision: 2, enabled: true}, requestId, now);
-  assert.equal(next?.settings?.journal_analysis_enabled, true);
-  assert.equal(next?.settings?.revision, 3);
-  assert.equal(original.settings.journal_analysis_enabled, false);
+test('retired journal requests never change optimistic state', () => {
+  const state = emptyState(true);
+  for (const type of ['journal.create','journal.update','journal.delete','settings.journal_analysis.set']) {
+    assert.equal(optimisticCommand(state, type, {enabled: true, journal_date: '2026-10-03', original_text: 'Private'}, requestId, now), null);
+  }
 });

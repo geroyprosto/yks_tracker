@@ -145,12 +145,13 @@ test("expired lease becomes uncertain without another paid attempt", async () =>
   assert.equal(second.report.status, "uncertain");
   assert.equal((await usage()).requests, 1);
   await asService();
-  const source = await db.query<{ value: { settings: unknown; tasks: unknown[]; journal_entries: unknown[] } }>(
+  const source = await db.query<{ value: { settings: unknown; tasks: unknown[] } }>(
     "select public.analysis_source_state($1::uuid) as value", [OWNER],
   );
   assert.ok(source.rows[0].value.settings);
   assert.ok(Array.isArray(source.rows[0].value.tasks));
-  assert.ok(Array.isArray(source.rows[0].value.journal_entries));
+  assert.ok(!('journal_entries' in source.rows[0].value));
+  assert.doesNotMatch(JSON.stringify(source.rows[0].value),/journal_analysis_enabled/);
   await assert.rejects(() => db.query("select public.analysis_source_state($1::uuid)", [OTHER]), /STUDENT_REQUIRED/);
   await asOwner();
 });

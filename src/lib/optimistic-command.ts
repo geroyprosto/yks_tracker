@@ -1,4 +1,4 @@
-import type {AppState, DayMark, ExamFormat, ExamRecord, ExamSectionResult, JournalEntry, PracticeEntry, Task, TaskStep, Topic} from './domain/types';
+import type {AppState, DayMark, ExamFormat, ExamRecord, ExamSectionResult, PracticeEntry, Task, TaskStep, Topic} from './domain/types';
 
 type DraftResult = {section_key: string; correct?: number; wrong?: number; blank?: number; net?: number};
 function examResults(format: ExamFormat, input: DraftResult[]): ExamSectionResult[] {
@@ -182,40 +182,11 @@ export function optimisticCommand(
     if (typeof payload.id !== 'string') return null;
     return {...state, exams: state.exams.filter(exam => exam.id !== payload.id)};
   }
-  if (type === 'journal.create') {
-    if (typeof payload.journal_date !== 'string' || typeof payload.original_text !== 'string' ||
-        state.journal_entries.some(entry => entry.journal_date === payload.journal_date)) return null;
-    const entry: JournalEntry = {
-      id: provisionalId, journal_date: payload.journal_date, original_text: payload.original_text,
-      structured_fields: (payload.structured_fields as JournalEntry['structured_fields']) ?? {},
-      exclude_from_analysis: (payload.exclude_from_analysis as boolean) ?? false,
-      ai_shared_fields: (payload.ai_shared_fields as string[]) ?? [],
-      revision: 1, created_at: now, updated_at: now,
-    };
-    return {...state, journal_entries: [...state.journal_entries, entry]};
-  }
-  if (type === 'journal.update') {
-    const id = payload.id;
-    if (typeof id !== 'string' || !state.journal_entries.some(entry => entry.id === id)) return null;
-    const {id: _id, expected_revision: _revision, ...changes} = payload;
-    void _id; void _revision;
-    return {...state, journal_entries: state.journal_entries.map(entry => entry.id === id
-      ? {...entry, ...changes, revision: entry.revision + 1, updated_at: now} as JournalEntry : entry)};
-  }
-  if (type === 'journal.delete') {
-    if (typeof payload.id !== 'string') return null;
-    return {...state, journal_entries: state.journal_entries.filter(entry => entry.id !== payload.id)};
-  }
   if (type === 'settings.update') {
     if (!state.settings) return null;
     const {expected_revision: _revision, ...changes} = payload;
     void _revision;
     return {...state, settings: {...state.settings, ...changes, revision: state.settings.revision + 1}} as AppState;
-  }
-  if (type === 'settings.journal_analysis.set') {
-    if (!state.settings || typeof payload.enabled !== 'boolean') return null;
-    return {...state, settings: {...state.settings, journal_analysis_enabled: payload.enabled,
-      revision: state.settings.revision + 1}};
   }
   if (type === 'manual_study.create') {
     if (typeof payload.study_date !== 'string' || typeof payload.minutes !== 'number') return null;

@@ -195,82 +195,30 @@ test('replacing an old overall net requires complete subject answers',async({pag
  expect(requests[0].payload).not.toHaveProperty('score');
 });
 
-test('journal saves original writing without filling optional fields or analysis checkboxes',async({page})=>{
- const value=state();const requests:Record<string,unknown>[]=[];
- await open(page,value,requests);await navigate(page,'Günlüğüm');
- await page.getByLabel('Bugün aklında neler kaldı?').fill('  Kendi cümlem.\nİkinci satır.  ');
- await expect(page.getByRole('checkbox',{name:/Analize dahil etme/})).toHaveCount(0);
- await expect(page.getByText('Gelecekteki AI analiziyle paylaşılabilecek alanlar')).toHaveCount(0);
- await page.getByRole('button',{name:'Günlüğü kaydet'}).click();
- expect(requests).toHaveLength(1);
- expect(requests[0]).toMatchObject({type:'journal.create',payload:{journal_date:'2026-09-24',original_text:'  Kendi cümlem.\nİkinci satır.  ',structured_fields:{}}});
- expect(requests[0].payload).not.toHaveProperty('exclude_from_analysis');
- expect(requests[0].payload).not.toHaveProperty('ai_shared_fields');
-});
-
-test('editing an old journal removes stale legacy share keys without showing share controls',async({page})=>{
- const value=state();const requests:Record<string,unknown>[]=[];
- value.journal_entries=[{id:'old-journal',journal_date:'2026-09-24',original_text:'Önceki not',
-  structured_fields:{mood:'iyi'},exclude_from_analysis:false,ai_shared_fields:['original_text','mood'],
-  revision:1,created_at:now,updated_at:now}];
- await open(page,value,requests);await navigate(page,'Günlüğüm');
- await page.getByLabel('Ruh hâli').fill('');
- await page.getByRole('button',{name:'Günlüğü kaydet'}).click();
- expect(requests[0]).toMatchObject({type:'journal.update',payload:{id:'old-journal',ai_shared_fields:['original_text']}});
- await expect(page.getByText('Gelecekteki AI analiziyle paylaşılabilecek alanlar')).toHaveCount(0);
-});
-
-test('account settings keep journal analysis on by default and let the owner turn it off',async({page})=>{
+test('account settings omit the retired journal preference even with old state',async({page})=>{
  const value=state();const requests:Record<string,unknown>[]=[];
  value.settings={display_name:'Sümeyra',exam_year:2027,exam_date:null,target_rank:null,
   timezone:'Europe/Istanbul',daily_target_minutes:360,task_share:.7,
   difficulty_factors:{easy:1,medium:1.25,hard:1.5},weekday_targets:Array(7).fill(360),
   theme:'ocean',appearance:'dark',reduced_motion:false,simple_view:false,
-  journal_analysis_enabled:true,revision:1};
+  revision:1};
+ Object.assign(value.settings,{journal_analysis_enabled:true});
  await open(page,value,requests);await navigate(page,'Ayarlar');
  await page.getByRole('button',{name:'Hesap',exact:true}).click();
  const toggle=page.getByRole('checkbox',{name:'Günlük kayıtlarını AI analizlerinde kullan'});
- await expect(toggle).toBeChecked();
- await toggle.uncheck();
- expect(requests).toHaveLength(1);
- expect(requests[0]).toMatchObject({type:'settings.journal_analysis.set',payload:{expected_revision:1,enabled:false}});
- await expect(toggle).not.toBeChecked();
+ await expect(page.getByRole('heading',{name:'Kişisel hesap',exact:true})).toBeVisible();
+ await expect(toggle).toHaveCount(0);
+ await expect(page.getByText('Günlük ve analiz')).toHaveCount(0);
+ expect(requests).toHaveLength(0);
 });
 
-test('study report marks a day explicitly and opens its matching journal date',async({page})=>{
+test('study report marks a day explicitly without a journal link',async({page})=>{
  const value=state();const requests:Record<string,unknown>[]=[];
  await open(page,value,requests);await navigate(page,'Çalışma İstatistikleri');
- await page.locator('.stats-chart-time .stats-bar').nth(2).click();
+ await page.locator('.study-time-card .stats-bar').nth(2).click();
  await page.getByRole('button',{name:'Dinlenme günü'}).click();
  expect(requests).toHaveLength(1);
  expect(requests[0]).toMatchObject({type:'day.mark',payload:{mark_date:'2026-09-23',kind:'rest'}});
- await page.getByRole('button',{name:'Günlük yok'}).click();
- await expect(page.getByLabel('Günlük tarihi')).toHaveValue('2026-09-23');
-});
-
-test('journal AI suggestion stays a review draft until explicit save',async({page})=>{
- const value=state();const commands:Record<string,unknown>[]=[];const suggestions:Record<string,unknown>[]=[];
- await page.route('**/api/journal/suggest',route=>{
-  suggestions.push(route.request().postDataJSON());
-  return route.fulfill({json:{ok:true,fields:{wake_at:'07:30',mood:'İyi'},usage:{input_tokens:80,output_tokens:40,estimated_cost_usd:0.003}}});
- });
- await open(page,value,commands);await navigate(page,'Günlüğüm');
- const original='07:30 uyandım. Ruh hâlim İyi.';
- await page.getByLabel('Bugün aklında neler kaldı?').fill(original);
- await page.getByRole('button',{name:'AI ile öner'}).click();
- const review=page.getByRole('region',{name:'AI günlük alan önerileri'});
- await expect(review).toBeVisible();
- await expect(page.getByLabel('Bugün aklında neler kaldı?')).toHaveValue(original);
- expect(suggestions).toHaveLength(1);
- expect(suggestions[0]).toMatchObject({journal_date:'2026-09-24',original_text:original});
- expect(commands).toHaveLength(0);
- await review.getByRole('button',{name:'Boş alanlara uygula'}).click();
- await expect(page.getByRole('textbox',{name:'Uyanma saati'})).toHaveValue('07:30');
- await expect(page.getByRole('textbox',{name:'Ruh hâli'})).toHaveValue('İyi');
- expect(commands).toHaveLength(0);
- await page.getByRole('button',{name:'Günlüğü kaydet'}).click();
- expect(commands).toHaveLength(1);
- expect(commands[0]).toMatchObject({type:'journal.create',payload:{
-  original_text:original,structured_fields:{wake_at:'07:30',mood:'İyi'},
- }});
+ await expect(page.getByRole('button',{name:/Günlük (yok|var)/})).toHaveCount(0);
+ await expect(page.locator('.study-day-links button')).toHaveCount(2);
 });

@@ -4,7 +4,7 @@ import {buildStudyChartBuckets,summarizeStudyChartBuckets} from '../src/lib/stud
 import type {StudyDay,StudyDayStatus,StudyReport} from '../src/lib/study-report';
 
 function day(date:string,seconds:number,status:StudyDayStatus,tasks=0):StudyDay{
- return {date,seconds,status,tasks,targetMinutes:null,goalMet:false,sessions:0,exams:0,hasJournal:false};
+ return {date,seconds,status,tasks,targetMinutes:null,goalMet:false,sessions:0,exams:0};
 }
 
 function report(start:string,end:string,days:StudyDay[]):StudyReport{

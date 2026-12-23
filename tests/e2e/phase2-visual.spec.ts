@@ -29,10 +29,6 @@ function visualState(): AppState {
       results: [{ section_key: 'turkce', correct: 30, wrong: 6, blank: 4, net: 28.5 }, { section_key: 'matematik', correct: 20, wrong: 5, blank: 15, net: 18.75 }],
       reported_total_net: null, total_net: 47.25, total_net_source: 'sections', revision: 1, created_at: stamp, updated_at: stamp },
   ];
-  state.journal_entries = [{ id: 'visual-journal-1', journal_date: '2026-09-24',
-    original_text: 'Bugün matematik denemesinde daha sakindim. Yanlışlarımı akşam tekrar edeceğim.',
-    structured_fields: { mood: 'İyi', energy: 4, sleep_quality: 3 }, exclude_from_analysis: false,
-    ai_shared_fields: [], revision: 1, created_at: stamp, updated_at: stamp }];
   state.sessions = [{ id: 'visual-session-1', title: 'Matematik tekrar', task_id: null, topic_id: null, subject: 'Matematik',
     study_type: 'Tekrar', mode: 'stopwatch', target_seconds: null, status: 'finished', started_at: '2026-09-24T06:00:00.000Z',
     active_since: null, accumulated_seconds: 4500, finished_at: '2026-09-24T07:15:00.000Z', revision: 1 }];
@@ -78,7 +74,6 @@ test('Phase 2 pages fit six themes at desktop and mobile widths', async ({ page 
       for (const [pageName, label, heading] of [
         ['exams', 'Sınav Sonuçları', 'Deneme sonuçların'],
         ['stats', 'Çalışma İstatistikleri', 'Odaklanma süresi grafiği'],
-        ['journal', 'Günlüğüm', 'Bugünü kendi sözlerinle anlat.'],
       ] as const) {
         await navigate(page, label);
         await expect(page.getByRole('heading', { name: heading })).toBeVisible();

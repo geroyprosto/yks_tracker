@@ -13,7 +13,7 @@ test('migration defaults on while preserving other accounts with earlier private
    grant execute on function auth.uid() to anon,authenticated;`);
   const migrationDir=new URL('../migrations/',import.meta.url);
   const migrationName='20261001150028_journal_analysis_preference.sql';
-  for(const name of (await readdir(migrationDir)).filter(name=>name.endsWith('.sql')&&name!==migrationName).sort())
+  for(const name of (await readdir(migrationDir)).filter(name=>name.endsWith('.sql')&&name<migrationName).sort())
    await db.exec(await readFile(new URL(name,migrationDir),'utf8'));
   const ids={owner:'11111111-1111-4111-8111-111111111111',excluded:'22222222-2222-4222-8222-222222222222',
    partial:'33333333-3333-4333-8333-333333333333',shared:'44444444-4444-4444-8444-444444444444',fresh:'55555555-5555-4555-8555-555555555555'};

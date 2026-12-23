@@ -33,7 +33,7 @@ flowchart LR
 | Öğrenci kimliği ve çekirdek servis | [`server/classroom.ts`](../src/lib/server/classroom.ts), [`server/auth.ts`](../src/lib/server/auth.ts), [`server/service.ts`](../src/lib/server/service.ts) |
 | Eğitim profili, dönem, ders, okul puanı | [`education.ts`](../src/lib/education.ts), [`server/education.ts`](../src/lib/server/education.ts), `src/components/education-*.tsx` |
 | Süre, ilerleme ve istatistik hesapları | `src/lib/timing.ts`, `progress.ts`, `progress-breakdown.ts`, `study-report.ts`, `study-statistics-*.ts` |
-| AI raporu, koçluk, günlük önerisi | `src/lib/server/analysis*.ts`, `coaching.ts`, `journal-ai*.ts`; `src/lib/coaching-*.ts`, `ai-report.ts` |
+| AI raporu ve koçluk | `src/lib/server/analysis*.ts`, `coaching.ts`; `src/lib/coaching-*.ts`, `ai-report.ts` |
 | Arkadaşlar ve sınıf yönetimi | `src/components/friends-workspace.tsx`, `src/components/classroom/`, `src/lib/server/classroom-*.ts` |
 | Ayrı çalışma alanları | `src/components/medicine/`, `src/lib/medicine.ts`, `src/lib/server/medicine.ts` |
 | Kalıcı şema ve güvenlik | [`supabase/migrations`](../supabase/migrations); `supabase/owner-setup.sql` ilk sahip kaydı içindir |
@@ -41,7 +41,7 @@ flowchart LR
 
 ## Sayfalar ve API aileleri
 
-Öğrenci panelindeki Bugün, Görevlerim, Konularım, Sınav Sonuçları, Çalışma İstatistikleri, Arkadaşlar, Günlüğüm, Analiz ve Ayarlar çoğunlukla `/` içindeki React görünüm durumudur. Her sekme için ayrı bir App Router sayfası yoktur.
+Öğrenci panelindeki Bugün, Görevlerim, Konularım, Sınav Sonuçları, Çalışma İstatistikleri, Arkadaşlar, Analiz ve Ayarlar çoğunlukla `/` içindeki React görünüm durumudur. Her sekme için ayrı bir App Router sayfası yoktur.
 
 | URL | İşlev ve sınır |
 | --- | --- |
@@ -62,7 +62,7 @@ API dosyaları [`src/app/api`](../src/app/api) altındadır:
 | `/api/medicine` | `server/medicine.ts`; `medicine_state`, `medicine_command` |
 | `/api/classroom/*`, `/api/register`, `/api/friends/*` | Sınıf kimliği, başvuru, hesap yönetimi ve arkadaş grupları |
 | `/api/profile/photo`, `/api/friends/[userId]/photo` | Kaldırılmış fotoğraf özelliği; eski istemcilere 410 yanıtı verir, Storage erişimi yapmaz. |
-| `/api/analysis`, `/api/journal/suggest`, `/api/cron/analysis` | AI/koçluk servisleri; ayrı özellik, kota ve bütçe kapıları |
+| `/api/analysis`, `/api/cron/analysis` | AI/koçluk servisleri; ayrı özellik, kota ve bütçe kapıları |
 | `/api/calendar/*` | `server/google-calendar.ts`, `google-calendar-store.ts`; salt okunur Google erişimi |
 | `/api/mcp`, `/api/mcp/oauth-protected-resource`, `/api/oauth/*` | OAuth audience doğrulaması ve dar sahip geçidi |
 | `/api/realtime` | Çalışma durumu sürüm kontrolü |
@@ -103,7 +103,7 @@ Bu kuyruk kalıcı çevrimdışı depolama değildir. Sekme kapanınca bekleyen 
 | Veri ailesi | Başlıca tablolar |
 | --- | --- |
 | Çalışma | `profiles`, `tasks`, `topics`, `topic_history`, `study_sessions`, `study_intervals`, `manual_study_entries`, `daily_plan_versions` |
-| Soru, deneme ve günlük | `practice_entries`, `exams`, `exam_results`, `exam_format_versions`, `journal_entries`, `day_marks` |
+| Soru, deneme ve gün işaretleri | `practice_entries`, `exams`, `exam_results`, `exam_format_versions`, `day_marks` |
 | Eğitim | `education_profiles`, `education_drafts`, `education_terms`, `education_courses`, `course_exam_results` |
 | Hesap ve sınıf | `classroom_accounts`, `classroom_applications`, `classroom_*`; özel arkadaş grup tabloları |
 | Analiz ve denetim | `analysis_*`, özel `coaching_*` / `topic_review_*` / AI bütçe tabloları, `command_receipts`, `audit_log` |

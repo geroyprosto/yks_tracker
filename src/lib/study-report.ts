@@ -5,7 +5,7 @@ import {educationCourseLabel} from './study-course-filter';
 
 export type StudyReportPeriod='day'|'week'|'month'|'year'|'custom';
 export type StudyDayStatus='ongoing'|'worked'|'rest'|'zero'|'planned-missing'|'missing';
-export type StudyDay={date:string;seconds:number;targetMinutes:number|null;status:StudyDayStatus;goalMet:boolean;tasks:number;sessions:number;exams:number;hasJournal:boolean};
+export type StudyDay={date:string;seconds:number;targetMinutes:number|null;status:StudyDayStatus;goalMet:boolean;tasks:number;sessions:number;exams:number};
 export type StudyFacet={label:string;seconds:number;key?:string};
 export type StudyReport={start:string;end:string;days:StudyDay[];totalSeconds:number;averageAllSeconds:number|null;averageWorkedSeconds:number|null;highestDay:StudyDay|null;workedDays:number;goalMetDays:number;restDays:number;zeroDays:number;missingDays:number;subjects:StudyFacet[];topics:StudyFacet[];studyTypes:StudyFacet[]};
 
@@ -30,12 +30,11 @@ export function buildStudyReport(state:AppState,range:{start:string;end:string},
  const taskCounts=countByDate(state.tasks.map(task=>task.plan_date));
  const sessionCounts=countByDate([...state.sessions.map(session=>localDate(Date.parse(session.started_at),timezone)),...(state.manual_study_entries??[]).map(entry=>entry.study_date)]);
  const examCounts=countByDate(state.exams.map(exam=>exam.exam_date));
- const journalDates=new Set(state.journal_entries.map(entry=>entry.journal_date));
  const dayList:StudyDay[]=[];
  for(let cursor=range.start;cursor<=range.end;cursor=shift(cursor,1)){
   const seconds=daily[cursor]??0;const plan=latestPlans.get(cursor);const mark=marks.get(cursor);
   const status:StudyDayStatus=seconds>0?(cursor===today?'ongoing':'worked'):mark==='rest'?'rest':mark==='zero'?'zero':cursor===today?'ongoing':plan?'planned-missing':'missing';
-  dayList.push({date:cursor,seconds,targetMinutes:plan?.target_minutes??null,status,goalMet:seconds>0&&!!plan?.target_minutes&&seconds>=plan.target_minutes*60,tasks:taskCounts.get(cursor)??0,sessions:sessionCounts.get(cursor)??0,exams:examCounts.get(cursor)??0,hasJournal:journalDates.has(cursor)});
+  dayList.push({date:cursor,seconds,targetMinutes:plan?.target_minutes??null,status,goalMet:seconds>0&&!!plan?.target_minutes&&seconds>=plan.target_minutes*60,tasks:taskCounts.get(cursor)??0,sessions:sessionCounts.get(cursor)??0,exams:examCounts.get(cursor)??0});
  }
  const inRange=new Set(dayList.map(day=>day.date));
  const topicNames=new Map(state.topics.map(topic=>[topic.id,`${topic.subject} / ${topic.name}`]));

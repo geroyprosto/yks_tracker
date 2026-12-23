@@ -1,10 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { handleMcpRequest } from "../src/lib/server/mcp-handler";
-import { createExamInput, createStudySessionInput, createTaskInput, listStudySessionsInput, listTasksInput, studySummaryInput } from "../src/lib/server/mcp-tools";
+import { createExamInput, createStudySessionInput, createTaskInput, listStudySessionsInput, listTasksInput, plannedTaskPayload, studySummaryInput } from "../src/lib/server/mcp-tools";
+import { taskFields } from "../src/lib/domain/commands";
 
 const requestId = "11111111-1111-4111-8111-111111111111";
 const ownerId = "22222222-2222-4222-8222-222222222222";
+
+test("planner creates real uncompleted steps with stable IDs and honors the explicit study type", () => {
+  const base = {request_id:requestId, title:'09:00 | Konu anlatımı | Yönlü açılar', plan_date:'2026-12-24', planned_minutes:95};
+  const input = createTaskInput.parse({...base,study_type:'Konu anlatımı',steps:['Yönlü açılar','Anki']});
+  const payload = plannedTaskPayload(input);
+  assert.deepEqual(payload,plannedTaskPayload(input));
+  assert.equal(taskFields.safeParse(payload).success,true);
+  assert.deepEqual(payload.steps?.map(s=>s.completed),[false,false]);
+  assert.notEqual(payload.steps?.[0].id,payload.steps?.[1].id);
+  assert.deepEqual(plannedTaskPayload({...base,title:base.title+' | Alt görev: Anki'}),payload);
+  assert.equal(plannedTaskPayload({...base,title:'Hatalı sorular',study_type:'Yanlış analizi'}).study_type,'Yanlış analizi');
+  assert.equal(createTaskInput.safeParse({...base,steps:[{title:'Anki',completed:true}]}).success,false);
+  assert.equal(createTaskInput.safeParse({...base,study_type:'diğer'}).success,false);
+});
 
 test("MCP denies anonymous and cookie-only requests before any tool runs", async () => {
   const previous = {

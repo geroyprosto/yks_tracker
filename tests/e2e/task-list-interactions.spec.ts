@@ -63,6 +63,61 @@ async function navigateToTasks(page: Page) {
 function row(page: Page, id: string) {return page.locator(`.task-item[data-task-id="${id}"]`);}
 function titles(page: Page) {return page.locator('.task-list .task-item h3');}
 
+test('the planned minutes menu saves a revision, including a custom value, without changing task details', async ({page}) => {
+  const item = task(0, {title:'09:00 | Konu anlatımı | Yönlü açılar', planned_minutes:60, revision:3});
+  const {commands, state} = await mockTasks(page, [item]);
+  await page.goto('/');
+  await navigateToTasks(page);
+  const card = row(page, item.id);
+  await expect(card.locator('.task-tags')).toContainText('Konu anlatımı');
+  await expect(card.locator('h3')).toHaveText('09:00 · Yönlü açılar');
+  const duration = card.getByRole('combobox', {name: /Planlanan süre/});
+  for (const width of [1440,1024,768,320]) {
+    await page.setViewportSize({width,height:850});
+    await expect(duration).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  }
+  await duration.selectOption('90');
+  await expect(duration).toHaveValue('90');
+  await expect(page.getByText('1 sa 30 dk planlandı', {exact:true})).toBeVisible();
+  await expect.poll(() => commands.length).toBe(1);
+  expect(commands[0].payload).toEqual({id:item.id, expected_revision:3, planned_minutes:90});
+  await duration.selectOption('custom');
+  const custom = card.getByRole('spinbutton');
+  await custom.fill('72');
+  await custom.press('Escape');
+  await expect(duration).toHaveValue('90');
+  await duration.selectOption('custom');
+  await custom.fill('72');
+  await custom.press('Enter');
+  await expect(duration).toHaveValue('72');
+  await expect.poll(() => commands.length).toBe(2);
+  expect(state.tasks[0]).toEqual({...item, revision:5, planned_minutes:72});
+  await page.reload();
+  if (!await page.getByRole('heading',{name:'Bugünün planı'}).isVisible()) await navigateToTasks(page);
+  await expect(duration).toHaveValue('72');
+});
+
+test('short and spaced reviews have independent checkboxes and do not inflate main counts or break reordering',async ({page})=>{
+  const {commands}=await mockTasks(page,[task(0),task(1,{study_type:'Aralıklı tekrar',planned_minutes:20}),
+    task(2,{study_type:'Tekrar',planned_minutes:5}),task(3)]);
+  await page.goto('/');
+  const home=page.locator('.tasks-summary-card');
+  await expect(home.getByRole('button',{name:/Tümü/})).toContainText('2');
+  await expect(home.getByText('Alt görevler · Tekrarlar (0/2)')).toBeVisible();
+  await navigateToTasks(page);
+  await expect(page.getByText('2 görev',{exact:true})).toBeVisible();
+  const summary=page.getByText('Alt görevler · Tekrarlar (0/2)');
+  await expect(row(page,'task-1')).not.toBeVisible();
+  await row(page,'task-0').getByRole('button',{name:/aşağı taşı/}).click();
+  await expect.poll(()=>commands.length).toBe(3);
+  await expect(page.locator('.task-item:visible h3')).toHaveText(['Görev 4','Görev 1']);
+  await summary.click();
+  await row(page,'task-2').getByRole('button',{name:/görevini tamamla/}).click();
+  await expect(page.getByText('Alt görevler · Tekrarlar (1/2)')).toBeVisible();
+  await expect(page.getByText('2 görev',{exact:true})).toBeVisible();
+});
+
 async function dragCoordinates(handle: Locator, target: Locator) {
   await handle.scrollIntoViewIfNeeded();
   const start = await handle.boundingBox();

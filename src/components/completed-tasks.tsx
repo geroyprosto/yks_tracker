@@ -4,6 +4,7 @@ import {useMemo,useState} from 'react';
 import {CheckCircle2,ChevronRight,ListTodo,Pencil,Undo2} from 'lucide-react';
 import type {AppState,Task} from '@/lib/domain/types';
 import {formatDay} from '@/lib/ui';
+import {taskCountLabel} from '@/lib/daily-tasks';
 import {Empty} from './primitives';
 import styles from './tasks.module.css';
 
@@ -35,7 +36,7 @@ export function CompletedTasks({state,tasks,onProgress,busy,onEdit}:ArchiveProps
 function CompletedCourse({group,onProgress,busy,onEdit}:{group:CourseGroup}&Pick<ArchiveProps,'onProgress'|'busy'|'onEdit'>){
  const [open,setOpen]=useState(false);
  return <details className={styles.courseGroup} data-testid="completed-course" onToggle={event=>setOpen(event.currentTarget.open)}>
-  <summary className={styles.courseSummary}><ChevronRight size={17} aria-hidden="true"/><span className={styles.courseName}><strong>{group.label}</strong>{group.term&&<small>{group.term}</small>}</span><span className={styles.groupCount}>{group.tasks.length} görev</span></summary>
+  <summary className={styles.courseSummary}><ChevronRight size={17} aria-hidden="true"/><span className={styles.courseName}><strong>{group.label}</strong>{group.term&&<small>{group.term}</small>}</span><span className={styles.groupCount}>{taskCountLabel(group.tasks)}</span></summary>
   {open&&<CompletedCourseRows tasks={group.tasks} onProgress={onProgress} busy={busy} onEdit={onEdit}/>}
  </details>;
 }

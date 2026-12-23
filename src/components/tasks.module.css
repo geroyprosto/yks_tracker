@@ -71,6 +71,34 @@
 .more { justify-self: start; min-height: 40px; }
 .panel :global(.task-item):focus { outline: 2px solid var(--primary); outline-offset: 5px; border-radius: 6px; }
 .panel :global(.task-item) { scroll-margin: 90px; }
+.panel :global(.task-meta) { align-items: center; flex-wrap: wrap; }
+.duration, .duration label, .duration form, .duration button { display: inline-flex; align-items: center; }
+.duration { color: var(--foreground); flex-wrap: wrap; gap: 6px; }
+.duration label { position: relative; }
+.duration label svg { position: absolute; pointer-events: none; color: var(--muted); }
+.duration label svg:first-child { left: 10px; }
+.duration label svg:last-child { right: 8px; }
+.duration select, .duration input {
+  appearance: none; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--surface); color: var(--foreground); font: inherit;
+  font-size: 14px; font-weight: 650; min-height: 38px;
+}
+.duration select { cursor: pointer; width: 111px; padding: 0 23px 0 31px; }
+.duration select:hover { border-color: var(--primary); }
+.duration input { width: 76px; padding: 0 6px; }
+.duration form { gap: 3px; }
+.duration button { width: 32px; height: 38px; justify-content: center; color: var(--muted); }
+.duration button[type=submit] { color: var(--primary); }
+.duration :is(input, select, button):focus-visible, .extra summary:focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 2px;
+}
+.duration small { color: var(--muted); }
+.extra { margin-top: 14px; border-top: 1px solid var(--border); }
+.extra summary { padding: 14px 0; color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 600; }
+.extra summary:hover { color: var(--foreground); }
+@media (pointer: coarse) {
+  .duration :is(select, input, button) { min-height: 44px; }
+}
 .panel :global(.substeps label) { overflow-wrap: anywhere; }
 .panel :global(.task-actions) { flex-wrap: wrap; gap: 2px; }
 .panel :global(.task-actions .text-button) { min-height: 40px; }

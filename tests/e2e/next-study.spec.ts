@@ -44,6 +44,19 @@ async function open(page: Page, state: AppState) {
   return panel;
 }
 
+test('a timed plan offers the full lesson before its shorter practice until a budget is selected',async ({page}) => {
+  const state=student();
+  state.tasks[0]={...state.tasks[0],title:'08:45 | Konu anlatımı | Yönlü açılar',study_type:'Konu anlatımı',planned_minutes:90};
+  state.tasks[1]={...state.tasks[1],title:'10:45 | Soru çözümü | Esas ölçü',study_type:'Soru çözümü',planned_minutes:45};
+  const panel=await open(page,state);
+  await expect(panel.locator('summary')).toContainText('Yönlü açılar');
+  await expect(panel.locator('summary')).toContainText('90 dk');
+  await panel.locator('summary').click();
+  await expect(panel.getByRole('button',{name:/90 dakikalık sayacı başlat/})).toBeVisible();
+  await panel.getByRole('button',{name:'45 dk',exact:true}).click();
+  await expect(panel.locator('summary')).toContainText('Esas ölçü');
+});
+
 test('Today adapts to available time and starts only the chosen task without changing the plan', async ({page}) => {
   const state = student();
   const sent: unknown[] = [];

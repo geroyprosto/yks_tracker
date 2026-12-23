@@ -34,12 +34,13 @@ export function TaskWeek({state, date, today, select}: {
     </div>
     <div className={styles.days}>
       {days.map((d, i) => {
-        const label = formatDay(d.date) + (d.total ? ' · ' + d.done + '/' + d.total + ' görev tamamlandı · ' + planDuration(d.minutes) : ' · Görev yok');
+        const label = formatDay(d.date) + (d.total ? ' · ' + d.done + '/' + d.total + ' görev tamamlandı · ' + planDuration(d.minutes)
+          : d.minutes ? ' · Alt görevler · ' + planDuration(d.minutes) : ' · Görev yok');
         return <button key={d.date} type="button" aria-pressed={d.date === date} aria-current={d.date === today ? 'date' : undefined}
           aria-label={label} title={label} onClick={() => select(d.date)}>
           <span>{shortDays[i]} <b>{Number(d.date.slice(-2))}</b></span>
           <span className={styles.track} aria-hidden="true"><i style={{width: 100 * d.minutes / max + '%'}}/></span>
-          <small>{d.total ? d.done + '/' + d.total : '–'}<span>{d.total ? ' · ' + planDuration(d.minutes) : ''}</span></small>
+          <small>{d.total ? d.done + '/' + d.total : '–'}<span>{d.total || d.minutes ? ' · ' + planDuration(d.minutes) : ''}</span></small>
         </button>;
       })}
     </div>

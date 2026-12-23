@@ -97,6 +97,9 @@
 .details .steps + .actions { margin-top:10px; }
 .open { color:var(--accent); }
 .timer { gap:8px; }
+.reviews { margin-top: 12px; border-top: 1px solid var(--hairline); }
+.reviews summary { padding: 12px 0; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted); }
+.reviews summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .timer label { display:flex; position:relative; align-items:center; }
 .timer label svg { position:absolute; pointer-events:none; color:var(--muted); }
 .timer label svg:first-child { left:12px; }

@@ -39,8 +39,12 @@ test('study suggestions respect the daily window, carry expiry and priority with
   );
   const before = structuredClone(data);
   const options = nextStudyOptions(data,today,15);
-  assert.deepEqual(options.map(option => option.task.id), ['carry','yesterday','high','normal']);
-  assert.equal(options[0].expires, '2026-12-13');
+  // Four scheduled tasks (including completed ones) leave one carry slot.
+  assert.deepEqual(options.map(option => option.task.id), ['yesterday','high','normal']);
+  assert.equal(options[0].expires, '2026-12-14');
+  const room = nextStudyOptions({...data, tasks:data.tasks.filter(t => t.id!=='done')},today,15);
+  assert.deepEqual(room.map(option => option.task.id), ['carry','yesterday','high','normal']);
+  assert.equal(room[0].expires, '2026-12-13');
   assert.equal(options[0].minutes,15);
   assert.deepEqual(data,before);
 });

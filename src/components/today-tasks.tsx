@@ -4,6 +4,7 @@ import {useId, useRef, useState} from 'react';
 import {ArrowUpRight, Check, ChevronDown, Clock3, ListChecks, ListTodo, Play, Plus, RotateCcw, Timer} from 'lucide-react';
 import type {AppState, Task} from '@/lib/domain/types';
 import {nextStudyOptions, studyTimeChoices} from '@/lib/next-study';
+import {durationOptions, taskCardTitle} from '@/lib/daily-tasks';
 import {subjectColor} from '@/lib/subject-color';
 import {isCarriedTask, taskExpirationDay} from '@/lib/task-lifetime';
 import {formatDay, type CommandFn} from '@/lib/ui';
@@ -15,6 +16,7 @@ import styles from './today-tasks.module.css';
 type Props = {
   state: AppState;
   tasks: Task[];
+  reviews: Task[];
   completed: number;
   today: string;
   remainingSeconds: number | null;
@@ -42,9 +44,8 @@ function TaskTimer({state, today, task, remainingSeconds, busy, command, openTim
   if (!suggestion) return null;
 
   const {estimate} = suggestion;
-  const times = choices.filter(value => !estimate || value < estimate);
-  if (estimate) times.push(estimate);
-  const minutes = choice && times.includes(choice) ? choice : suggestion.minutes;
+  const times = durationOptions(...choices, estimate ?? suggestion.minutes);
+  const minutes = choice && times.includes(choice) ? choice : estimate ?? suggestion.minutes;
   return <>
     <div className={styles.timer}>
       <label>
@@ -104,7 +105,7 @@ function TaskRow({task, expanded, justFinished, toggle, update, today, busy, pre
     </button>
     <button type="button" className={styles.toggle} ref={trigger} aria-expanded={expanded} aria-controls={id} disabled={!hasDetails} onClick={reveal}>
       <span className={styles.info}>
-        <strong>{task.title}</strong>
+        <strong>{taskCardTitle(task)}</strong>
         <small>
           <span className={subjectStyles.subjectLabel} data-subject-color={subjectColor(task.subject)}>
             {task.exam} {task.subject ?? 'Plansız'}
@@ -138,12 +139,13 @@ function TaskRow({task, expanded, justFinished, toggle, update, today, busy, pre
   </div>;
 }
 
-export function TodayTasks({tasks, completed, addTask, allTasks, ...props}: Props) {
+export function TodayTasks({tasks, reviews, completed, addTask, allTasks, ...props}: Props) {
   const {state, preview, busy, command} = props;
   const [filter, setFilter] = useState<Filter>('all');
   const [expanded, setExpanded] = useState<string>();
   const [last, setLast] = useState<Task>();
   const visible = tasks.filter(task => filter === 'all' || (filter === 'completed' ? task.progress === 1 : task.progress < 1));
+  const reviewRows = reviews.filter(task => filter === 'all' || (filter === 'completed' ? task.progress === 1 : task.progress < 1));
   const finished = completed === tasks.length && completed > 0;
   const filters = [
     {id:'all', label:'Tümü', count:tasks.length},
@@ -181,17 +183,22 @@ export function TodayTasks({tasks, completed, addTask, allTasks, ...props}: Prop
     </div>}
     {!preview && !finished && tasks.length > 0 && filter !== 'completed' &&
       !state.sessions.some(session => session.status !== 'finished') && <NextStudy {...props}/>}
-    {tasks.length === 0 ? <Empty icon={<ListTodo size={27}/>} title="Bugün için temiz bir sayfa"
+    {tasks.length === 0 && !reviews.length ? <Empty icon={<ListTodo size={27}/>} title="Bugün için temiz bir sayfa"
       text="Çalışmak istediğin konuyu ilk görevine dönüştür."
       action={<button className="text-button" disabled={preview} onClick={addTask}>İlk görevimi oluştur<ArrowUpRight size={16}/></button>}/> :
-      visible.length === 0 ? <p className={styles.empty}>{filter === 'completed'
+      !visible.length && reviewRows.length ? null : visible.length === 0 ? <p className={styles.empty}>{filter === 'completed'
         ? 'Tamamladığın görevler burada görünecek.' : 'Bugünün tüm görevleri tamamlandı.'}</p> :
       <div className={'task-preview '+styles.list} role="region" aria-label="Bugünün görev listesi" tabIndex={0}>
         {visible.map(task => <TaskRow key={task.id} {...props} task={task} expanded={expanded === task.id} justFinished={recent?.id === task.id}
           toggle={() => setExpanded(expanded === task.id ? undefined : task.id)} update={update}/>)}
       </div>}
+    {reviewRows.length > 0 && <details className={styles.reviews} open={!visible.length}>
+      <summary>Alt görevler · Tekrarlar ({reviewRows.filter(t => t.progress === 1).length}/{reviewRows.length})</summary>
+      {reviewRows.map(task => <TaskRow key={task.id} {...props} task={task} expanded={expanded === task.id}
+        justFinished={recent?.id === task.id} toggle={() => setExpanded(expanded === task.id ? undefined : task.id)} update={update}/>)}
+    </details>}
     <footer className={styles.footer}>
-      <span aria-live="polite">{finished ? 'Tüm görevler tamamlandı' : completed+' tamamlandı · '+(tasks.length-completed)+' seni bekliyor'}</span>
+      <span aria-live="polite">{finished ? (reviews.length ? 'Ana görevler tamamlandı' : 'Tüm görevler tamamlandı') : completed+' tamamlandı · '+(tasks.length-completed)+' seni bekliyor'}</span>
       {recent && <button type="button" disabled={busy} className={styles.undo} title={recent.title}
         onClick={() => update(recent, recent.steps, 0)}><RotateCcw size={15}/>Geri al</button>}
       <LinkButton onClick={allTasks}>Tüm görevler</LinkButton>

@@ -5,6 +5,7 @@ import {ArrowRight, ChevronDown, ListStart, Play} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
 import {nextStudyOptions, studyTimeChoices, studyTimerPayload, type StudySuggestion} from '@/lib/next-study';
 import {duration, formatDay, type CommandFn} from '@/lib/ui';
+import {isReviewStep, planTitleType, taskOrder} from '@/lib/daily-tasks';
 import styles from './next-study.module.css';
 
 type Props = {
@@ -49,13 +50,19 @@ export function NextStudy({state, today, remainingSeconds, command, busy, openTi
   const [available, setAvailable] = useState<number | null>(null);
   const {start, error, clearError} = useStudyTimer({command, busy, openTimer});
   const {choices, preferred} = studyTimeChoices(remainingSeconds);
-  const budget = available && choices.includes(available) ? available : preferred;
-  const options = nextStudyOptions(state, today, budget);
+  const options = nextStudyOptions(state, today, available ?? preferred).filter(option => !isReviewStep(option.task));
   if (!options.length) return null;
+  // Follow a timed plan in its saved order until the student selects a time budget.
+  if (available === null && options.every(item => planTitleType(item.task.title))) {
+    options.sort((a,b) => Number(!a.expires) - Number(!b.expires) || taskOrder(a.task,b.task));
+  }
 
   const index = Math.max(0, options.findIndex(item => item.task.id === selection));
   const suggestion = options[index];
-  const {task, minutes, estimate, expires, nextStep} = suggestion;
+  const {task, estimate, expires, nextStep} = suggestion;
+  const budget = available ?? (estimate && estimate > preferred ? Math.min(estimate, 360) : preferred);
+  const minutes = Math.min(estimate ?? budget, budget);
+  const times = [...new Set([...choices, 90, 120, budget])].sort((a,b) => a-b);
   const course = [task.exam, task.subject].filter(Boolean).join(' ');
   return <details className={styles.panel}>
     <summary className={styles.summary}>
@@ -75,7 +82,7 @@ export function NextStudy({state, today, remainingSeconds, command, busy, openTi
       <div>
         <p className={styles.timeLabel}><strong>Ayırabileceğin süre</strong><span>{goalLabel(remainingSeconds)}</span></p>
         <div className={styles.choices} role="group" aria-label="Ayırabileceğin süre">
-          {choices.map(value => <button key={value} type="button" aria-pressed={budget === value}
+          {times.map(value => <button key={value} type="button" aria-pressed={budget === value}
             onClick={() => {setAvailable(value); setSelection(null); clearError();}}>{value} dk</button>)}
         </div>
       </div>
@@ -86,7 +93,7 @@ export function NextStudy({state, today, remainingSeconds, command, busy, openTi
           onClick={() => {setSelection(options[(index + 1) % options.length].task.id); clearError();}}>
           Başka görev <span>{index + 1}/{options.length}</span><ArrowRight size={15} aria-hidden="true"/>
         </button>}
-        <button className="button primary" type="button" disabled={busy} onClick={() => void start(suggestion)}
+        <button className="button primary" type="button" disabled={busy} onClick={() => void start({...suggestion, minutes})}
           aria-label={minutes + ' dk çalış · ' + task.title + ' için ' + minutes + ' dakikalık sayacı başlat'}>
           <Play size={15} aria-hidden="true"/>{minutes} dk çalış
         </button>

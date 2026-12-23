@@ -1,6 +1,7 @@
 import type {AppState, Task} from './domain/types';
 import {taskCompletion} from './progress';
 import {isCarriedTask, taskExpirationDay} from './task-lifetime';
+import {dailyTasks} from './daily-tasks';
 
 const priorities = {high: 0, normal: 1, low: 2};
 
@@ -41,7 +42,8 @@ export function studyTaskOptions(state: AppState, today: string, available: numb
     if (session.task_id) recorded.set(session.task_id, (recorded.get(session.task_id) ?? 0) + session.accumulated_seconds);
   }
   const options: StudySuggestion[] = [];
-  for (const task of state.tasks) {
+  const {main, reviews} = dailyTasks(state.tasks, today, today, state.settings?.timezone);
+  for (const task of [...main, ...reviews]) {
     const carried = isCarriedTask(task, today);
     if ((!carried && task.plan_date !== today) || task.progress >= 1 || (task.course_id && !courses.has(task.course_id)) ||
         (profile?.yks_goal === false && (task.exam || task.topic_id))) continue;

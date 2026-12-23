@@ -1,5 +1,6 @@
 import type {AppState, Task} from './domain/types';
 import {isRetainedTask} from './task-lifetime';
+import {isReviewStep} from './daily-tasks';
 import {addCalendarDays} from './yks-countdown';
 
 export const firstPlanDay = '0100-01-04';
@@ -26,8 +27,10 @@ export function weekOf(selected: string, today: string, state: Pick<AppState, 't
   for (const task of state.tasks) {
     const day = byDate.get(task.plan_date);
     if (!day || !isRetainedTask(task, today)) continue;
-    day.total++;
-    if (task.progress === 1) day.done++;
+    if (!isReviewStep(task)) {
+      day.total++;
+      if (task.progress === 1) day.done++;
+    }
     day.minutes += task.planned_minutes;
   }
   return {days, selectedDay: days[index], minutes: days.reduce((sum, d) => sum + d.minutes, 0)};

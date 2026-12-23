@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { buildStudyReport, studyReportRange } from "../study-report";
 import { localDate } from "../ui";
+import { taskFields } from "../domain/commands";
+import { planTitleType } from "../daily-tasks";
 import { getMcpOwnerState, getMcpOwnerRead, executeMcpOwnerCommand } from "./mcp-gateway";
 import { registerAnalysisSourcesTool } from "./mcp-analysis-tool";
 import {loadCoachingContext, topicReviewSchedule} from './coaching';
@@ -45,7 +47,27 @@ export const createTaskInput = z.object({
   subject: z.string().trim().min(1).max(120).optional(),
   planned_minutes: z.number().int().min(0).max(1440).optional(),
   priority: z.enum(["low", "normal", "high"]).optional(),
+  study_type: taskFields.shape.study_type,
+  steps: z.array(z.string().trim().min(1).max(240)).min(2).max(100).optional(),
 }).strict();
+
+export function plannedTaskPayload(input: z.infer<typeof createTaskInput>) {
+  const {request_id, steps, title, ...fields} = input;
+  const type = planTitleType(title);
+  // The title suffix also works for installations with a cached tool schema.
+  const parts = !steps && type ? title.split(/\s*\|\s*Alt görev:\s*/u) : [title];
+  const main = parts[0].trim();
+  const labels = steps ?? (parts.length > 1 ? [main.split('|').slice(2).join('|').trim() || main, ...parts.slice(1)] : undefined);
+  const study_type = type ?? fields.study_type;
+  return {
+    ...fields, title: main, ...(study_type && {study_type}),
+    // IDs are local to one task. A retry with the same request UUID must produce
+    // exactly the same payload, and a caller cannot mark any step complete.
+    ...(labels && {steps: labels.map((label, index) => ({
+      id: request_id.slice(0,-2) + index.toString(16).padStart(2,'0'), title: label.trim(), completed: false,
+    }))}),
+  };
+}
 
 // A reported duration has a date only; it does not invent a timer start or end.
 export const createStudySessionInput = z.object({
@@ -176,18 +198,18 @@ export function createStudyMcpServer(client: SupabaseClient, userId: string, app
 
   server.registerTool("create_task", {
     title: "Görev oluştur",
-    description: "Sahibin hesabında bir çalışma görevi oluşturur. Aynı işlem tekrar denenirse aynı request_id UUID değerini kullan; farklı UUID yeni görev oluşturur.",
+    description: "Sahibin hesabında bir çalışma görevi oluşturur. İçeriğe uygun study_type seç. Kısa tekrar varsa steps dizisine önce ana işi, sonra tekrarı ayrı metinler olarak ekle. planned_minutes toplam net süredir. Aynı işlem tekrar denenirse aynı request_id UUID değerini kullan.",
     inputSchema: createTaskInput,
     annotations: writeAnnotations,
     _meta: authenticatedToolMeta,
-  }, async ({ request_id, title, plan_date, exam, subject, planned_minutes, priority }) => safely(async () => {
+  }, async (input) => safely(async () => {
+    const payload = plannedTaskPayload(input);
     const command = await executeMcpOwnerCommand(client, userId, {
-      request_id, type: "task.create",
-      payload: { title, plan_date, ...(exam ? { exam } : {}), ...(subject ? { subject } : {}),
-        ...(planned_minutes === undefined ? {} : { planned_minutes }), ...(priority ? { priority } : {}) },
+      request_id: input.request_id, type: "task.create", payload,
     });
     // executeCommand returns the whole application state; never put it on the MCP wire.
-    return { id: command.id, request_id: command.request_id, replayed: command.replayed, title, plan_date, app_url: appUrl };
+    return { id: command.id, request_id: command.request_id, replayed: command.replayed, title: payload.title,
+      plan_date: payload.plan_date, study_type: payload.study_type ?? 'Soru çözümü', step_count: payload.steps?.length ?? 0, app_url: appUrl };
   }));
 
   server.registerTool("create_study_session", {

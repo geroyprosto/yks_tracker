@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {Check,Clock3,ListTodo,MoreHorizontal,Play,Plus,ArrowUp,ArrowDown,Trash2,GripVertical} from 'lucide-react';
+import {Check,ListTodo,MoreHorizontal,Play,Plus,ArrowUp,ArrowDown,Trash2,GripVertical} from 'lucide-react';
 import type {AppState,Task,Topic} from '@/lib/domain/types';
 import {formatDay,localDate,studyTypes,type CommandFn} from '@/lib/ui';
 import {Card,Empty,AddButton} from './primitives';
@@ -11,7 +11,9 @@ import {dateChange,firstPlanDay,lastPlanDay} from '@/lib/task-week';
 import {addCalendarDays} from '@/lib/yks-countdown';
 import {CompletedTasks,type ProgressChange} from './completed-tasks';
 import {useTaskReorder} from './use-task-reorder';
-import {isCarriedTask,isRetainedTask,taskExpirationDay} from '@/lib/task-lifetime';
+import {isCarriedTask,taskExpirationDay} from '@/lib/task-lifetime';
+import {dailyTasks,moveCount,taskCardTitle,taskCountLabel,withPlanType} from '@/lib/daily-tasks';
+import {TaskDuration} from './task-duration';
 import {subjectColor} from '@/lib/subject-color';
 import subjectStyles from './subject-color.module.css';
 import styles from './tasks.module.css';
@@ -38,18 +40,23 @@ export function Tasks({state,command,busy,requestNew,onNewHandled,initialTaskId}
    });
    return()=>cancelAnimationFrame(frame);
  },[initialTaskId]);
- const dailyTasks=state.tasks.filter(t=>isRetainedTask(t,today)&&(t.plan_date===date||date===today&&isCarriedTask(t,today)));
- const completedTasks=state.tasks.filter(t=>t.progress===1);
- const sourceTasks=view==='day'?dailyTasks:completedTasks;
- const tasks=sourceTasks.filter(t=>view!=='day'||filter==='all'||(filter==='done'?t.progress===1:t.progress<1)).sort((a,b)=>a.position-b.position||a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
- const reorder=useTaskReorder(tasks.filter(task=>task.plan_date===date),busy||view!=='day'||filter!=='all',(id,from,to)=>{
-   const task=tasks.find(item=>item.id===id);
-   if(!task)return;
+ const {scheduled,main,reviews,earlier}=dailyTasks(state.tasks,date,today,state.settings?.timezone);
+ const completedTasks=view==='completed'?state.tasks.filter(t=>t.progress===1).map(withPlanType):[];
+ const matches=(task:Task)=>filter==='all'||(filter==='done'?task.progress===1:task.progress<1);
+ const tasks=main.filter(matches);
+ const alt=reviews.filter(matches);
+ const overflow=earlier.filter(matches);
+ const sortable=tasks.filter(task=>task.plan_date===date);
+ const moveTask=(id:string,from:number,to:number)=>{
+   const task=sortable[from];
+   if(!task||task.id!==id||busy||filter!=='all')return;
    // Reuse the durable adjacent-move queue, including its revision/conflict handling.
-   for(let step=0;step<Math.abs(to-from);step++)void command('task.move',{
+   const count=moveCount(scheduled,sortable,from,to);
+   for(let step=0;step<count;step++)void command('task.move',{
      id,expected_revision:task.revision+step,direction:to<from?'up':'down',
    });
- });
+ };
+ const reorder=useTaskReorder(sortable,busy||view!=='day'||filter!=='all',moveTask);
  const close=()=>{formVersion.current++;setRestoring(null);setDraft(false);onNewHandled()};
  const restoreRejected=(item:RejectedDraft)=>{formVersion.current++;setView('day');setSelectedDate(item.date);setFilter('all');setRestoring(item.id);setDraft(null)};
  const [reopen,setReopen]=useState<{task:Task;change:ProgressChange}|null>(null);
@@ -97,10 +104,10 @@ export function Tasks({state,command,busy,requestNew,onNewHandled,initialTaskId}
      if(formVersion.current===acceptedVersion){formVersion.current++;setSelectedDate(planDate);setRestoring(rejectedId);setDraft(null);}
    }
  };
- const renderTasks=(items:Task[])=><div className="task-list">{items.map((task,i)=><article className={'task-item '+(reorder.draggingId===task.id?styles.dragging:'')} key={task.id} data-task-id={task.id} ref={initialTaskId===task.id?searchResult:undefined} tabIndex={initialTaskId===task.id?-1:undefined}>
- <div className="task-main"><button className={'check-button '+(task.progress===1?'checked':'')} aria-label={task.title+(task.progress===1?' tamamlamasını geri al':' görevini tamamla')} disabled={busy} onClick={()=>updateProgress(task,{progress:task.progress===1?0:1,steps:task.steps.map(s=>({...s,completed:task.progress!==1}))})}>{task.progress===1?<Check size={15}/>:task.progress>0?<span/>:null}</button><div className="task-description"><div className="task-tags">{isCarriedTask(task,today)&&<span className="pill">{formatDay(task.plan_date,{day:'numeric',month:'short'})} planı · {formatDay(taskExpirationDay(task),{day:'numeric',month:'short'})} tarihinde silinir</span>}{task.subject&&<span className={'pill '+subjectStyles.subjectLabel} data-subject-color={subjectColor(task.subject)}>{task.exam} {task.subject}</span>}<span>{task.study_type}</span>{task.priority==='high'&&<span className="priority">Öncelikli</span>}{task.priority==='low'&&<span className="pill">Düşük öncelik</span>}</div><h3 className={task.progress===1?'done':''}>{task.title}</h3>{task.resource&&<p>{task.resource}</p>}<div className="task-meta"><span><Clock3 size={14}/>{task.planned_minutes} dk</span><span>{{easy:'Kolay',medium:'Orta',hard:'Zor'}[task.difficulty]}</span><span>%{Math.round(task.progress*100)} tamamlandı</span></div></div><button className="icon-button" aria-label={task.title+' düzenle'} disabled={busy} onClick={()=>openDraft(task)}><MoreHorizontal size={20}/></button></div>
+ const renderTasks=(items:Task[],secondary=false)=><div className="task-list">{items.map((task,i)=><article className={'task-item '+(reorder.draggingId===task.id?styles.dragging:'')} key={task.id} data-task-id={task.id} ref={initialTaskId===task.id?searchResult:undefined} tabIndex={initialTaskId===task.id?-1:undefined}>
+ <div className="task-main"><button className={'check-button '+(task.progress===1?'checked':'')} aria-label={task.title+(task.progress===1?' tamamlamasını geri al':' görevini tamamla')} disabled={busy} onClick={()=>updateProgress(task,{progress:task.progress===1?0:1,steps:task.steps.map(s=>({...s,completed:task.progress!==1}))})}>{task.progress===1?<Check size={15}/>:task.progress>0?<span/>:null}</button><div className="task-description"><div className="task-tags">{isCarriedTask(task,today)&&<span className="pill">{formatDay(task.plan_date,{day:'numeric',month:'short'})} planı · {formatDay(taskExpirationDay(task),{day:'numeric',month:'short'})} tarihinde silinir</span>}{task.subject&&<span className={'pill '+subjectStyles.subjectLabel} data-subject-color={subjectColor(task.subject)}>{task.exam} {task.subject}</span>}<span>{task.study_type}</span>{task.priority==='high'&&<span className="priority">Öncelikli</span>}{task.priority==='low'&&<span className="pill">Düşük öncelik</span>}</div><h3 className={task.progress===1?'done':''}>{taskCardTitle(task)}</h3>{task.resource&&<p>{task.resource}</p>}<div className="task-meta"><TaskDuration key={task.id} task={task} busy={busy} command={command}/><span>{{easy:'Kolay',medium:'Orta',hard:'Zor'}[task.difficulty]}</span><span>%{Math.round(task.progress*100)} tamamlandı</span></div></div><button className="icon-button" aria-label={task.title+' düzenle'} disabled={busy} onClick={()=>openDraft(task)}><MoreHorizontal size={20}/></button></div>
  {task.steps.length>0&&<div className="substeps">{task.steps.map(step=><label key={step.id}><input type="checkbox" checked={step.completed} disabled={busy} onChange={e=>updateProgress(task,{steps:task.steps.map(s=>s.id===step.id?{...s,completed:e.target.checked}:s)})}/>{step.title}</label>)}</div>}
- <div className="task-actions"><div className={styles.reorderControls}>{view==='day'&&task.plan_date===date&&<><button className="icon-button" aria-label={task.title+' yukarı taşı'} disabled={busy||filter!=='all'||items[i-1]?.plan_date!==task.plan_date} onClick={()=>void command('task.move',{id:task.id,expected_revision:task.revision,direction:'up'})}><ArrowUp size={16}/></button><button className="icon-button" aria-label={task.title+' aşağı taşı'} disabled={busy||filter!=='all'||items[i+1]?.plan_date!==task.plan_date} onClick={()=>void command('task.move',{id:task.id,expected_revision:task.revision,direction:'down'})}><ArrowDown size={16}/></button><button type="button" className={'icon-button '+styles.dragHandle} data-task-drag-handle aria-label={task.title+' sürükleyerek taşı'} aria-describedby="task-reorder-help" disabled={busy||filter!=='all'||items.length<2} {...reorder.handleProps(task)}><GripVertical size={18}/></button></>}</div><button className="text-button" disabled={busy||task.progress===1||state.sessions.some(s=>s.status!=='finished')} onClick={()=>void command('timer.start',{title:task.title,task_id:task.id,topic_id:task.topic_id,subject:task.subject,...(task.course_id?{course_id:task.course_id}:{}),study_type:task.study_type,mode:'stopwatch',target_seconds:null})}><Play size={15}/>Çalışmaya başla</button></div>
+ <div className="task-actions"><div className={styles.reorderControls}>{!secondary&&view==='day'&&task.plan_date===date&&<><button className="icon-button" aria-label={task.title+' yukarı taşı'} disabled={busy||filter!=='all'||items[i-1]?.plan_date!==task.plan_date} onClick={()=>moveTask(task.id,i,i-1)}><ArrowUp size={16}/></button><button className="icon-button" aria-label={task.title+' aşağı taşı'} disabled={busy||filter!=='all'||items[i+1]?.plan_date!==task.plan_date} onClick={()=>moveTask(task.id,i,i+1)}><ArrowDown size={16}/></button><button type="button" className={'icon-button '+styles.dragHandle} data-task-drag-handle aria-label={task.title+' sürükleyerek taşı'} aria-describedby="task-reorder-help" disabled={busy||filter!=='all'||sortable.length<2} {...reorder.handleProps(task)}><GripVertical size={18}/></button></>}</div><button className="text-button" disabled={busy||task.progress===1||state.sessions.some(s=>s.status!=='finished')} onClick={()=>void command('timer.start',{title:task.title,task_id:task.id,topic_id:task.topic_id,subject:task.subject,...(task.course_id?{course_id:task.course_id}:{}),study_type:task.study_type,mode:'stopwatch',target_seconds:null})}><Play size={15}/>Çalışmaya başla</button></div>
  </article>)}</div>;
  return <>
  <div className={styles.controls}>
@@ -124,11 +131,19 @@ export function Tasks({state,command,busy,requestNew,onNewHandled,initialTaskId}
     <label className="inline-label">Plan tarihi<input type="date" min={firstPlanDay} max={lastPlanDay} value={date} onChange={e=>selectDate(e.target.value)}/></label>
     <select aria-label="Görev durumu" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tüm görevler</option><option value="open">Devam edenler</option><option value="done">Tamamlananlar</option></select>
    </>}
-   {view==='completed'&&<p className={styles.context}>{completedTasks.length} tamamlanan görev · Derslere göre</p>}
+   {view==='completed'&&<p className={styles.context}>{taskCountLabel(completedTasks)} · Derslere göre</p>}
   </div>
  </div>
- {view==='completed'?<CompletedTasks state={state} tasks={completedTasks} onProgress={updateProgress} busy={busy} onEdit={openDraft}/>:<Card className={tasks.length===0?'ambient-card':''} title={date===today?'Bugünün planı':'Günlük plan'} action={<span className="pill">{tasks.length} görev</span>}>
- {tasks.length===0?<Empty icon={<ListTodo size={30}/>} title={sourceTasks.length?'Bu görünümde görev yok':'Planına yer aç'} text={sourceTasks.length?filter==='done'?'Bu gün için henüz tamamlanan görev yok.':'Bu günün tüm görevleri tamamlandı.':'Bir görev ekle, çalışma süresini belirle ve ilerlemeyi adım adım takip et.'} action={sourceTasks.length?<button className="button secondary" onClick={()=>setFilter('all')}>Tüm görevleri göster</button>:<button className="button secondary" onClick={()=>openDraft(null)}><Plus size={17}/>İlk görevi ekle</button>}/>:renderTasks([...reorder.orderedItems,...tasks.filter(task=>task.plan_date!==date)])}
+ {view==='completed'?<CompletedTasks state={state} tasks={completedTasks} onProgress={updateProgress} busy={busy} onEdit={openDraft}/>:<Card className={!tasks.length&&!alt.length?'ambient-card':''} title={date===today?'Bugünün planı':'Günlük plan'} action={<span className="pill">{tasks.length} görev</span>}>
+ {!tasks.length&&!alt.length&&!overflow.length?<Empty icon={<ListTodo size={30}/>} title={main.length||reviews.length?'Bu görünümde görev yok':'Planına yer aç'} text={main.length||reviews.length?filter==='done'?'Bu gün için henüz tamamlanan görev yok.':'Bu günün tüm görevleri tamamlandı.':'Bir görev ekle, çalışma süresini belirle ve ilerlemeyi adım adım takip et.'} action={main.length||reviews.length?<button className="button secondary" onClick={()=>setFilter('all')}>Tüm görevleri göster</button>:<button className="button secondary" onClick={()=>openDraft(null)}><Plus size={17}/>İlk görevi ekle</button>}/>:renderTasks([...reorder.orderedItems,...tasks.filter(task=>task.plan_date!==date)])}
+ {alt.length>0&&<details className={styles.extra} key={'review-'+date} open={alt.some(t=>t.id===initialTaskId)||!tasks.length}>
+   <summary>Alt görevler · Tekrarlar ({alt.filter(t=>t.progress===1).length}/{alt.length})</summary>
+   {renderTasks(alt,true)}
+ </details>}
+ {overflow.length>0&&<details className={styles.extra} key={'prior-'+date}>
+   <summary>Önceki planlarda kalan diğer işler</summary>
+   {renderTasks(overflow,true)}
+ </details>}
  </Card>}
  <span id="task-reorder-help" className="sr-only">Tutamacı sürükleyip bırakarak sırayı değiştir. İptal etmek için Escape tuşuna bas. Klavyeyle yukarı ve aşağı taşı düğmelerini kullan. Sıralama için tüm görevleri göster.</span><span className="sr-only" role="status" aria-live="polite">{reorder.draggingId?'Görev taşınıyor. Bırakarak yeni sırayı kaydet.':''}</span>
  <p className="footnote">Yüksek öncelikli açık görevler plan gününden sonra iki gün tutulur. Diğer açık görevler gün sonunda silinir.</p>

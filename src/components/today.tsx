@@ -3,7 +3,7 @@
 import {useEffect, useState, type CSSProperties} from 'react';
 import {ArrowUpRight, Compass, Maximize2, Pause, Play, Timer} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
-import {isCarriedTask} from '@/lib/task-lifetime';
+import {dailyTasks} from '@/lib/daily-tasks';
 import {taskProgress, timeProgress} from '@/lib/progress';
 import {secondsByDay, sessionSeconds} from '@/lib/timing';
 import {clockText, duration, formatDay, localDate, type CommandFn} from '@/lib/ui';
@@ -57,8 +57,7 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
     ? Math.round(Math.min(1, elapsed / activeSession.target_seconds) * 60)
     : activeSession ? Math.floor(elapsed % 60) : 0;
   const today = localDate(new Date(), state.settings?.timezone);
-  const tasks = state.tasks.filter(task => task.plan_date === today || isCarriedTask(task, today))
-    .sort((a, b) => Number(a.plan_date !== today) - Number(b.plan_date !== today) || a.position - b.position || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  const {main: tasks, reviews} = dailyTasks(state.tasks, today, today, state.settings?.timezone);
   const plan = state.day_plans.filter(item => item.plan_date === today).sort((a, b) => b.version - a.version)[0];
   const target = plan?.target_minutes ?? state.settings?.weekday_targets[(new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7] ?? state.settings?.daily_target_minutes ?? 360;
   const factors = plan?.difficulty_factors ?? state.settings?.difficulty_factors ?? {easy: 1, medium: 1.25, hard: 1.5};
@@ -130,7 +129,7 @@ export function Today({state, preview, command, busy, offset, go, openTimer, exp
     <div className="content-grid today-primary-grid">
       {overview}
       <div className="column">
-        {(modules?.tasks??true)&&<TodayTasks key={today} state={state} tasks={tasks} today={today} completed={completed}
+        {(modules?.tasks??true)&&<TodayTasks key={today} state={state} tasks={tasks} reviews={reviews} today={today} completed={completed}
           remainingSeconds={target > 0 && (plan || state.settings) ? remainingSeconds : null}
           preview={preview} command={command} busy={busy} openTimer={openTimer} addTask={addTask}
           onTask={onTask} allTasks={() => go('tasks')}/>}

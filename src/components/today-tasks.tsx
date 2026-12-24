@@ -3,7 +3,7 @@
 import {useId, useRef, useState} from 'react';
 import {ArrowUpRight, Check, ChevronDown, Clock3, ListChecks, ListTodo, Play, Plus, RotateCcw, Timer} from 'lucide-react';
 import type {AppState, Task} from '@/lib/domain/types';
-import {nextStudyOptions, studyTimeChoices} from '@/lib/next-study';
+import {compareTaskPriority, nextStudyOptions, studyTimeChoices} from '@/lib/next-study';
 import {durationOptions, taskCardTitle} from '@/lib/daily-tasks';
 import {subjectColor} from '@/lib/subject-color';
 import {isCarriedTask, taskExpirationDay} from '@/lib/task-lifetime';
@@ -111,6 +111,7 @@ function TaskRow({task, expanded, justFinished, toggle, update, today, busy, pre
             {task.exam} {task.subject ?? 'Plansız'}
           </span>
           <span>{task.study_type}</span>
+          {task.priority === 'high' && !isCarriedTask(task, today) && <span className="priority">Öncelikli</span>}
           {task.steps.length > 0 && <span className={styles.stepCount}><ListChecks size={15}/>{count}/{task.steps.length}</span>}
           {isCarriedTask(task, today) && <span>Öncelikli · {formatDay(taskExpirationDay(task), {day:'numeric', month:'short'})} tarihinde silinir</span>}
         </small>
@@ -144,8 +145,9 @@ export function TodayTasks({tasks, reviews, completed, addTask, allTasks, ...pro
   const [filter, setFilter] = useState<Filter>('all');
   const [expanded, setExpanded] = useState<string>();
   const [last, setLast] = useState<Task>();
-  const visible = tasks.filter(task => filter === 'all' || (filter === 'completed' ? task.progress === 1 : task.progress < 1));
-  const reviewRows = reviews.filter(task => filter === 'all' || (filter === 'completed' ? task.progress === 1 : task.progress < 1));
+  const matches = (task: Task) => filter === 'all' || (filter === 'completed' ? task.progress === 1 : task.progress < 1);
+  const visible = tasks.filter(matches).sort(compareTaskPriority);
+  const reviewRows = reviews.filter(matches).sort(compareTaskPriority);
   const finished = completed === tasks.length && completed > 0;
   const filters = [
     {id:'all', label:'Tümü', count:tasks.length},

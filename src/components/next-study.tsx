@@ -3,7 +3,7 @@
 import {useRef, useState} from 'react';
 import {ArrowRight, ChevronDown, ListStart, Play} from 'lucide-react';
 import type {AppState} from '@/lib/domain/types';
-import {nextStudyOptions, studyTimeChoices, studyTimerPayload, type StudySuggestion} from '@/lib/next-study';
+import {compareTaskPriority, nextStudyOptions, studyTimeChoices, studyTimerPayload, type StudySuggestion} from '@/lib/next-study';
 import {duration, formatDay, type CommandFn} from '@/lib/ui';
 import {isReviewStep, planTitleType, taskOrder} from '@/lib/daily-tasks';
 import styles from './next-study.module.css';
@@ -52,9 +52,9 @@ export function NextStudy({state, today, remainingSeconds, command, busy, openTi
   const {choices, preferred} = studyTimeChoices(remainingSeconds);
   const options = nextStudyOptions(state, today, available ?? preferred).filter(option => !isReviewStep(option.task));
   if (!options.length) return null;
-  // Follow a timed plan in its saved order until the student selects a time budget.
+  // Within each priority, follow the saved plan until the student selects a time budget.
   if (available === null && options.every(item => planTitleType(item.task.title))) {
-    options.sort((a,b) => Number(!a.expires) - Number(!b.expires) || taskOrder(a.task,b.task));
+    options.sort((a,b) => compareTaskPriority(a.task,b.task) || Number(!a.expires) - Number(!b.expires) || taskOrder(a.task,b.task));
   }
 
   const index = Math.max(0, options.findIndex(item => item.task.id === selection));

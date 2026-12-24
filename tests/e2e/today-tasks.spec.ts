@@ -49,6 +49,37 @@ async function openTasks(page: Page, tasks: Task[], timer = true) {
   return {card,rows,sent};
 }
 
+test('Today filters show high, normal and low priorities in stable plan order without writing', async ({page})=>{
+  const tasks: Task[] = [
+    {...other,id:'low',position:0,priority:'low',title:'Düşük'},
+    {...other,id:'normal',position:1,title:'Normal'},
+    {...other,id:'done-normal',position:2,title:'Biten normal',progress:1},
+    {...other,id:'high-b',position:4,priority:'high',title:'İkinci öncelikli'},
+    {...other,id:'high-a',position:3,priority:'high',title:'İlk öncelikli'},
+    {...other,id:'done-high',position:5,priority:'high',title:'Biten öncelikli',progress:1},
+  ];
+  const {card,rows,sent} = await openTasks(page,tasks);
+  const titles = rows.locator('strong');
+  await expect(titles).toHaveText(['İlk öncelikli','İkinci öncelikli','Biten öncelikli','Normal','Biten normal','Düşük']);
+  await card.getByRole('button',{name:/Bekleyen/}).click();
+  await expect(titles).toHaveText(['İlk öncelikli','İkinci öncelikli','Normal','Düşük']);
+  await card.getByRole('button',{name:/Tamamlanan/}).click();
+  await expect(titles).toHaveText(['Biten öncelikli','Biten normal']);
+  expect(sent).toEqual([]);
+});
+
+test('a timed priority item leads both the list and the suggestion while reviews stay separate',async ({page})=>{
+  const {card,rows}=await openTasks(page,[
+    {...other,id:'review',study_type:'Aralıklı tekrar',priority:'low',title:'Periyodik sistem',position:0},
+    {...other,id:'practice',title:'10:45 | Soru çözümü | Esas ölçü',study_type:'Soru çözümü',position:1},
+    {...other,id:'analysis',title:'13:15 | Yanlış analizi | AYT matematik',study_type:'Yanlış analizi',priority:'high',position:2}
+  ]);
+  await expect(rows.locator('strong')).toHaveText(['13:15 · AYT matematik','10:45 · Esas ölçü','Periyodik sistem']);
+  await expect(card.locator('summary').first()).toContainText('AYT matematik');
+  await expect(rows.last()).not.toBeVisible();
+  await expect(card.getByRole('button',{name:/Tümü/})).toContainText('2');
+});
+
 test('Başla uses the expanded task and its remaining time instead of the suggested task', async ({page})=>{
   const {card,rows,sent} = await openTasks(page,[suggested,other]);
   await expect(card.locator('details summary')).toContainText(suggested.title);

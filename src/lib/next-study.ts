@@ -5,6 +5,11 @@ import {dailyTasks} from './daily-tasks';
 
 const priorities = {high: 0, normal: 1, low: 2};
 
+// Equal priorities keep the existing plan order when sorting the dashboard.
+export function compareTaskPriority(a: Task, b: Task) {
+  return priorities[a.priority] - priorities[b.priority];
+}
+
 export function studyTimeChoices(remainingSeconds: number | null) {
   const minutes = remainingSeconds && remainingSeconds > 0 ? Math.ceil(remainingSeconds / 60) : null;
   const choices = [15, 30, 45, 60];
@@ -63,7 +68,7 @@ export function studyTaskOptions(state: AppState, today: string, available: numb
   return options.sort((a, b) =>
     Number(!a.expires) - Number(!b.expires) ||
     (a.expires ?? '').localeCompare(b.expires ?? '') ||
-    priorities[a.task.priority] - priorities[b.task.priority] ||
+    compareTaskPriority(a.task, b.task) ||
     Number(fits(b)) - Number(fits(a)) || gap(a) - gap(b) ||
     a.task.position - b.task.position || a.task.created_at.localeCompare(b.task.created_at) || a.task.id.localeCompare(b.task.id));
 }

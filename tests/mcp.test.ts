@@ -70,7 +70,7 @@ test("MCP input schemas enforce bounded reads and idempotent task creation", () 
   assert.equal(createTaskInput.safeParse({ request_id: requestId, title: "Matematik", plan_date: "2026-09-25", planned_minutes: 1441 }).success, false);
 });
 
-test("MCP advertises only the ten scoped tools with correct behavior hints", async () => {
+test("MCP advertises only the eleven scoped tools with correct behavior hints", async () => {
   const [{ createMcpHandler }, { createStudyMcpServer }] = await Promise.all([
     import("@modelcontextprotocol/server"), import("../src/lib/server/mcp-tools"),
   ]);
@@ -86,7 +86,7 @@ test("MCP advertises only the ten scoped tools with correct behavior hints", asy
   assert.ok(payload);
   const body = JSON.parse(payload);
   const tools = body.result.tools as Array<{ name: string; annotations: Record<string, unknown>; _meta: Record<string, unknown> }>;
-  assert.deepEqual(tools.map(tool => tool.name), ["get_study_summary", "list_tasks", "list_topics", "list_study_sessions", "list_exams", "create_task", "create_study_session", "create_exam", "update_topic_status", "get_analysis_sources"]);
+  assert.deepEqual(tools.map(tool => tool.name), ["get_study_summary", "list_tasks", "list_topics", "list_study_sessions", "list_exams", "create_task", "create_study_session", "create_exam", "update_topic_status", "get_analysis_sources", "get_desktop_study_data"]);
   for (const tool of tools) assert.deepEqual(tool._meta.securitySchemes, [{ type: "oauth2", scopes: [] }]);
   assert.equal(tools[0].annotations.readOnlyHint, true);
   assert.equal(tools[3].annotations.readOnlyHint, true);
@@ -96,6 +96,9 @@ test("MCP advertises only the ten scoped tools with correct behavior hints", asy
   }
   assert.equal(tools[8].annotations.destructiveHint, false);
   assert.equal(tools[9].annotations.readOnlyHint, true);
+  assert.equal(tools[10].annotations.readOnlyHint, true);
+  assert.equal(tools[10].annotations.destructiveHint, false);
+  assert.equal(tools[10].annotations.openWorldHint, false);
 });
 
 test("MCP initialize exposes the coach instructions to connected clients", async () => {
@@ -116,6 +119,7 @@ test("MCP initialize exposes the coach instructions to connected clients", async
   assert.ok(payload);
   const body = JSON.parse(payload);
   assert.match(body.result.instructions, /get_analysis_sources/);
+  assert.match(body.result.instructions, /get_desktop_study_data/);
   assert.match(body.result.instructions, /beş düşük öncelikli pekiştirme/);
 });
 

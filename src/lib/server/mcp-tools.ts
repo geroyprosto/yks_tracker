@@ -6,6 +6,7 @@ import { localDate } from "../ui";
 import { taskFields } from "../domain/commands";
 import { planTitleType } from "../daily-tasks";
 import { getMcpOwnerState, getMcpOwnerRead, executeMcpOwnerCommand } from "./mcp-gateway";
+import { desktopStudyInput, getDesktopStudyData } from "./mcp-desktop-study";
 import { registerAnalysisSourcesTool } from "./mcp-analysis-tool";
 import {loadCoachingContext, topicReviewSchedule} from './coaching';
 import { ApiError } from "./http";
@@ -133,7 +134,7 @@ async function safely<T>(work: () => Promise<T>) {
 /** The caller is already authenticated and owner-checked before this factory runs. */
 export function createStudyMcpServer(client: SupabaseClient, userId: string, appUrl: string) {
   const server = new McpServer({ name: "yksim-study", version: "0.1.0" }, { instructions:
-    `YKSim'de öğrencinin mevcut durumunu sormadan önce get_analysis_sources, list_topics ve list_tasks ile gerçek kayıtları incele. Kayıtlı kişisel yıllık plan ve güncel ay üzerinden haftalık konu bitirme hedefleri ver: bu hafta anlatımı bitir, önkoşullar tamamlanınca sonraki hafta bağımsız çözümü tamamla. Şimdi 20 soru çöz gibi anlık genel emir kullanma. Kayıtlı hedef ayına göre gecikme varsa açıkça uyar, hedef tarih uydurma. Kullanıcı ödev eklenmesini istemişse somut haftalık görevleri Görevlerim'e gerçekten yaz; yalnız başarılı araç sonucu varsa eklendi de. Haftalık oran tamamlanan yüksek öncelikli / Pazartesi-Pazar planlanan tüm yüksek öncelikli görevlerdir. Bugün ve gelecekteki açık görevi gecikmiş sayma. Ders bazlı oran ve konu ilerlemesi beraber kaçınma gösterebilir; kesin kişilik hükmü verme. Süreleri saat ve dakika göster. TYT/AYT alt ders netlerini ayrı incele; Sosyal toplamı yüksekken Coğrafya sıfırsa o eksikliği belirt, eksik veriyi sıfır sayma. Anlatım tamamlanması ilk 0/1→2+ geçişidir. ${topicReviewSchedule} Geçmişte kalmış aşamaları geriye dönük görev yazma, yalnız yüksek öncelikli açık görevleri plan gününden sonraki iki gün sakla, diğer açık görevler gün sonunda silinir, süresi dolmuş görevleri yeniden oluşturma, yeniden analizde kopya oluşturma. Hiç oluşturulmamış göreve eklendi deme. Kullanıcının açık isteğiyle tam kimlik ve sürümü kullan.` });
+    `Masaüstü kaynaklı çalışma, günlük plan ve haftalık raporlarda önce get_desktop_study_data ile eşitleme zamanını ve ilgili bölümleri incele. Eksik masaüstü kayıtlarını get_analysis_sources veya site verileriyle doldurma. Kayıtlı kişisel yıllık plan ve güncel ay üzerinden haftalık konu bitirme hedefleri ver: bu hafta anlatımı bitir, önkoşullar tamamlanınca sonraki hafta bağımsız çözümü tamamla. Şimdi 20 soru çöz gibi anlık genel emir kullanma. Kayıtlı hedef ayına göre gecikme varsa açıkça uyar, hedef tarih uydurma. Kullanıcı ödev eklenmesini istemişse somut haftalık görevleri Görevlerim'e gerçekten yaz; yalnız başarılı araç sonucu varsa eklendi de. Haftalık oran tamamlanan yüksek öncelikli / Pazartesi-Pazar planlanan tüm yüksek öncelikli görevlerdir. Bugün ve gelecekteki açık görevi gecikmiş sayma. Ders bazlı oran ve konu ilerlemesi beraber kaçınma gösterebilir; kesin kişilik hükmü verme. Süreleri saat ve dakika göster. TYT/AYT alt ders netlerini ayrı incele; Sosyal toplamı yüksekken Coğrafya sıfırsa o eksikliği belirt, eksik veriyi sıfır sayma. Anlatım tamamlanması ilk 0/1→2+ geçişidir. ${topicReviewSchedule} Geçmişte kalmış aşamaları geriye dönük görev yazma, yalnız yüksek öncelikli açık görevleri plan gününden sonraki iki gün sakla, diğer açık görevler gün sonunda silinir, süresi dolmuş görevleri yeniden oluşturma, yeniden analizde kopya oluşturma. Hiç oluşturulmamış göreve eklendi deme. Kullanıcının açık isteğiyle tam kimlik ve sürümü kullan.` });
 
   server.registerTool("get_study_summary", {
     title: "Çalışma özeti",
@@ -242,6 +243,13 @@ export function createStudyMcpServer(client: SupabaseClient, userId: string, app
   }));
   registerTopicStatusTool(server, client, userId, appUrl);
   registerAnalysisSourcesTool(server, () => getMcpOwnerState(client, userId),()=>loadCoachingContext(client,userId));
+  server.registerTool("get_desktop_study_data", {
+    title: "YKSİM Koç masaüstü çalışma kayıtları",
+    description: "Günlük plan ve haftalık rapor otomasyonlarında bu aracı tercih et. Önce status ile masaüstündeki son eşitlemeyi kontrol et. Ardından aynı snapshot_id ile ilgili bölümleri oku. Her bölümde next_offset doluysa offset olarak gönder. snapshot_changed durumunda baştan oku. from_date ve to_date dahil, topics ve status tarihten bağımsızdır. Eşitlenmemiş kayıtları sıfır sayma.",
+    inputSchema: desktopStudyInput,
+    annotations: readAnnotations,
+    _meta: authenticatedToolMeta,
+  }, async input => safely(() => getDesktopStudyData(client, userId, input)));
   return server;
 }
 

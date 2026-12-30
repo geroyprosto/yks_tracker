@@ -135,6 +135,12 @@ async function seedStudyGraph(db: PGlite, user: string) {
   await insert(db, 'private.time_devices', { user_id: user, kind: 'watch', token_hash: deviceKey });
   await insert(db, 'private.time_imports', { user_id: user, source: 'watch', record_id: randomUUID() });
   await insert(db, 'private.plan_links', { user_id: user, desktop_hash: deviceKey });
+  await insert(db, 'private.coach_devices', { user_id: user, epoch: randomUUID(), revision: 2, packet: 'fixture'.repeat(10) });
+  await insert(db, 'private.coach_clients', { user_id: user, device_digest: deviceKey });
+  await insert(db, 'private.coach_heads', { user_id: user, base_revision: 1, web_seq: 1 });
+  await insert(db, 'private.coach_deltas', { user_id: user, revision: 2, packet: 'delta'.repeat(10) });
+  await insert(db, 'private.coach_web_pending', { user_id: user, kind: 'task', id: task });
+  await insert(db, 'private.desktop_study_snapshot', { user_id: user, snapshot_id: randomUUID(), captured_at: '2026-10-01T12:00:00Z', synced_at: '2026-10-01T12:01:00Z', counts: { tasks: 1 }, payload: { tasks: [{ id: task }] } });
   await insert(db, 'private.plan_receipts', { user_id: user, request_id: request, fingerprint: 'synthetic', receipt: {} });
   await insert(db, 'private.coaching_plans', { user_id: user, plan: { user_id: user } });
   await insert(db, 'private.coaching_runs', { user_id: user, run_id: request, cutoff: '2026-10-01T10:00:00Z', source_state: { user_id: user }, report_id: report, previous_report_id: report });

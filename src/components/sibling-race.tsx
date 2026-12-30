@@ -127,7 +127,8 @@ export function SiblingRace({onManage}:{onManage?:()=>void}){
    const handle=setInterval(refresh,pairing?4500:data?.room?15000:90000);
    document.addEventListener('visibilitychange',refresh);
    window.addEventListener('online',refresh);
-   return()=>{clearInterval(handle);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh)};
+   window.addEventListener('yksim:score',refresh);
+   return()=>{clearInterval(handle);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('online',refresh);window.removeEventListener('yksim:score',refresh)};
  },[call,pairing,data?.room]);
  const connected=!!data?.room&&Object.values(data.devices).some(d=>d?.connected);
  const refresh=<button disabled={busy} onClick={()=>void call({op:'open'})}><RefreshCw size={15}/> Yenile</button>;

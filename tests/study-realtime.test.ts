@@ -25,6 +25,24 @@ function versionRedis(value:unknown=version){
   return {redis,reads};
 }
 
+test('live notices use only the approved session and never return channel secrets or diagnostics',async()=>{
+  const topic='koc-00000000-0000-4000-8000-000000000003';
+  let calls=0;
+  const get=createStudyRealtimeGet({authorize:async()=>({userId,noticeTopic:async()=>{calls++;return topic;}}),redis:()=>null});
+  const req=()=>response('?session=1&live=1&topic=xyz&userId='+otherUser);
+  assert.deepEqual(await (await get(response('?session=1'))).json(),{enabled:false});
+  assert.equal(calls,0);
+  const live=await get(req());
+  assert.deepEqual(await live.json(),{enabled:false,topic});
+  assert.match(live.headers.get('cache-control')??'',/private, no-store/);
+  assert.equal((await get(response('?session=1&live=1&channel='+topic))).status,403);
+  assert.equal(calls,1);
+  const invalid=createStudyRealtimeGet({authorize:async()=>({userId,noticeTopic:async()=>userId}),redis:()=>null});
+  assert.deepEqual(await (await invalid(req())).json(),{enabled:false,topic:null});
+  const failed=createStudyRealtimeGet({authorize:async()=>({userId,noticeTopic:async()=>{throw Error('private');}}),redis:()=>null});
+  assert.deepEqual(await (await failed(req())).json(),{enabled:false});
+});
+
 test('version checks read only the live authorized identity and remain private',async()=>{
   let authorized=0;let available=0;const store=versionRedis();
   const get=createStudyRealtimeGet({authorize:async()=>{authorized++;return {userId};},redis:()=>{available++;return store.redis;}});

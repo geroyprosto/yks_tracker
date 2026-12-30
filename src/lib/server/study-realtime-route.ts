@@ -4,7 +4,7 @@ import {studyRealtimeChannel,studyRealtimeVersionKey} from './study-realtime';
 
 const versionToken=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type StudyRealtimeRouteDependencies={
-  authorize:()=>Promise<{userId:string}>;
+  authorize:()=>Promise<{userId:string;noticeTopic?:()=>Promise<unknown>}>;
   redis:()=>Pick<Redis,'get'>|null;
 };
 
@@ -18,7 +18,7 @@ export function createStudyRealtimeGet(dependencies:StudyRealtimeRouteDependenci
       const site=request.headers.get('sec-fetch-site');
       if((origin&&origin!==expected)||(site&&site!=='same-origin'&&site!=='none'))
         throw new ApiError(403,'ORIGIN_REJECTED','Bu bağlantıyı aynı uygulamadan açın.');
-      const {userId}=await dependencies.authorize();
+      const {userId,noticeTopic}=await dependencies.authorize();
       const requested=url.searchParams.getAll('channel');
       if(url.searchParams.get('session')!=='1'){
         if(requested.length!==1||requested[0]!==studyRealtimeChannel(userId))
@@ -27,19 +27,26 @@ export function createStudyRealtimeGet(dependencies:StudyRealtimeRouteDependenci
         return new Response(null,{status:204,headers:privateHeaders});
       }
       if(requested.length)throw new ApiError(403,'CHANNEL_REJECTED','Bu kanala erişiminiz yok.');
+      let live:{topic?:string|null}={};
+      if(url.searchParams.get('live')==='1'&&noticeTopic){
+        try{
+          const value=await noticeTopic();
+          live={topic:typeof value==='string'&&value.startsWith('koc-')&&versionToken.test(value.slice(4))?value:null};
+        }catch{ /* Existing version checks still work during a live transport outage. */ }
+      }
       const key=studyRealtimeVersionKey(userId);
       try{
         const redis=dependencies.redis();
-        if(!redis)return json({enabled:false});
+        if(!redis)return json({enabled:false,...live});
         const version=await redis.get<unknown>(key);
         // Never return an unexpected Redis value or upstream diagnostic to clients.
         if(version!==null&&(typeof version!=='string'||!versionToken.test(version)))
           throw new Error('Invalid study version');
-        return json({enabled:true,version});
+        return json({enabled:true,version,...live});
       }catch{
         // Versions are an optional optimization; durable state polling remains
         // available when Redis is suspended, unavailable, or returns bad data.
-        return json({enabled:false,reason:'unavailable'});
+        return json({enabled:false,reason:'unavailable',...live});
       }
     }catch(error){return errorResponse(error);}
   };
